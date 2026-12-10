@@ -1,4 +1,5 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+//! Run in a separate test binary because the scratch store is shared by all tests in a process.
 #![cfg(not(target_arch = "wasm32"))]
 
 use lantern_photo_color::{ColorMode, PixelFormat, SampleType};

@@ -73,7 +73,7 @@ pub fn load_actions(text: &str, name: Option<&str>) -> Result<(Steps, Vec<Action
             return Err(ActionsError::NotASet);
         }
         let steps = steps_of(&v)?;
-        let called = v.get("lantern-photoDroplet").and_then(|_| v.get("calledActions"));
+        let called = v.get("calledActions").filter(|_| lantern_photo_engine::automate_cmds::is_droplet(&v));
         let set = lantern_photo_engine::automate_cmds::parse_called_actions(called, "batch --actions")?.unwrap_or_default();
         return Ok((steps, set));
     }
@@ -129,6 +129,10 @@ mod tests {
     fn batch_validates_called_actions_only_for_a_droplet() {
         let mut action = json!({"steps": ["actions.play"], "calledActions": {"name": "Not an array"}});
         assert!(load_actions(&action.to_string(), None).unwrap().1.is_empty());
+        action["photocraftDroplet"] = json!(1);
+        let error = load_actions(&action.to_string(), None).unwrap_err();
+        assert!(error.to_string().contains("calledActions"), "{error}");
+        action.as_object_mut().unwrap().remove("photocraftDroplet");
         action["lantern-photoDroplet"] = json!(1);
         let error = load_actions(&action.to_string(), None).unwrap_err();
         assert!(error.to_string().contains("calledActions"), "{error}");

@@ -2,7 +2,7 @@
 //! The path dialogs of the Pen's canvas menu, the Paths panel and the Pen options bar: Make
 //! Selection, Stroke Path, Fill Path, Clipping Path, Transform Path, Define Custom Shape and Make
 //! Work Path. Each is a `ParamDialog` opened through `dialogs::params::open_param`, which gives it
-//! the remembered-values key `lantern-photo.<command>`. Only Stroke Path's Simulate Pressure is
+//! the remembered-values key `lantern_photo.<command>`. Only Stroke Path's Simulate Pressure is
 //! remembered (#10527); every other row opens at its default.
 
 use lantern::ui::contract::Bind;

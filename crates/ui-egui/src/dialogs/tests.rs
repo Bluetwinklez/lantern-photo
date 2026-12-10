@@ -134,7 +134,7 @@ fn the_one_time_move_stores_owned_dialog_values_once_and_leaves_engine_read_keys
     let host = Host::builder(AppInfo { id: "lantern-photo", name: "Lantern Photo", version: "0" }).settings(Arc::new(MemorySections::default())).build();
     let mut prefs = lantern_photo_engine::prefs::Preferences::default();
     let dialogs = &mut prefs.dialogs;
-    // Generic: the old key under `lantern-photo.`, nulls dropped.
+    // Generic: the old key under `lantern_photo.`, nulls dropped.
     dialogs.insert("filter.gaussianBlur".into(), json!({"radius": 4.0, "preview": null}));
     // Routed: a library crate names the slot.
     dialogs.insert("shape.create.ellipse".into(), json!({"default": {"width": 3}}));

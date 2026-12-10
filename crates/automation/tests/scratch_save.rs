@@ -1,6 +1,7 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
 //! A scripted `.pcraft` save refuses to write previews or a full-size composite rendered from
-//! scratch tiles that could not be read. The scratch store is per process, so the test needs its own (nextest runs every test in one).
+//! scratch tiles that could not be read. Run in a separate test binary because the scratch
+//! store is shared by all tests in a process.
 #![cfg(not(target_arch = "wasm32"))]
 
 use lantern_photo_automation::{AutomationError, files};

@@ -73,7 +73,8 @@ fn remember_another_fill(app: &LanternPhotoApp) {
     saved.set("mode", "multiply");
     saved.set("opacity", 40.0);
     saved.set("preserveTransparency", true);
-    set_saved_value::<Option<DialogFields>>(app.ctx(), &SaveKey::named(format!("lantern-photo.{}", crate::fill_ui::COMMAND)), Some(saved));
+    let scope = crate::dialogs::params::memory_scope(crate::fill_ui::COMMAND);
+    set_saved_value::<Option<DialogFields>>(app.ctx(), &SaveKey::named(scope), Some(saved));
 }
 
 /// The Delete key opens Fill on Content-Aware, Color Adaptation on, Normal, 100 % and Preserve Transparency off, over

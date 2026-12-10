@@ -94,7 +94,7 @@ WRAPPER
   [[ -f "$NIGHTLY_ICON" ]] || NIGHTLY_ICON="$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png"
   install -Dm644 "$NIGHTLY_ICON" \
     "$WORK/stage/share/icons/hicolor/256x256/apps/$FLATPAK_ID.png"
-  sed -e "s|ai\.Bluetwinklez\.lantern-photo|$FLATPAK_ID|g" \
+  sed -e "s|io\.github\.bluetwinklez\.lantern-photo|$FLATPAK_ID|g" \
       -e 's|- install -Dm755 bin/lantern-photo /app/bin/lantern-photo|- install -Dm755 bin/lantern-photo-bin /app/libexec/lantern-photo-bin\n      - install -Dm755 bin/lantern-photo /app/bin/lantern-photo|' \
       "$HERE/flatpak/$APP_ID.bundle.yml" >"$WORK/$FLATPAK_ID.yml"
 else

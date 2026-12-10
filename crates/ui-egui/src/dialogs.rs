@@ -219,8 +219,8 @@ pub(crate) mod params {
     }
 
     /// The scope a family's dialog remembers its values under, and the scope [`move_memories`] moves the old value to.
-    pub(super) fn memory_scope(key: &str) -> String {
-        format!("lantern-photo.{key}")
+    pub(crate) fn memory_scope(key: &str) -> String {
+        format!("lantern_photo.{key}")
     }
 
     /// Opens the parameter dialog `key` over `fields`, built by `build`. The dialog edits its own history (Cmd+Z steps
@@ -809,7 +809,7 @@ const ENGINE_READ: &[&str] =
 const ENGINE_READ_SHARED: &[&str] = &[lantern_photo_engine::atn_cmds::CAF_WORKSPACE_PREFS];
 
 /// Where the remembered value of the preference entry `key` goes: `None` keeps it in `Preferences.dialogs`, else the
-/// scope it moves to. Order: keep, then route, then the generic `lantern-photo.<key>`.
+/// scope it moves to. Order: keep, then route, then the generic `lantern_photo.<key>`.
 fn memory_destination(key: &str) -> Option<String> {
     if ENGINE_READ.contains(&key) || WARNING_DIALOG_KEYS.contains(&key) {
         return None;

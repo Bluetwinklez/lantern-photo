@@ -2,6 +2,8 @@
 <title>Lantern Photo</title>
 <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17395A"/><stop offset="1" stop-color="#0A1828"/></linearGradient><radialGradient id="halo" cx="64" cy="76" r="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC861" stop-opacity="0.50"/><stop offset="0.6" stop-color="#FFC861" stop-opacity="0.12"/><stop offset="1" stop-color="#FFC861" stop-opacity="0"/></radialGradient><radialGradient id="glass" cx="64" cy="78" r="26" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF6D6"/><stop offset="0.45" stop-color="#FFCB5C"/><stop offset="1" stop-color="#E0811A"/></radialGradient></defs>
 <rect x="0" y="0" width="128" height="128" rx="28" fill="url(#bg)"/>
+<defs><clipPath id="rounded-tile"><rect width="128" height="128" rx="28"/></clipPath></defs>
+<g clip-path="url(#rounded-tile)">
 <circle cx="64" cy="76" r="50" fill="url(#halo)"/>
 <polyline points="53.00,33.00 53.11,31.26 53.43,29.68 53.95,28.24 54.63,26.96 55.47,25.83 56.44,24.84 57.52,24.01 58.70,23.33 59.96,22.80 61.28,22.43 62.63,22.20 64.00,22.12 65.37,22.20 66.72,22.43 68.04,22.80 69.30,23.33 70.48,24.01 71.56,24.84 72.53,25.83 73.37,26.96 74.05,28.24 74.57,29.68 74.89,31.26 75.00,33.00" fill="none" stroke="#F4E9D4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="47.00,46.00 54.00,34.00 74.00,34.00 81.00,46.00" fill="#F4E9D4"/>
@@ -14,4 +16,5 @@
 <rect x="76" y="76" width="44" height="44" rx="11" fill="#138A94"/>
 <polygon points="83.00,111.00 94.00,92.00 101.00,103.00 105.00,97.00 113.00,111.00" fill="#FFFFFF"/>
 <circle cx="105" cy="87" r="4.5" fill="#FFFFFF"/>
+</g>
 </svg>

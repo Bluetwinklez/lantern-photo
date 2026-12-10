@@ -44,6 +44,11 @@ fn reject_extendscript(cmd: &str, path: &str) -> Result<()> {
 
 pub use crate::state::FileMenuState;
 
+/// Recognizes the marker in droplets saved before and after the Lantern rename.
+pub fn is_droplet(value: &Value) -> bool {
+    value.get("lantern-photoDroplet").is_some() || value.get("photocraftDroplet").is_some()
+}
+
 // ---------- scripts ----------
 
 /// Parses an action script: JSON (array of steps, `{"steps"|"action": …}`, a droplet) or one
@@ -456,7 +461,7 @@ fn run_droplet(s: &mut Session, p: &Value) -> Result<Value> {
     crate::file_cmds::check_batch_depth(s, cmd)?;
     let path = p.get("droplet").or_else(|| p.get("path")).and_then(Value::as_str).ok_or_else(|| bad(cmd, "missing \"droplet\""))?;
     let v: Value = serde_json::from_slice(&read_file(path)?).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
-    if v.get("lantern-photoDroplet").is_none() {
+    if !is_droplet(&v) {
         return Err(bad(cmd, format!("{path} is not a Lantern Photo droplet")));
     }
     let steps = v.get("action").and_then(|a| a.get("steps")).cloned().ok_or_else(|| bad(cmd, "droplet has no action"))?;

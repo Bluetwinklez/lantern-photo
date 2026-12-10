@@ -89,7 +89,12 @@ fn a_droplet_without_a_destination_key_still_runs_as_folder() {
     input_picture(&input);
     let before = std::fs::read(&input).unwrap();
     let dp = format!("{dir}/old.pcdroplet");
-    std::fs::write(&dp, json!({"lantern-photoDroplet": 1, "action": {"steps": [["image.imageRotation.90cw", {}]]}, "options": {"output": format!("{dir}/out-old"), "format": "png"}}).to_string()).unwrap();
+    let legacy = json!({
+        "photocraftDroplet": 1,
+        "action": {"steps": [["image.imageRotation.90cw", {}]]},
+        "options": {"output": format!("{dir}/out-old"), "format": "png"}
+    });
+    std::fs::write(&dp, legacy.to_string()).unwrap();
     let r = crate::session().execute("file.automate.runDroplet", json!({"droplet": &dp, "input": [format!("{dir}/in")]})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
     assert_eq!(r["output"], json!(format!("{dir}/out-old")), "{r}");
