@@ -2,7 +2,7 @@
 <!-- shared-mime-info definitions for types the system database may not have.
      Installed to /usr/share/mime/packages/ (update-mime-database runs on install). -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-lantern-photo">
+  <mime-type type="application/x-photocraft">
     <comment>Lantern Photo document</comment>
     <icon name="io.github.bluetwinklez.lantern-photo"/>
     <glob pattern="*.pcraft"/>

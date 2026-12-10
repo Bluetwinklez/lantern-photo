@@ -75,7 +75,7 @@
 
         <!-- .pcraft: Lantern Photo's own format; Lantern Photo is its default app. -->
         <ProgId Id="LanternPhoto.Document" Description="Lantern Photo Document" Icon="LanternPhotoExe" IconIndex="0">
-          <Extension Id="pcraft" ContentType="application/x-lantern-photo">
+          <Extension Id="pcraft" ContentType="application/x-photocraft">
             <Verb Id="open" Command="Open" TargetFile="LanternPhotoExe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>

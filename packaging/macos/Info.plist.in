@@ -95,7 +95,7 @@
         <key>public.filename-extension</key>
         <array><string>pcraft</string></array>
         <key>public.mime-type</key>
-        <array><string>application/x-lantern-photo</string></array>
+        <array><string>application/x-photocraft</string></array>
       </dict>
     </dict>
   </array>

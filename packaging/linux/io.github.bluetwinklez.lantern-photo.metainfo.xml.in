@@ -61,7 +61,7 @@
   </supports>
   <provides>
     <binary>lantern-photo</binary>
-    <mediatype>application/x-lantern-photo</mediatype>
+    <mediatype>application/x-photocraft</mediatype>
     <mediatype>image/x-paintnet</mediatype>
     <mediatype>image/openraster</mediatype>
     <mediatype>application/x-krita</mediatype>

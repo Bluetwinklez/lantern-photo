@@ -443,12 +443,12 @@ mod tests {
 
     #[test]
     fn hostile_specs_never_panic_and_fall_back_sensibly() {
-        for spec in ["", ",,,", "=", "=debug", "lantern-photo=", "nonsense=loud", "🦀=info", "*", "a=b=c", "warn,,lantern-photo=DEBUG"] {
+        for spec in ["", ",,,", "=", "=debug", "lantern_photo=", "nonsense=loud", "🦀=info", "*", "a=b=c", "warn,,lantern_photo=DEBUG"] {
             let f = Filter::parse(spec);
             let _ = f.level_for("lantern_photo");
             let _ = f.max();
         }
-        assert_eq!(Filter::parse("warn,,lantern-photo=DEBUG").level_for("lantern_photo"), LevelFilter::Debug);
+        assert_eq!(Filter::parse("warn,,lantern_photo=DEBUG").level_for("lantern_photo"), LevelFilter::Debug);
         assert_eq!(Filter::parse("nonsense=loud").level_for("nonsense"), LevelFilter::Error);
     }
 
