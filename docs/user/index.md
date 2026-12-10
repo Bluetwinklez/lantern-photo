@@ -1,0 +1,25 @@
+---
+title: Lantern Photo
+description: Lantern Photo is a free, open-source image editor with layers, masks, type and real PSD files, built as an alternative to Adobe Photoshop.
+verified: 0.8.2
+---
+
+Lantern Photo is a free, open-source image editor with layers, masks, adjustment layers, layer styles, type, vector shapes and brushes. It is an alternative to Adobe Photoshop: the menus, panels, tools and shortcuts follow Photoshop's layout, so Photoshop users find things where they expect them.
+
+It is a native app written in Rust that draws the canvas on your graphics card, works offline, and opens and saves layered PSD files. It runs on macOS, Windows, Linux and FreeBSD, and a web version runs in the browser. Lantern Photo is in early alpha: much of Photoshop's feature surface exists, but it is not yet a Photoshop replacement for daily professional work. See [Can Lantern Photo replace Photoshop?](faq/replace-photoshop.md).
+
+## Start here
+
+- [Install Lantern Photo](getting-started/install.md)
+- [Your first edit](getting-started/index.md)
+- [Guides: open, adjust, select, type, export](guides/index.md)
+- [Troubleshooting](troubleshooting/index.md)
+- [FAQ](faq/index.md)
+
+## Part of the Lantern app suite
+
+Lantern Photo is one of the Lantern apps from the Lantern team, next to Lantern Vector, Lantern Film and the other Lantern apps. You can install and update them from [Lantern](https://github.com/Bluetwinklez/lantern).
+
+## Get help
+
+Ask in [Discord](https://github.com/Bluetwinklez/lantern/issues) or open an issue in the [issue tracker](https://github.com/Bluetwinklez/lantern-photo/issues). In Lantern Photo, **Help › Report an Issue…** opens the same issue tracker.

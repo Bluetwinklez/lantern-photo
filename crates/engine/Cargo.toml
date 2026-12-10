@@ -1,0 +1,50 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Not `src/lib.rs`: the engine's sources moved to crates/engine-core/src, and with the old path gone
+# git carries open branches' edits of `src/lib.rs` to `crates/engine-core/src/lib.rs` (lantern-photo#15710).
+[lib]
+path = "src/facade.rs"
+
+[features]
+# Real-file corpus tests (opt-in; `cargo xtask test-corpus`). Fail when the corpus is missing.
+corpus = ["lantern-photo-engine-vector/corpus"]
+
+# The engine's code and dependencies live in the engine crates; this crate re-exports them.
+[dependencies]
+lantern-photo-engine-core = { workspace = true }
+lantern-photo-engine-paint = { workspace = true }
+lantern-photo-engine-vector = { workspace = true }
+
+# What tests/ and examples/ use.
+[dev-dependencies]
+lantern-affinity = { workspace = true, features = ["synth"] }
+lantern-cms = { workspace = true }
+lantern-develop-model = { workspace = true }
+lantern-psd = { workspace = true }
+flate2 = { workspace = true }
+lantern-photo-algo = { workspace = true }
+lantern-photo-codecs = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-compose = { workspace = true }
+lantern-photo-doc = { workspace = true }
+lantern-photo-format = { workspace = true }
+lantern-photo-geom = { workspace = true }
+lantern-photo-io = { workspace = true, features = ["testgen"] }
+lantern-photo-paint = { workspace = true }
+lantern-photo-raster = { workspace = true }
+lantern-photo-testkit = { workspace = true }
+lantern-photo-text = { workspace = true }
+lantern-photo-vector = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+blake3 = { version = "1.8", default-features = false, features = ["pure"] }
+exr = { version = "1.73", default-features = false }
+tempfile = "3"

@@ -1,0 +1,46 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-engine-vector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The vector-area commands of the engine (lantern-photo#15710): align, layer comps, layer CSS and XMP,
+# notes, path editing, rasterize style, smart-object SVG, traps and the type commands for areas,
+# carets, masks and styles. Built on lantern-photo-engine-core.
+[dependencies]
+lantern-photo-engine-core = { workspace = true }
+lantern-cms = { workspace = true }
+lantern-xml = { workspace = true }
+lantern-photo-algo = { workspace = true }
+lantern-photo-codecs = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-compose = { workspace = true }
+lantern-photo-doc = { workspace = true }
+lantern-photo-format = { workspace = true }
+lantern-photo-geom = { workspace = true }
+lantern-photo-io = { workspace = true }
+lantern-photo-paint = { workspace = true }
+lantern-photo-raster = { workspace = true }
+lantern-photo-text = { workspace = true }
+lantern-photo-vector = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+chrono = { workspace = true }
+base64 = "0.22"
+blake3 = { version = "1.8", default-features = false, features = ["pure"] }
+flate2 = { workspace = true }
+
+# Core's allocation failpoints, which the notes import and Type Mask tests arm.
+[dev-dependencies]
+lantern-photo-engine-core = { workspace = true, features = ["failpoints"] }
+lantern-photo-io = { workspace = true, features = ["testgen"] }
+lantern-photo-testkit = { workspace = true }
+
+[features]
+# Real-file corpus tests (opt-in; `cargo xtask test-corpus`). Fail when the corpus is missing.
+corpus = []

@@ -1,0 +1,4 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+# Same style as the other lantern apps (Lantern Effect, Lantern Film): wide lines, compact small items.
+max_width = 160
+use_small_heuristics = "Max"

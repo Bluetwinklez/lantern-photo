@@ -1,0 +1,19 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-doc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lantern-photo-geom = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-raster = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Plain data (the engine holds documents in a `Tracked`): the marker and its derive, without the UI.
+lantern-tracked = { workspace = true }
+lantern-ui-macros = { workspace = true }

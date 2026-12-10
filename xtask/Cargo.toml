@@ -1,0 +1,29 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["framework-checks"]
+framework-checks = ["dep:lantern", "dep:lantern-i18n"]
+
+[dependencies]
+serde_json = { workspace = true }
+serde = { workspace = true }
+chrono = { workspace = true }
+# perf/budgets.toml and scorecard/*.toml (MIT OR Apache-2.0).
+toml = "1"
+# `i18n-report` looks the UI strings up in the lantern-i18n catalogs as the app does.
+lantern-i18n = { workspace = true, optional = true }
+# `egui-fork` checks Cargo.lock against `lantern::egui_fork`.
+lantern = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+

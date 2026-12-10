@@ -1,0 +1,30 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-compose"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lantern-photo-geom = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-raster = { workspace = true }
+lantern-photo-doc = { workspace = true }
+lantern-photo-vector = { workspace = true }
+lantern-cms = { workspace = true }
+flate2 = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+criterion = { workspace = true }
+lantern-photo-paint = { workspace = true }
+
+[[bench]]
+name = "compose"
+harness = false

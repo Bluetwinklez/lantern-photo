@@ -1,0 +1,30 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-engine-paint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The painting commands of the engine (lantern-photo#15710): brushes, erasers, retouching, fills,
+# gradients, red eye, samplers, stamps and the Move tool's picking. Built on lantern-photo-engine-core.
+[dependencies]
+lantern-photo-engine-core = { workspace = true }
+lantern-cms = { workspace = true }
+lantern-photo-algo = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-compose = { workspace = true }
+lantern-photo-doc = { workspace = true }
+lantern-photo-geom = { workspace = true }
+lantern-photo-io = { workspace = true }
+lantern-photo-paint = { workspace = true }
+lantern-photo-raster = { workspace = true }
+rayon = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Core's allocation failpoints, which the brush and fill tests arm.
+[dev-dependencies]
+lantern-photo-engine-core = { workspace = true, features = ["failpoints"] }

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Lantern Photo</title>
+  <link data-trunk rel="rust" data-bin="lantern-photo-web-boot" data-cargo-profile="wasm-release" data-wasm-opt="z" data-wasm-opt-params="--converge" data-weak-refs />
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #262626; }
+    #lantern_photo_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #lantern_photo_loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 0 16px; text-align: center; color: #b8b8b8; font: 14px system-ui, sans-serif; pointer-events: none; }
+    #lantern_photo_loading p { margin: 0 0 8px; max-width: 420px; line-height: 1.5; }
+    #lantern_photo_loading a { color: #e0e0e0; pointer-events: auto; }
+    /* The app removes this element once it runs. If the WebAssembly never downloads or doesn't match
+       this page, no Rust runs to say so, so the page itself shows what to do after a while. */
+    #lantern_photo_stalled { color: #8c8c8c; visibility: hidden; animation: lantern-photo-stalled 0s 20s forwards; }
+    @keyframes lantern-photo-stalled { to { visibility: visible; } }
+    /* Revealed by the app when the module traps (an allocation it could not satisfy, or a panic):
+       the page would otherwise sit on the last frame, frozen. Static text, so it shows even if Rust
+       can no longer build any. */
+    #lantern_photo_stopped { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 0 16px; text-align: center; color: #e0e0e0; background: rgba(38, 38, 38, 0.92); font: 14px system-ui, sans-serif; pointer-events: auto; }
+    #lantern_photo_stopped[hidden] { display: none; }
+    #lantern_photo_stopped p { margin: 0 0 8px; max-width: 460px; line-height: 1.5; }
+    #lantern_photo_stopped a { color: #ffffff; }
+    #lantern_photo_stopped_detail { color: #b8b8b8; }
+  </style>
+  <noscript>
+    <style>#lantern_photo_loading > p { display: none; }</style>
+  </noscript>
+</head>
+<body>
+  <canvas id="lantern_photo_canvas"></canvas>
+  <div id="lantern_photo_loading">
+    <noscript>
+      <p>Lantern Photo needs JavaScript to run. Allow JavaScript for this site, then <a href="">Reload</a> to start.</p>
+    </noscript>
+    <p>Loading Lantern Photo&hellip;</p>
+    <p id="lantern_photo_stalled">This is taking longer than usual. If Lantern Photo doesn't start, its files may have failed to
+      download or come from a different version of this page. <a href="">Reload</a> to try again; the browser
+      console lists what failed.</p>
+  </div>
+  <div id="lantern_photo_stopped" hidden role="alert">
+    <p><strong>Lantern Photo stopped.</strong></p>
+    <p>Changes since the last save in this tab can't be recovered. <a href="">Reload</a> to start again.</p>
+    <p id="lantern_photo_stopped_detail"></p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-io"
+description = "Import/export between lantern-photo documents and PSD/PSB and flat raster formats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Real-file corpus tests (opt-in; `cargo xtask test-corpus`). Fail when the corpus is missing.
+corpus = []
+# HEIC/HEIF decode (forwarded to lantern-photo-codecs; see its `heif` feature).
+heif = ["lantern-photo-codecs/heif", "lantern-photo-formats/heif"]
+# Test support for synthetic memory injection, estimate charges and verification across crates.
+testgen = []
+# Editable PDF import (experimental): painted paths and embedded-font text become editable
+# layers; unsupported constructs keep the raster page.
+pdf-editable = ["dep:kurbo"]
+
+[dependencies]
+# Photoshop image-resource Pascal names use MacRoman; retaining them must not pass through UTF-8.
+encoding_rs = { workspace = true }
+lantern-photo-geom = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-cms = { workspace = true }
+lantern-photo-raster = { workspace = true }
+lantern-photo-doc = { workspace = true }
+lantern-photo-compose = { workspace = true }
+lantern-photo-algo = { workspace = true }
+lantern-psd = { workspace = true }
+lantern = { workspace = true, features = ["imaging"] }
+lantern-photo-codecs = { workspace = true }
+lantern-photo-formats = { workspace = true }
+lantern-photo-raw = { workspace = true }
+lantern-affinity = { workspace = true }
+lantern-photo-text = { workspace = true }
+lantern-photo-paint = { workspace = true }
+lantern-photo-vector = { workspace = true }
+lantern-photo-format = { path = "../format" }
+lantern-pdfkit = { workspace = true }
+lantern-docpath = { workspace = true }
+lantern-ora = { workspace = true }
+lantern-kra = { workspace = true }
+lantern-xcf = { workspace = true }
+lantern-pdn = { workspace = true }
+lantern-svg = { workspace = true }
+lantern-tiff = { workspace = true }
+lantern-crs = { workspace = true }
+lantern-xml = { workspace = true }
+thiserror = { workspace = true }
+ttf-parser = "0.25.1"
+serde_json = { workspace = true }
+blake3 = { version = "1.8", default-features = false, features = ["pure"] }
+# pdn.rs inflates Paint.NET's gzip pixel chunks.
+flate2 = { workspace = true }
+# flat.rs reads a palette PNG's pixel indices (Color Table, #14342). The png 0.18 that
+# lantern-image-codecs already links; naming it adds no crate to the graph.
+png = "0.18"
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The SVG fallback font search keeps each font file's character map (already in the tree through usvg).
+ttf-parser = { version = "0.25", default-features = false }
+# PDF import (pdf_import.rs): lantern-pdfkit rasterizes pages in pure Rust; no shared library ships.
+lantern-pdfkit = { workspace = true }
+# Editable PDF import (pdf_editable.rs): lantern-pdfkit's Device trait uses kurbo paths and transforms.
+# This is the same kurbo 0.13 that lantern-pdfkit already links; naming it adds no crate to the graph.
+kurbo = { version = "0.13", optional = true }
+
+[dev-dependencies]
+lopdf = { version = "0.38", default-features = false }
+miniz_oxide = "0.9"
+crc32fast = "1.5"
+lantern-affinity = { workspace = true, features = ["synth"] }
+flate2 = { workspace = true }
+lantern-psd = { workspace = true, features = ["testgen"] }
+lantern-photo-raw = { workspace = true, features = ["testgen"] }
+lantern-photo-testkit = { workspace = true }
+proptest = { workspace = true }
+# Lossless JPEG XL encoder for the JPEG XL DNG preview test (tests only), as in lantern-photo-raw.
+zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"] }
+zune-core = { workspace = true }

@@ -1,0 +1,5 @@
+# The lantern-i18n pin: CI and the build read it as one SHA, so it stays LF everywhere (readers trim it too).
+lantern-i18n.rev text eol=lf
+# Measured response tables (zlib), never line-converted.
+crates/compose/src/adjust/temperature_tint.bin binary
+crates/compose/src/adjust/vibrance_modern.bin binary

@@ -1,0 +1,37 @@
+# Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+[package]
+name = "lantern-photo-algo"
+description = "Depth-agnostic, tile-aware CPU image filters (blur, sharpen, noise, distort, stylize)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lantern-xml = { workspace = true }
+lantern-develop = { workspace = true }
+lantern-develop-model = { workspace = true }
+lantern-metadata = { workspace = true }
+lantern-photo-geom = { workspace = true }
+lantern-photo-color = { workspace = true }
+lantern-photo-raster = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rustfft = "6.4.1"
+# `lantern::imaging::fold_order`, `RawDevelopSettings` and `WideAngleSession`; the facade's `ui` stays off, so algo is egui-free.
+lantern = { workspace = true, features = ["imaging"] }
+
+# Parallel tiles on native; wasm builds stay single-threaded.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = { workspace = true }
+
+[dev-dependencies]
+lantern-photo-testkit = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "blur"
+harness = false
