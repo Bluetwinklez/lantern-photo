@@ -68,7 +68,7 @@ pub fn profile_spec_with_extra(extra_forbidden_roots: Vec<PathBuf>) -> lantern_n
         display_name: "Lantern Photo",
         stable_dir_names: STABLE_DIR_NAMES,
         stable_package_id: "io.github.bluetwinklez.lantern-photo",
-        nightly_package_id: "io.github.bluetwinklez.lantern-photo.nightly",
+        nightly_package_id: "io.github.bluetwinklez.lantern_photo.nightly",
         profile_root_env: None,
         forbidden_env_vars: FORBIDDEN_ENV_VARS,
         portable_markers: &lantern_photo_automation::app_dirs::PORTABLE_MARKERS,

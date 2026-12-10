@@ -646,7 +646,7 @@ mod tests {
         let path = logger.attach_dir(&dir).expect("attach");
         assert_eq!(path, dir.join(LOG_FILE));
         record(log::Level::Warn, "wgpu_hal::vulkan", "a real warning");
-        record(log::Level::Debug, "lantern-photo", "below info");
+        record(log::Level::Debug, "lantern_photo", "below info");
         let text = read(&path);
         assert!(text.contains(" INFO  [") && text.contains("lantern_photo::app_dirs: settings directory\n"), "{text}");
         assert!(text.contains("wgpu_hal::vulkan: a real warning\n"), "{text}");

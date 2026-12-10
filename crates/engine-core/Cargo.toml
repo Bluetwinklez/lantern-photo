@@ -20,7 +20,7 @@ lantern-photo-geom = { workspace = true }
 lantern-photo-color = { workspace = true }
 lantern-cms = { workspace = true }
 # PCTIP codec from lantern-libs#1564; kept at the same shared revision as the workspace.
-lantern-pcraft-tip = { package = "lantern-pcraft-format", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-pcraft-tip = { package = "lantern-pcraft-format", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 lantern-photo-raster = { workspace = true }
 lantern-photo-doc = { workspace = true }
 lantern-photo-ops = { workspace = true }

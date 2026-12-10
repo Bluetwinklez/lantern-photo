@@ -43,7 +43,7 @@ pub fn identity() -> LaunchIdentity {
 pub const fn id_for(identity: LaunchIdentity) -> &'static str {
     match identity {
         LaunchIdentity::Stable => APP_ID,
-        LaunchIdentity::NightlyV1 => "io.github.bluetwinklez.lantern-photo.nightly-v1",
+        LaunchIdentity::NightlyV1 => "io.github.bluetwinklez.lantern_photo.nightly-v1",
     }
 }
 

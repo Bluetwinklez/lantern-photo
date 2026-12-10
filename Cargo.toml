@@ -13,23 +13,23 @@ rust-version = "1.95"
 [workspace.dependencies]
 # The lantern framework through its facade (`lantern::ui::…`). The egui `[patch]` below must match
 # `lantern::egui_fork::REV` (checked by `cargo xtask ci`).
-lantern = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", default-features = false }
-lantern-font-catalog = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", default-features = false }
-lantern-font-manager = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", default-features = false }
-lantern-tracked = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-ui-macros = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", default-features = false }
+lantern-font-catalog = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", default-features = false }
+lantern-font-manager = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", default-features = false }
+lantern-tracked = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-ui-macros = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # internal
 lantern-photo-geom = { path = "crates/geom" }
 lantern-photo-color = { path = "crates/color" }
 lantern-photo-raster = { path = "crates/raster" }
 lantern-photo-doc = { path = "crates/doc" }
 lantern-photo-ops = { path = "crates/ops" }
-lantern-plist = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-psd = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-photo-codecs = { package = "lantern-image-codecs", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-photo-formats = { package = "lantern-file-formats", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", features = ["raster-codecs", "pdf", "svg", "ora", "kra", "xcf", "pdn", "raw", "psd", "affinity", "pcraft"] }
+lantern-plist = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-psd = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-photo-codecs = { package = "lantern-image-codecs", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-photo-formats = { package = "lantern-file-formats", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", features = ["raster-codecs", "pdf", "svg", "ora", "kra", "xcf", "pdn", "raw", "psd", "affinity", "pcraft"] }
 lantern-photo-raw = { path = "crates/raw" }
-lantern-affinity = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-affinity = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 lantern-photo-compose = { path = "crates/compose" }
 lantern-photo-gpu = { path = "crates/gpu" }
 lantern-photo-paint = { path = "crates/paint" }
@@ -49,44 +49,44 @@ lantern-photo-testkit = { path = "crates/testkit" }
 # Pen tablet input on every desktop (lantern-libs `lantern-tablet`; its `unsafe` platform calls live in lantern-appkit,
 # lantern-win32 and lantern-wayland; `egui` is its egui adapter).
 # At the workspace's one lantern-libs rev.
-lantern-tablet = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", features = ["egui", "wayland", "wintab"] }
+lantern-tablet = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", features = ["egui", "wayland", "wintab"] }
 lantern-photo-ipp = { path = "crates/ipp" }
 
 # external
 # ICC colour management: the shared crate (replaces crates/cms; lantern-libs#779).
-lantern-cms = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-win32 = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-print = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-cms = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-win32 = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-print = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # HEIC/HEIF: the shared decoder (replaces crates/heif; lantern-libs#784).
-lantern-heif = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-pdfkit = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", features = ["raster", "write-raster"] }
-lantern-xml = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-docpath = { version = "0.1.0", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-jpeg = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-pcraft-format = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-pcraft-bundle = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-zip = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-ora = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-kra = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-xcf = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-pdn = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-heif = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-pdfkit = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", features = ["raster", "write-raster"] }
+lantern-xml = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-docpath = { version = "0.1.0", git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-jpeg = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-pcraft-format = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-pcraft-bundle = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-zip = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-ora = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-kra = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-xcf = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-pdn = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # Keep the shared embedded-image validation API until the framework revision includes it.
-lantern-svg = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", features = ["tree-render", "tree-render-system-fonts"] }
-lantern-raw = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-tiff = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-svg = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", features = ["tree-render", "tree-render-system-fonts"] }
+lantern-raw = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-tiff = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # Camera-field EXIF reader/writer, shared prerequisite lantern-libs#1563.
-lantern-metadata = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-crs = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-develop = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-lantern-develop-model = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-metadata = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-crs = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-develop = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+lantern-develop-model = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # Interface translations: lookup, fallback, CLDR plurals and language names over the lantern-i18n
 # catalogs that `crates/ui-egui/build.rs` embeds from `LANTERN_I18N_DIR` (Bluetwinklez/lantern-i18n, at
 # the commit in `lantern-i18n.rev`). Already in the tree through lantern.
-lantern-i18n = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-i18n = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 # lantern-update: app-specific pretend versions apply to startup and manual checks.
-lantern-update = { git = "https://github.com/Bluetwinklez/lantern-libs", version = "=0.1.0", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d", features = ["ui"] }
+lantern-update = { git = "https://github.com/Bluetwinklez/lantern-libs", version = "=0.1.0", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09", features = ["ui"] }
 # Self-contained nightly profile isolation, launch protocol, and security fence.
-lantern-nightly = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+lantern-nightly = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
@@ -359,16 +359,16 @@ opt-level = 3
 # Keep the complete egui family and native event bridge on reviewed fork commits.
 
 [patch.crates-io]
-krilla = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro-interpret = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro-syntax = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro-jbig2 = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro-cmap = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-hayro-postscript = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-linesweeper = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-vello_common = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
-vello_cpu = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "0a8851aaa6b0d4c64dca99e966c136045d65ff2d" }
+krilla = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro-interpret = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro-syntax = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro-jbig2 = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro-cmap = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+hayro-postscript = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+linesweeper = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+vello_common = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
+vello_cpu = { git = "https://github.com/Bluetwinklez/lantern-libs", rev = "6ed02ad10579638de4db8249a94ae8662c57ad09" }
 ecolor = { git = "https://github.com/Bluetwinklez/lantern-egui.git", rev = "2da7669a890e05cd2e8d080c9bd988605d77bbe5" }
 emath = { git = "https://github.com/Bluetwinklez/lantern-egui.git", rev = "2da7669a890e05cd2e8d080c9bd988605d77bbe5" }
 epaint = { git = "https://github.com/Bluetwinklez/lantern-egui.git", rev = "2da7669a890e05cd2e8d080c9bd988605d77bbe5" }
