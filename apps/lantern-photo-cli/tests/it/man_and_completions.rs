@@ -45,7 +45,7 @@ fn the_example_writes_the_files_the_packages_install() {
 
     let mut written: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     written.sort();
-    let completions = ["lantern-photo-cli.bash", "_lantern_photo-cli", "lantern-photo-cli.fish", "lantern-photo-cli.elv", "_lantern_photo-cli.ps1"];
+    let completions = ["lantern-photo-cli.bash", "_lantern-photo-cli", "lantern-photo-cli.fish", "lantern-photo-cli.elv", "_lantern-photo-cli.ps1"];
     let subcommands = ["convert", "info", "run", "batch", "droplet", "commands", "mcp", "serve"];
     let mut expected: Vec<String> = completions.map(String::from).into();
     expected.push("lantern-photo-cli.1".into());

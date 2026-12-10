@@ -1,4 +1,5 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+//! Cache reuse needs a process where other renders cannot evict or purge the split tiles.
 use std::sync::Arc;
 
 use lantern_photo_color::{Color, SampleType};

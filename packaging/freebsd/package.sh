@@ -125,7 +125,7 @@ elif [[ "$DRY_RUN" = 0 ]]; then
     "$STAGE/share/zsh/site-functions" "$STAGE/share/fish/vendor_completions.d"
   install -m 644 "$WORK"/cli-docs/*.1 "$STAGE/man/man1/"
   install -m 644 "$WORK/cli-docs/lantern-photo-cli.bash" "$STAGE/share/bash-completion/completions/lantern-photo-cli"
-  install -m 644 "$WORK/cli-docs/_lantern_photo-cli" "$STAGE/share/zsh/site-functions/_lantern_photo-cli"
+  install -m 644 "$WORK/cli-docs/_lantern-photo-cli" "$STAGE/share/zsh/site-functions/_lantern-photo-cli"
   install -m 644 "$WORK/cli-docs/lantern-photo-cli.fish" "$STAGE/share/fish/vendor_completions.d/lantern-photo-cli.fish"
 fi
 

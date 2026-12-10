@@ -770,14 +770,14 @@ fn edit_text_keeps_the_styles_of_unchanged_text() {
     }
     let (dark, purple) = ([0x1b, 0x1f, 0x4b, 255], [0x5a, 0x3d, 0xf0, 255]);
     let mut s = session();
-    let id = s.execute("type.create", json!({"x": 20, "y": 50, "text": "Lantern Suite in Workshop", "size": 40, "color": "#1b1f4b"})).unwrap()["layer"]
+    let id = s.execute("type.create", json!({"x": 20, "y": 50, "text": "Lantern Pro in Workshop", "size": 40, "color": "#1b1f4b"})).unwrap()["layer"]
         .as_u64()
         .unwrap();
     s.execute("type.setStyle", json!({"layer": id, "range": [15, 23], "color": "#5a3df0"})).unwrap();
     assert_eq!(runs(&s, id), [(15, dark), (8, purple)]);
-    s.execute("type.edit", json!({"layer": id, "text": "Lantern Suite in Workshop!"})).unwrap();
+    s.execute("type.edit", json!({"layer": id, "text": "Lantern Pro in Workshop!"})).unwrap();
     assert_eq!(runs(&s, id), [(15, dark), (9, purple)], "the added character joins the last run");
-    s.execute("type.edit", json!({"layer": id, "text": "Lantern Suite in Worksh\u{f6}p!"})).unwrap();
+    s.execute("type.edit", json!({"layer": id, "text": "Lantern Pro in Worksh\u{f6}p!"})).unwrap();
     assert_eq!(runs(&s, id), [(15, dark), (9, purple)], "a change inside a run stays in it");
     s.execute("type.edit", json!({"layer": id, "text": "Kraft Suite in Worksh\u{f6}p!"})).unwrap();
     assert_eq!(runs(&s, id), [(15, dark), (9, purple)]);
@@ -805,7 +805,8 @@ b", "size": 20}),
 Xb"}),
     )
     .unwrap();
-    let paragraphs: Vec<(usize, lantern_photo_doc::text::TextAlign)> = text_layer(&s, id).paragraph_runs().into_iter().map(|r| (r.len, r.style.align)).collect();
+    let paragraphs: Vec<(usize, lantern_photo_doc::text::TextAlign)> =
+        text_layer(&s, id).paragraph_runs().into_iter().map(|r| (r.len, r.style.align)).collect();
     assert_eq!(paragraphs.first().map(|p| p.0), Some(2), "{paragraphs:?}");
     assert_eq!(paragraphs.get(1).copied(), Some((2, lantern_photo_doc::text::TextAlign::Right)), "{paragraphs:?}");
 }

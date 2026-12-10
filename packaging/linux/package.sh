@@ -122,7 +122,7 @@ else
   fi
   install -Dm644 -t "$STAGE/usr/share/man/man1" "$WORK"/cli-docs/*.1
   install -Dm644 "$WORK/cli-docs/lantern-photo-cli.bash" "$STAGE/usr/share/bash-completion/completions/lantern-photo-cli"
-  install -Dm644 "$WORK/cli-docs/_lantern_photo-cli" "$STAGE/usr/share/zsh/site-functions/_lantern_photo-cli"
+  install -Dm644 "$WORK/cli-docs/_lantern-photo-cli" "$STAGE/usr/share/zsh/site-functions/_lantern-photo-cli"
   install -Dm644 "$WORK/cli-docs/lantern-photo-cli.fish" "$STAGE/usr/share/fish/vendor_completions.d/lantern-photo-cli.fish"
 fi
 
@@ -228,21 +228,21 @@ CLI_WRAPPER
       for man_file in "$NFPM_STAGE/usr/share/man/man1"/lantern-photo-cli*.1; do
         [[ -f "$man_file" ]] || continue
         man_base="$(basename "$man_file")"
-        sed -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' -e 's/LANTERN_PHOTO-CLI/LANTERN_PHOTO-NIGHTLY-CLI/g' \
+        sed -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' -e 's/LANTERN-PHOTO-CLI/LANTERN-PHOTO-NIGHTLY-CLI/g' \
           "$man_file" >"$man_file.tmp"
         mv "$man_file.tmp" "$NFPM_STAGE/usr/share/man/man1/${NFPM_CLI}${man_base#lantern-photo-cli}"
         rm -f "$man_file"
       done
     fi
     if [[ -f "$NFPM_STAGE/usr/share/bash-completion/completions/lantern-photo-cli" ]]; then
-      sed -e 's/_lantern_photo-cli/_lantern_photo-nightly-cli/g' -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' \
+      sed -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' \
         "$NFPM_STAGE/usr/share/bash-completion/completions/lantern-photo-cli" >"$NFPM_STAGE/usr/share/bash-completion/completions/$NFPM_CLI"
       rm -f "$NFPM_STAGE/usr/share/bash-completion/completions/lantern-photo-cli"
     fi
-    if [[ -f "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern_photo-cli" ]]; then
-      sed -e 's/_lantern_photo-cli/_lantern_photo-nightly-cli/g' -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' \
-        "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern_photo-cli" >"$NFPM_STAGE/usr/share/zsh/site-functions/_$NFPM_CLI"
-      rm -f "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern_photo-cli"
+    if [[ -f "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern-photo-cli" ]]; then
+      sed -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' \
+        "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern-photo-cli" >"$NFPM_STAGE/usr/share/zsh/site-functions/_$NFPM_CLI"
+      rm -f "$NFPM_STAGE/usr/share/zsh/site-functions/_lantern-photo-cli"
     fi
     if [[ -f "$NFPM_STAGE/usr/share/fish/vendor_completions.d/lantern-photo-cli.fish" ]]; then
       sed -e 's/lantern-photo-cli/lantern-photo-nightly-cli/g' \
