@@ -244,7 +244,7 @@ goes in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`, so host build scripts aren't affected
   of `%APPDATA%\Lantern Photo`. If that folder isn't writable the app warns and uses `%APPDATA%`.
   The MSI has no marker. The logic is in `apps/lantern-photo/src/app_dirs.rs` and works the same
   on macOS and Linux.
-- **Symbols zip:** `lantern-photo.pdb` and `lantern_photo_cli.pdb` from the same release build, plus
+- **Symbols zip:** `lantern_photo.pdb` and `lantern_photo_cli.pdb` from the same release build, plus
   `packaging/windows/symbols.txt` (how to load them in a profiler). An optional download, so the
   MSI and portable zip stay their size; it lets anyone profile the released exes with function
   names (#688). Only that build's PDBs match its exes, so they can't be rebuilt later; the

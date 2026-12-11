@@ -4017,7 +4017,7 @@
       "action": [
         "Manual artifact/identity inspection described below"
       ],
-      "expected": "ZIP has lantern-photo.pdb, lantern_photo_cli.pdb and symbols.txt. Each PDB GUID/age matches its same-run executable; debugger/profiler resolves a Lantern Photo function. Portable/MSI launches without optional symbols.",
+      "expected": "ZIP has lantern_photo.pdb, lantern_photo_cli.pdb and symbols.txt. Each PDB GUID/age matches its same-run executable; debugger/profiler resolves a Lantern Photo function. Portable/MSI launches without optional symbols.",
       "status": "NOT RUN",
       "actual": "",
       "evidence": "",

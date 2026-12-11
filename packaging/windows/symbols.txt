@@ -1,6 +1,6 @@
 Lantern Photo debug symbols
 
-lantern-photo.pdb and lantern_photo_cli.pdb are the debug symbols of lantern-photo.exe and
+lantern_photo.pdb and lantern_photo_cli.pdb are the debug symbols of lantern-photo.exe and
 lantern-photo-cli.exe from the release with the same version and architecture as this zip. They
 were written by the same build as those exes, so they match only them: a PDB from a local build
 of the same commit doesn't.

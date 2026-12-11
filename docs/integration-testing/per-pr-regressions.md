@@ -1857,7 +1857,7 @@ assert_eq!(names.len(), encoded.len());
 
   - Perform the explicit artifact inspection below; mark BLOCKED if fixtures are absent.
 
-- Expected: ZIP has lantern-photo.pdb, lantern_photo_cli.pdb and symbols.txt. Each PDB GUID/age matches its same-run executable; debugger/profiler resolves a Lantern Photo function. Portable/MSI launches without optional symbols.
+- Expected: ZIP has lantern_photo.pdb, lantern_photo_cli.pdb and symbols.txt. Each PDB GUID/age matches its same-run executable; debugger/profiler resolves a Lantern Photo function. Portable/MSI launches without optional symbols.
 - Separate coverage / prerequisites: Inspect PE CodeView/PDB identity, record run/job/artifact IDs and hashes. Same SHA rebuilt is not the same PDB identity. Source lines are not required because release omits line tables. Missing packaging artifacts/identity evidence is BLOCKED; do not publish a release just for fixtures.
 - Status: NOT RUN
 - Actual:

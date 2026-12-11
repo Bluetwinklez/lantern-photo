@@ -7,7 +7,7 @@
   Produces, in $env:DIST (default: dist/release):
     lantern-photo-<version>-windows-<arch>.msi            installer (WiX v5, per-user by default, per-machine optional)
     lantern-photo-<version>-windows-<arch>-portable.zip   lantern-photo.exe + lantern-photo-cli.exe + portable.txt
-    lantern-photo-<version>-windows-<arch>-symbols.zip    lantern-photo.pdb + lantern_photo_cli.pdb (optional, for profilers)
+    lantern-photo-<version>-windows-<arch>-symbols.zip    lantern_photo.pdb + lantern_photo_cli.pdb (optional, for profilers)
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -219,7 +219,7 @@ foreach ($f in 'lantern-photo.exe', 'lantern-photo-cli.exe', 'portable.txt') {
 Remove-Item -Recurse -Force $Check -ErrorAction SilentlyContinue
 
 # ---- debug symbols -----------------------------------------------------------------------------
-# The linker writes a PDB beside each exe, and the exe names it without a path (lantern-photo.pdb,
+# The linker writes a PDB beside each exe, and the exe names it without a path (lantern_photo.pdb,
 # lantern_photo_cli.pdb). They ship as a separate, optional download so profilers (Windows Performance
 # Analyzer, Superluminal, Visual Studio) show Lantern Photo's function names for the released
 # binaries (#688). Signing doesn't change the PDB signature an exe records, so they match the
@@ -227,7 +227,7 @@ Remove-Item -Recurse -Force $Check -ErrorAction SilentlyContinue
 $Symbols = Join-Path $TargetDir "windows-package\lantern-photo-$Version-windows-$Arch-symbols"
 Remove-Item -Recurse -Force $Symbols -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Symbols | Out-Null
-foreach ($pdb in 'lantern-photo.pdb', 'lantern_photo_cli.pdb') {
+foreach ($pdb in 'lantern_photo.pdb', 'lantern_photo_cli.pdb') {
   $p = Join-Path $Bin $pdb
   if (-not (Test-Path $p)) { throw "$pdb is missing from $($Bin), where the release build writes it" }
   Copy-Item $p $Symbols
