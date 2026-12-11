@@ -5,6 +5,11 @@ An image editor for Windows with layers, masks and adjustment tools, which opens
 Download the installer from [Releases](https://github.com/Bluetwinklez/lantern-photo/releases) and check it against `SHA256SUMS.txt`.
 The builds are not code-signed, so Windows asks before running them.
 
+## Tools
+
+<h4>🧰 71 tools</h4>
+Move · Artboard · Rectangular Marquee · Elliptical Marquee · Single Row Marquee · Single Column Marquee · Selection Brush · Lasso · Polygonal Lasso · Magnetic Lasso · Magic Wand · Crop · Perspective Crop · Eyedropper · Color Sampler · Ruler · Note · Count · Brush · Pencil · Color Replacement · Mixer Brush · Eraser · Background Eraser · Magic Eraser · Gradient · Paint Bucket · Horizontal Type · Vertical Type · Horizontal Type Mask · Vertical Type Mask · Hand · Rotate View · Zoom · Spot Healing Brush · Remove · Healing Brush · Patch · Content-Aware Move · Red Eye · Clone Stamp · Pattern Stamp · History Brush · Art History Brush · Blur · Sharpen · Smudge · Adjustment Brush · Dodge · Burn · Sponge · Quick Selection · Object Selection · Pen · Freeform Pen · Curvature Pen · Add Anchor Point · Delete Anchor Point · Convert Point · Path Selection · Direct Selection · Rectangle · Ellipse · Triangle · Polygon · Star · Line · Custom Shape · Slice · Slice Select · Frame
+
 ## Origin and licence
 
 This is a modified version of an open-source project, licensed MIT OR Apache-2.0

@@ -40,6 +40,7 @@ fn pointer(app: &mut LanternPhotoApp, event: ToolEvent) {
 
 #[test]
 fn a_complete_quad_gates_file_and_window_actions_until_cleared() {
+    let _registry = crate::menus::plugin_ui::registry_guard();
     let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), Default::default());
     for name in ["First", "Second"] {
         app.run("file.new", json!({"name": name, "width": 200, "height": 150})).unwrap();

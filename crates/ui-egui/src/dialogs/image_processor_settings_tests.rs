@@ -71,6 +71,8 @@ fn partial_xml_keeps_missing_fields_and_ignores_unknown_elements() {
     )
     .unwrap();
     assert_eq!(fields, DialogFields::from_pairs([("source", "open"), ("input", "")]));
+    let legacy = br#"<ImageProcessor><?photocraft source="current"?><useopen>false</useopen></ImageProcessor>"#;
+    assert_eq!(settings::decode(legacy).unwrap().text("source"), Some("current"));
     for source in ["current", "open", "folder"] {
         let current = DialogFields::from_pairs([("source", source)]);
         let encoded = settings::encode(&current).unwrap();
