@@ -5,6 +5,9 @@ use std::cell::OnceCell;
 use lantern::behavior::PixelSize;
 use lantern::ui::primitives::{Revision, ThumbRender, ThumbRequest, ThumbSource, thumb_image as frame_image};
 
+#[cfg(not(target_arch = "wasm32"))]
+use lantern::ui::primitives::LoadedPicture;
+
 use super::{DocId, Document, LanternPhotoApp};
 use crate::channels_panel::Row;
 
@@ -33,9 +36,29 @@ impl ThumbSource<u64> for SnapshotThumbs<'_> {
 
     fn render(&self, key: &u64, request: &ThumbRequest) -> ThumbRender {
         let Some(snap) = self.snapshots.iter().find(|s| s.id == *key) else { return ThumbRender::Blank };
-        let comp = lantern_photo_compose::thumbnail(&snap.doc, request.side);
-        ThumbRender::Ready(egui::ColorImage::from_rgba_unmultiplied([comp.width as usize, comp.height as usize], &comp.pixels))
+        let side = request.side;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let doc = snap.doc.clone();
+            ThumbRender::Later(Box::new(move |cancel| {
+                if cancel.is_cancelled() {
+                    return Ok(LoadedPicture::Blank);
+                }
+                let image = snapshot_thumbnail(&doc, side);
+                if cancel.is_cancelled() {
+                    return Ok(LoadedPicture::Blank);
+                }
+                Ok(LoadedPicture::Image(image))
+            }))
+        }
+        #[cfg(target_arch = "wasm32")]
+        ThumbRender::Ready(snapshot_thumbnail(&snap.doc, side))
     }
+}
+
+fn snapshot_thumbnail(doc: &Document, side: u32) -> egui::ColorImage {
+    let comp = lantern_photo_compose::thumbnail(doc, side);
+    egui::ColorImage::from_rgba_unmultiplied([comp.width as usize, comp.height as usize], &comp.pixels)
 }
 
 /// What the bounds cache keys `surface`'s bounds by: its generation and the scratch read-error generation, as a tile
