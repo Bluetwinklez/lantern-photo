@@ -13,6 +13,9 @@ pub struct DocState {
     pub path: Option<String>,
     /// An Affinity document (or its preview) must not acquire the native source as its Save path.
     pub source_read_only: bool,
+    /// A transient Camera Raw decode to hand to the UI, stamped with the document revision.
+    #[plain_data(assume = "RAW decode is immutable sensor samples and camera calibration data")]
+    pub raw_open_decode: Option<(u64, Arc<lantern_photo_io::raw::RawDecode>)>,
     /// Counts the edit steps: save state ([`Self::is_dirty`]) and damage measure from it. Views key on the `Tracked`
     /// revision the session holds the state in, which also moves with view state.
     pub revision: u64,
@@ -176,6 +179,7 @@ impl DocState {
             layer_anchor: active_layer,
             path,
             source_read_only: false,
+            raw_open_decode: None,
             revision: 1,
             saved_revision: 1,
             view_revision: 0,

@@ -14,7 +14,7 @@
 //! longer wanted (a pan, a zoom, an edit) is cancelled.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 
 use lantern_photo_doc::Document;
@@ -24,7 +24,7 @@ use lantern_photo_geom::Rect as DRect;
 use super::textures::texture_buffer;
 use lantern::behavior::CanvasView;
 
-use super::display::{LiveProposal, display_doc_live};
+use super::display::{LiveProposal, display_doc_with_adjustment};
 use super::{canvas_display, damage_since, effect_reach, texture_key, visible_doc_rect};
 use crate::LanternPhotoApp;
 
@@ -42,6 +42,11 @@ const UPLOAD_BYTES_PER_FRAME: u64 = 32 << 20;
 const MAX_FACTOR: u32 = 1 << 16;
 
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static COMPLETED: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn completion() -> u64 {
+    COMPLETED.load(Ordering::Acquire)
+}
 
 /// The GPU canvas key of `doc`'s pages, apart from its texture set and the preview keys (bits 58
 /// to 63 tag those: the filter preview, adjustment proxies, gradients and thumbnails).
@@ -198,6 +203,20 @@ pub(crate) struct Stats {
     pub last_error: Option<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PlanKey {
+    size: [u32; 2],
+    visible: DRect,
+    factor: u32,
+    max_pages: usize,
+}
+
+struct ViewPages {
+    at: u64,
+    key: Option<PlanKey>,
+    pages: Arc<[PageId]>,
+}
+
 /// One document's viewport pages ([`LanternPhotoApp::streams`]).
 pub(crate) struct Stream {
     pages: HashMap<PageId, Page>,
@@ -216,7 +235,7 @@ pub(crate) struct Stream {
     /// Each window showing the document (New Window for Document): the clock of its last frame
     /// and the pages it wanted, so one window's frame doesn't cancel, drop or evict the pages
     /// another window still shows.
-    views: HashMap<u64, (u64, Vec<PageId>)>,
+    views: HashMap<u64, ViewPages>,
     pub stats: Stats,
 }
 
@@ -326,15 +345,28 @@ impl Stream {
         }
     }
 
-    /// Window `view` is about to show `wanted` (call before [`Self::update`] in its frame).
-    pub fn view(&mut self, view: u64, wanted: &[PageId]) {
-        self.views.insert(view, (self.clock + 1, wanted.to_vec()));
+    /// Reuse the centre-first page list until the viewport or its page budget changes.
+    fn plan(&mut self, view: u64, size: [u32; 2], visible: DRect, zoom: f32, max_pages: usize) -> Arc<[PageId]> {
+        let key = PlanKey { size, visible, factor: factor(zoom), max_pages };
+        let at = self.clock + 1;
+        let plan = self.views.entry(view).or_insert_with(|| ViewPages { at, key: None, pages: Arc::from([]) });
+        if plan.key != Some(key) {
+            plan.pages = pages(size, visible, zoom, max_pages).into();
+            plan.key = Some(key);
+        }
+        plan.at = at;
+        plan.pages.clone()
+    }
+
+    #[cfg(test)]
+    fn view(&mut self, view: u64, wanted: &[PageId]) {
+        self.views.insert(view, ViewPages { at: self.clock + 1, key: None, pages: Arc::from(wanted) });
     }
 
     /// Whether a window other than the one updating shows `page`: one whose frame was at most
     /// [`VIEW_TTL`] updates ago (a closed window's pages are released after that).
     fn shown_elsewhere(&self, page: &PageId) -> bool {
-        self.views.values().any(|(at, pages)| *at != self.clock && *at + VIEW_TTL >= self.clock && pages.contains(page))
+        self.views.values().any(|view| view.at != self.clock && view.at + VIEW_TTL >= self.clock && view.pages.contains(page))
     }
 
     /// Take finished work, cancel work for pages not `wanted`, and start work for wanted pages
@@ -344,10 +376,10 @@ impl Stream {
     pub fn update(&mut self, wanted: &[PageId], faithful: bool, mut spawn: impl FnMut(PageId, u64, bool, Arc<AtomicBool>, Option<DRect>) -> bool) {
         self.clock += 1;
         let clock = self.clock;
-        self.views.retain(|_, (at, _)| *at + VIEW_TTL >= clock);
+        self.views.retain(|_, view| view.at + VIEW_TTL >= clock);
         // What any window shows: work and results for another window's pages are kept.
         let want: HashSet<PageId> =
-            wanted.iter().copied().chain(self.views.values().filter(|(at, _)| *at != clock).flat_map(|(_, pages)| pages.iter().copied())).collect();
+            wanted.iter().copied().chain(self.views.values().filter(|view| view.at != clock).flat_map(|view| view.pages.iter().copied())).collect();
         while let Ok(d) = self.rx.try_recv() {
             let Some(i) = self.jobs.iter().position(|j| j.page == d.page && j.epoch == d.epoch) else { continue };
             // Cancelled work ends in an interruption, not a failure: the page is asked for again.
@@ -427,7 +459,8 @@ impl Stream {
         wanted.iter().any(|p| self.pages.get(p).is_none_or(|q| q.dirty) && self.failed.contains(&(*p, self.epoch(*p))))
     }
 
-    /// Whether work is outstanding (the view repaints until it is done).
+    /// Whether work is outstanding.
+    #[cfg(test)]
     pub fn busy(&self) -> bool {
         !self.jobs.is_empty() || !self.ready.is_empty()
     }
@@ -439,7 +472,7 @@ impl Stream {
     pub fn settled(&self) -> bool {
         !self.busy()
             && !self.views.is_empty()
-            && self.views.values().flat_map(|(_, wanted)| wanted).all(|p| self.pages.get(p).is_some_and(|q| q.exact && !q.dirty))
+            && self.views.values().flat_map(|view| view.pages.iter()).all(|p| self.pages.get(p).is_some_and(|q| q.exact && !q.dirty))
     }
 
     /// The finished pages to upload this frame: at most [`UPLOADS_PER_FRAME`], and
@@ -560,19 +593,28 @@ fn spawn(
     (page, epoch, exact, region): (PageId, u64, bool, Option<DRect>),
     cancel: Arc<AtomicBool>,
 ) -> bool {
-    if ACTIVE.fetch_add(1, Ordering::AcqRel) >= MAX_JOBS {
-        ACTIVE.fetch_sub(1, Ordering::AcqRel);
+    if ACTIVE.fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| (active < MAX_JOBS).then_some(active + 1)).is_err() {
         return false;
     }
-    struct Slot(egui::Context);
+    struct Slot {
+        ctx: egui::Context,
+        viewport: egui::ViewportId,
+    }
     impl Drop for Slot {
         fn drop(&mut self) {
             ACTIVE.fetch_sub(1, Ordering::AcqRel);
-            // A view waiting for a free worker (another document's) can start now.
-            self.0.request_repaint();
+            COMPLETED.fetch_add(1, Ordering::Release);
+            // Wake views that can take this result or were waiting for a free worker.
+            let views = self.ctx.input(|input| input.raw.viewports.keys().copied().collect::<Vec<_>>());
+            self.ctx.request_repaint_of(self.viewport);
+            for view in views.into_iter().filter(|id| *id != self.viewport) {
+                self.ctx.request_repaint_of(view);
+            }
         }
     }
-    let slot = Slot(ctx.clone());
+    let slot = Slot { ctx: ctx.clone(), viewport: ctx.viewport_id() };
+    #[cfg(not(target_arch = "wasm32"))]
+    let failed = tx.clone();
     let work = move || {
         let _slot = slot;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| render(&doc, page, exact, region, display.as_deref(), &cancel)))
@@ -581,7 +623,15 @@ fn spawn(
     };
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::thread::Builder::new().name("pc-viewport-page".into()).spawn(work).is_ok()
+        if let Err(error) = std::thread::Builder::new().name("pc-viewport-page".into()).spawn(work) {
+            // The slot was released when the closure was dropped. Wake this view again after
+            // sending the failure, so it can leave the page stream and use the fallback.
+            let result = Err(format!("could not start viewport page render: {error}"));
+            let _ = failed.send(Done { page, epoch, exact, region, result });
+            COMPLETED.fetch_add(1, Ordering::Release);
+            ctx.request_repaint_of(ctx.viewport_id());
+        }
+        true
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -618,7 +668,15 @@ fn render(
 
 /// Draw document `idx` from viewport pages when its texture set doesn't fit the GPU canvas
 /// budget: true when the view should paint [`stream_key`] with the GPU canvas.
-pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, view: &CanvasView, zoom: f32, live: LiveProposal<'_>) -> bool {
+pub(super) fn show(
+    app: &mut LanternPhotoApp,
+    ctx: &egui::Context,
+    idx: usize,
+    view: &CanvasView,
+    zoom: f32,
+    live: LiveProposal<'_>,
+    show_live_adjust: bool,
+) -> bool {
     let Some(gpu) = app.gpu.clone() else { return false };
     if app.ui.view.pattern_preview || gpu.fault().is_some() {
         return false;
@@ -634,7 +692,7 @@ pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, v
         return false;
     };
     let size = [size.width, size.height];
-    let (doc, raw_key) = display_doc_live(app, idx, live);
+    let (doc, raw_key) = display_doc_with_adjustment(app, idx, live, show_live_adjust);
     // A size-changing preview draws as main does; a document that fits keeps its texture set.
     if [doc.size.width, doc.size.height] != size || gpu.fits_canvas(&doc) {
         if let Some(s) = app.streams.remove(&id) {
@@ -668,13 +726,13 @@ pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, v
             .and_then(|s| damage_since(app, idx, (s.revision, s.preview ^ display_key), (revision, raw_key), display_key, last_damage));
         app.streams.entry(id).or_default().invalidate(now, damage);
     }
-    let wanted = pages(size, visible_doc_rect(view), zoom, max_pages);
     if gpu.texture_info(id.0).is_some() {
         // Switching from the texture set: free it, the pages are budgeted against that memory.
         gpu.release_texture_set(id.0);
     }
     let stream = app.streams.entry(id).or_default();
     stream.retry_after((lantern_photo_raster::spill::read_error_generation(), lantern_photo_raster::memory::configuration_generation()));
+    let wanted = stream.plan(ctx.viewport_id().0.value(), size, visible_doc_rect(view), zoom, max_pages);
     // A page that failed: the CPU canvas draws the document until it is retried.
     if stream.stuck(&wanted) {
         return false;
@@ -693,11 +751,11 @@ pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, v
     app.navigator_gpu.remove(&id);
     crate::render_path::note(app, id.0, crate::render_path::Path::Gpu { full: true });
     let stream = app.streams.entry(id).or_default();
-    stream.view(ctx.viewport_id().0.value(), &wanted);
     let tx = stream.tx.clone();
     stream.update(&wanted, faithful, |page, epoch, exact, cancel, region| {
         spawn(ctx, tx.clone(), doc.clone(), display.clone(), (page, epoch, exact, region), cancel)
     });
+    let mut retry = false;
     for d in stream.take_uploads(&wanted, texel_bytes) {
         let Ok(buf) = &d.result else { continue };
         if d.region.is_some() {
@@ -705,6 +763,7 @@ pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, v
                 stream.uploaded(&d, 0, true);
             } else {
                 stream.partial_failed(d.page);
+                retry = true;
                 gpu.retain_pages(key, &stream.ids());
             }
             continue;
@@ -733,10 +792,10 @@ pub(super) fn show(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, v
         gpu.retain_pages(key, &ids);
     }
     stream.stats.limit = limit;
-    if stream.busy() {
+    if retry || !stream.ready.is_empty() {
         lantern::ui::runtime::frame::request_repaint_after(ctx, std::time::Duration::from_millis(16).as_secs_f64());
     }
-    true
+    !stream.stuck(&wanted)
 }
 
 #[cfg(test)]
@@ -818,6 +877,27 @@ mod tests {
         assert_eq!(factor(0.0), 1);
         assert_eq!(factor(f32::NAN), 1);
         assert_eq!(factor(1e-9), MAX_FACTOR);
+    }
+
+    #[test]
+    fn page_plans_are_reused_until_the_view_inputs_change() {
+        let mut stream = Stream::default();
+        let visible = DRect::new(0, 0, 1024, 1024);
+        let first = stream.plan(1, SIZE, visible, 0.5, 64);
+        assert!(Arc::ptr_eq(&first, &stream.plan(1, SIZE, visible, 0.4, 64)));
+        let other = stream.plan(2, SIZE, DRect::new(1024, 1024, 2048, 2048), 1.0, 64);
+        assert!(!Arc::ptr_eq(&first, &other));
+        assert!(Arc::ptr_eq(&first, &stream.plan(1, SIZE, visible, 0.5, 64)));
+
+        let zoomed = stream.plan(1, SIZE, visible, 1.0, 64);
+        assert_ne!(&*first, &*zoomed);
+        let budgeted = stream.plan(1, SIZE, visible, 1.0, 1);
+        assert_ne!(&*zoomed, &*budgeted);
+        let moved = DRect::new(2048, 2048, 3072, 3072);
+        let panned = stream.plan(1, SIZE, moved, 1.0, 1);
+        assert_ne!(&*budgeted, &*panned);
+        let resized = stream.plan(1, [1024, 1024], moved, 1.0, 1);
+        assert!(resized.is_empty());
     }
 
     #[test]

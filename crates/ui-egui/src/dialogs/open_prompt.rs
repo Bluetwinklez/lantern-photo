@@ -41,6 +41,7 @@ pub struct Held {
     pub warnings: Vec<String>,
     /// The file's bytes, for Camera Raw to develop from when there is no path.
     pub bytes: Option<Arc<Vec<u8>>>,
+    pub raw_decode: Option<Arc<lantern_photo_io::raw::RawDecode>>,
     /// The tab position a reopened file keeps.
     pub slot: Option<usize>,
     /// The file's place in a set opened together, when it is one of several
@@ -367,7 +368,7 @@ fn open(app: &mut LanternPhotoApp, held: Held, action: Option<&str>) -> Result<V
         return Err("damaged PSD cannot be opened before confirmation".into());
     }
     app.sync_document_snap();
-    let Held { mut doc, read_only, damage_pending: _, name, path, warnings, bytes, slot, order, question, policy_applied, smart_object } = held;
+    let Held { mut doc, read_only, damage_pending: _, name, path, warnings, bytes, raw_decode, slot, order, question, policy_applied, smart_object } = held;
     let index = if question.is_some() || policy_applied {
         if let Some(action) = action
             && let Err(e) = app.session.color().resolve_open(&mut doc, action)
@@ -389,6 +390,7 @@ fn open(app: &mut LanternPhotoApp, held: Held, action: Option<&str>) -> Result<V
     let document = app.session.documents().get(index).map(|st| st.doc.id).ok_or("the opened document is missing")?;
     if let Some(st) = app.session.active_mut() {
         st.source_read_only = read_only;
+        st.raw_open_decode = raw_decode.map(|decode| (st.revision, decode));
     }
     let slot = crate::jobs_ui::tab_slot(app, slot, order);
     let index = match slot {

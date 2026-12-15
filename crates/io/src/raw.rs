@@ -283,6 +283,10 @@ pub fn take_kept_decode(bytes: &[u8]) -> Option<Arc<RawDecode>> {
     Some(kept.remove(at))
 }
 
+pub(crate) fn release_kept_decode(decode: &Arc<RawDecode>) {
+    kept().retain(|entry| !Arc::ptr_eq(entry, decode));
+}
+
 /// A fitted look's tone curve as knots for [`lantern_photo_raw::retone`] (which reads them
 /// log-linearly): sampled densely enough that the two agree within a fraction of a code value.
 fn look_knots(t: &lantern_photo_raw::ToneCurve) -> Vec<[f32; 2]> {
@@ -462,15 +466,19 @@ fn import_raw_with_inner(name: &str, bytes: &[u8], opts: &DevelopOptions, keep: 
     let format = lantern_photo_raw::identify(bytes).map(|f| f.name()).unwrap_or("camera raw");
     match develop_fitted(bytes, opts, keep) {
         Ok((dev, kept_parts)) => {
+            let summary = format!("{DEVELOPED_NOTE} ({} demosaic, as-shot white balance)", opts.demosaic.id());
+            let mut result = developed_document(name, bytes, format, dev, &summary)?;
             if let Some((sensor, look)) = kept_parts {
+                let decode = Arc::new(RawDecode::from_parts(bytes, sensor, look));
                 let mut kept = kept();
                 if kept.len() == KEPT_MAX {
                     kept.remove(0);
                 }
-                kept.push(Arc::new(RawDecode::from_parts(bytes, sensor, look)));
+                // Import services that return only the document and warnings still use this cache.
+                kept.push(decode.clone());
+                result.raw_decode = Some(decode);
             }
-            let summary = format!("{DEVELOPED_NOTE} ({} demosaic, as-shot white balance)", opts.demosaic.id());
-            developed_document(name, bytes, format, dev, &summary)
+            Ok(result)
         }
         Err(RawError::Unsupported(reason)) => {
             let jpeg = lantern_photo_raw::embedded_jpeg_preview(bytes).map(|jpeg| (jpeg,));

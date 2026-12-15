@@ -58,6 +58,8 @@ mod save_images;
 mod sidecar;
 
 pub use filmstrip::HeldRaw;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use open::{DECODE_JOB, DecodeRequest};
 pub use menu::menu;
 pub use open::{
     REDEVELOP_JOB, RawOpen, Redevelop, on_redevelop_event, open, open_smart_filter, opened_without_dialog, queue_open_dialog, wants_open_dialog,
@@ -71,6 +73,10 @@ pub use save_images::on_save_event;
 /// The end of one of RAW Develop's jobs (an open-time re-develop or its final step, a Save Images): handled. `false`
 /// for any other job.
 pub fn on_job_event(app: &mut LanternPhotoApp, e: &lantern_photo_engine::jobs::JobEvent) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if open::on_decode_event(app, e) {
+        return true;
+    }
     on_redevelop_event(app, e) || on_save_event(app, e)
 }
 pub use sidecar::sidecar_path;
@@ -797,6 +803,8 @@ pub(crate) fn take_with(app: &mut LanternPhotoApp, ctx: &egui::Context) -> Optio
 pub(crate) fn dismiss(app: &mut LanternPhotoApp, ctx: &egui::Context) {
     app.framework.dialogs.cancel_by_id(ctx, dialog_id(RawDevelopWorkspace::KEY));
     let _ = app.framework.dialogs.take::<Hosted>();
+    #[cfg(not(target_arch = "wasm32"))]
+    open::cancel_decode(app);
     app.raw = None;
 }
 
@@ -848,6 +856,10 @@ fn finish(app: &mut LanternPhotoApp, result: &RawDevelopResult) -> Result<Value,
         }
         (_, Target::OpenRaw) => return Err("Ok is for filters; a raw being opened finishes with Open or Done".into()),
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    if target == Target::OpenRaw {
+        open::cancel_decode(app);
+    }
     app.raw = None;
     Ok(reply)
 }

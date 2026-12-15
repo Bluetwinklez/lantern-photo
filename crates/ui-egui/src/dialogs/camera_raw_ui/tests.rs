@@ -1608,6 +1608,7 @@ fn a_pathless_raw_held_behind_a_prompt_keeps_bytes_when_the_camera_raw_preferenc
             path: None,
             warnings: Vec::new(),
             bytes: None,
+            raw_decode: None,
             slot: None,
             order: None,
             question: None,
@@ -1728,16 +1729,67 @@ fn a_pathless_raw_open_that_is_cancelled_frees_its_bytes() {
     assert!(app.session.documents().is_empty());
 }
 
-/// A raw opened from a path can be read again: nothing is kept.
+/// A path-backed open transfers the decoded data without parking the encoded bytes in the UI.
 #[test]
-fn a_raw_opened_with_a_path_keeps_nothing() {
-    let (mut app, dng) = raw_app();
+fn a_raw_open_with_a_path_keeps_only_its_decode() {
+    let (mut app, mut dng) = raw_app();
+    dng.extend_from_slice(b"a_raw_open_with_a_path_keeps_only_its_decode");
     app.background_jobs = true;
     let ctx = egui::Context::default();
     app.open_bytes_from("IMG_0001.dng", &dng, Some("/photos/IMG_0001.dng")).unwrap();
     assert!(app.jobs.open_bytes.is_empty(), "no copy while the job runs");
     drain_opens(&mut app, &ctx);
     assert!(app.jobs.open_bytes.is_empty());
+    let raw = &app.raw_shelf.first().expect("the file queues Camera Raw").raw;
+    assert!(raw.bytes.is_none());
+    assert!(raw.decoded.is_some(), "the open worker's decode is available without reopening the path");
+    assert!(lantern_photo_io::raw::take_kept_decode(&dng).is_none(), "only the filmstrip owns the decode");
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let ctx = app.ctx().clone();
+        let retained = raw.decoded.as_ref().unwrap().clone();
+        filmstrip::open_held(&mut app, &ctx, 0).unwrap();
+        assert!(app.raw.is_none(), "proxy preparation runs off the UI thread even with a retained decode");
+        let job = app.session.jobs().into_iter().find(|job| job.command == DECODE_JOB).unwrap().id;
+        app.session.wait_job(job).unwrap();
+        crate::jobs_ui::tick(&mut app, &ctx);
+        let shown = session(&app).raw_open.as_ref().unwrap().decoded.as_ref().unwrap();
+        assert!(Arc::ptr_eq(&retained, shown));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn an_evicted_filmstrip_decode_is_applied_only_to_the_requested_revision() {
+    let (mut app, dng) = raw_app();
+    let ctx = app.ctx().clone();
+    for name in ["first.dng", "middle.dng", "last.dng"] {
+        app.open_bytes(name, &dng).unwrap();
+    }
+    let first = app.raw_shelf[0].raw.document;
+    let middle = app.raw_shelf[1].raw.document;
+    assert!(app.raw_shelf[0].raw.decoded.is_some());
+    assert!(app.raw_shelf[1].raw.decoded.is_none());
+    assert!(app.raw_shelf[2].raw.decoded.is_some());
+    filmstrip::open_held(&mut app, &ctx, 0).unwrap();
+    app.background_jobs = true;
+
+    let pending = |app: &LanternPhotoApp| app.session.jobs().into_iter().find(|job| job.command == DECODE_JOB).expect("the decode job").id;
+    filmstrip::show_raw(&mut app, &ctx, 1).unwrap();
+    let job = pending(&app);
+    app.session.document_mut(middle).unwrap().revision += 1;
+    app.session.wait_job(job).unwrap();
+    crate::jobs_ui::tick(&mut app, &ctx);
+    assert_eq!(session(&app).raw_open.as_ref().unwrap().document, first);
+    assert!(app.raw_shelf[1].raw.decoded.is_none());
+
+    filmstrip::show_raw(&mut app, &ctx, 1).unwrap();
+    let job = pending(&app);
+    app.session.wait_job(job).unwrap();
+    crate::jobs_ui::tick(&mut app, &ctx);
+    assert_eq!(session(&app).raw_open.as_ref().unwrap().document, middle);
+    assert!(app.raw_shelf[1].raw.decoded.is_some());
 }
 
 /// A pathless PNG parks no bytes, not even while its job runs.

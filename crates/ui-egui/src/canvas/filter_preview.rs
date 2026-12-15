@@ -1,4 +1,6 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
+use std::sync::{Arc, Weak};
+
 use lantern::imaging::ui::live_preview::{PreviewSession, settings_hash};
 use lantern::ui::canvas::PixelRect;
 use lantern::ui::dialog::StackDialog as _;
@@ -372,10 +374,89 @@ pub(super) fn ensure_adjust_proxy(app: &mut LanternPhotoApp, idx: usize, zoom: f
     Some((frame.k, key, size))
 }
 
-/// If a live adjustment preview is active on a large document, composite it on the proxy and upload
-/// it under its own GPU key. Returns (factor, gpu key, dimensions) when the proxy should be drawn.
-/// `zoom` is the view's (physical screen pixels per document pixel).
-pub(super) fn ensure_proxy_preview(app: &mut LanternPhotoApp, idx: usize, zoom: f32) -> Option<(u32, u64, [u32; 2])> {
+#[derive(Clone)]
+pub(crate) struct ProxySource {
+    doc: Weak<Document>,
+    revision: u64,
+    factor: u32,
+}
+
+impl ProxySource {
+    pub(crate) fn matches(&self, doc: &Arc<Document>, revision: u64) -> bool {
+        self.revision == revision && self.doc.ptr_eq(&Arc::downgrade(doc))
+    }
+}
+
+impl PartialEq for ProxySource {
+    fn eq(&self, other: &Self) -> bool {
+        self.revision == other.revision && self.factor == other.factor && self.doc.ptr_eq(&other.doc)
+    }
+}
+
+#[derive(Clone, PartialEq)]
+pub(crate) struct AdjustmentProxyKey {
+    pub(crate) source: ProxySource,
+    layer: lantern_photo_doc::LayerId,
+    params: serde_json::Value,
+    display: u64,
+}
+
+pub(crate) struct AdjustmentProxyFrame {
+    proxy: Arc<Document>,
+    buffer: lantern_photo_compose::Buffer,
+    ms: f64,
+}
+
+fn composite_adjust_proxy(
+    doc: &Document,
+    request: &AdjustmentProxyKey,
+    cached: Option<Arc<Document>>,
+    display: Option<&lantern_photo_engine::display_color::CanvasDisplay>,
+    cancelled: impl Fn() -> bool,
+) -> Option<AdjustmentProxyFrame> {
+    let t0 = crate::gpu_canvas::now_ms();
+    if cancelled() {
+        return None;
+    }
+    let proxy = cached.unwrap_or_else(|| Arc::new(crate::proxy::proxy_document(doc, request.source.factor)));
+    if cancelled() {
+        return None;
+    }
+    let LayerContent::Adjustment(a) = &proxy.layer(request.layer)?.content else { return None };
+    let kind = lantern_photo_engine::commands::adjustment_kind(a);
+    let preview = lantern_photo_engine::adjust_params::from_params(kind, &request.params, Some(a), proxy.mode).unwrap_or_else(|_| a.clone());
+    let mut adjusted = (*proxy).clone();
+    adjusted.layer_mut(request.layer)?.content = LayerContent::Adjustment(preview);
+    let buffer = lantern_photo_compose::flatten(&adjusted);
+    if cancelled() {
+        return None;
+    }
+    let converted = match texture_buffer(display, &buffer) {
+        std::borrow::Cow::Owned(converted) => Some(converted),
+        std::borrow::Cow::Borrowed(_) => None,
+    };
+    let buffer = converted.unwrap_or(buffer);
+    Some(AdjustmentProxyFrame { proxy, buffer, ms: crate::gpu_canvas::now_ms() - t0 })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn discard_closed_adjust_proxy(app: &mut LanternPhotoApp) {
+    if app.live_adjust.is_none() {
+        app.adjust_proxy_worker.cancel();
+        let _ = app.adjust_proxy_worker.poll();
+        app.adjust_proxy_failed = None;
+    }
+}
+
+/// Composite a large Properties-panel preview at the chosen view resolution. While the first
+/// worker frame is pending, the GPU canvas draws without the Properties preview.
+pub(super) fn ensure_proxy_preview(
+    app: &mut LanternPhotoApp,
+    idx: usize,
+    zoom: f32,
+    ctx: &egui::Context,
+    waiting: &mut bool,
+) -> Option<(u32, u64, [u32; 2])> {
     let (layer, params) = app.live_adjust.clone()?;
     let (doc_id, revision, doc) = {
         let st = app.session.documents().get(idx)?;
@@ -393,29 +474,82 @@ pub(super) fn ensure_proxy_preview(app: &mut LanternPhotoApp, idx: usize, zoom: 
     if k <= 1 {
         return None;
     }
-    let fresh = matches!(&app.proxy, Some((d, r, kk, _)) if *d == doc_id && *r == revision && *kk == k);
-    if !fresh {
-        app.proxy = Some((doc_id, revision, k, std::sync::Arc::new(crate::proxy::proxy_document(&doc, k))));
+    if !matches!(doc.layer(layer)?.content, LayerContent::Adjustment(_)) {
+        return None;
     }
-    let proxy = app.proxy.as_ref()?.3.clone();
+    let gpu = app.gpu.clone()?;
     let key = doc_id.0 ^ (1u64 << 62);
-    let hash = params.to_string().bytes().fold(k as u64, |h, b| h.wrapping_mul(31).wrapping_add(b as u64));
-    if app.proxy_uploaded != Some((doc_id, hash)) {
-        let l = proxy.layer(layer)?;
-        let LayerContent::Adjustment(a) = &l.content else { return None };
-        let kind = lantern_photo_engine::commands::adjustment_kind(a);
-        let preview = lantern_photo_engine::adjust_params::from_params(kind, &params, Some(a), proxy.mode).unwrap_or_else(|_| a.clone());
-        let mut p = (*proxy).clone();
-        if let Some(lm) = p.layer_mut(layer) {
-            lm.content = LayerContent::Adjustment(preview);
+    let size = [doc.size.width.div_ceil(k), doc.size.height.div_ceil(k)];
+    let (display, _) = canvas_display(app, &doc, None);
+    let request = AdjustmentProxyKey {
+        source: ProxySource { doc: Arc::downgrade(&doc), revision, factor: k },
+        layer,
+        params,
+        display: super::display::texture_key(display.as_deref(), &doc),
+    };
+    let cached = |app: &LanternPhotoApp| app.proxy.as_ref().filter(|(source, _)| *source == request.source).map(|(_, proxy)| proxy.clone());
+    let publish = |app: &mut LanternPhotoApp, frame: AdjustmentProxyFrame| {
+        let start = crate::gpu_canvas::now_ms();
+        gpu.upload_buffer_full(key, &frame.buffer, doc.depth);
+        app.perf.record("proxy", frame.proxy.size.area(), frame.ms, crate::gpu_canvas::now_ms() - start);
+        app.proxy = Some((request.source.clone(), frame.proxy));
+        let uploaded = gpu.fault().is_none() && gpu.has(key, size);
+        app.proxy_uploaded = uploaded.then(|| request.clone());
+        uploaded
+    };
+
+    #[cfg(not(target_arch = "wasm32"))]
+    if app.background_jobs {
+        *waiting = true;
+        if app.adjust_proxy_failed.as_ref().is_some_and(|failed| failed != &request) {
+            app.adjust_proxy_failed = None;
         }
-        let t0 = crate::gpu_canvas::now_ms();
-        let buf = lantern_photo_compose::flatten(&p);
-        let t1 = crate::gpu_canvas::now_ms();
-        let (display, _) = canvas_display(app, &doc, None);
-        app.gpu.as_ref()?.upload_buffer_full(key, &texture_buffer(display.as_deref(), &buf), doc.depth);
-        app.perf.record("proxy", p.size.area(), t1 - t0, crate::gpu_canvas::now_ms() - t1);
-        app.proxy_uploaded = Some((doc_id, hash));
+        if let Some((finished, result)) = app.adjust_proxy_worker.poll() {
+            match result {
+                Ok(Some(frame)) if finished == request => {
+                    if !publish(app, frame) {
+                        app.adjust_proxy_failed = Some(finished);
+                    }
+                }
+                Ok(Some(frame)) if finished.source == request.source => app.proxy = Some((finished.source, frame.proxy)),
+                Ok(None) if finished == request => {
+                    app.adjust_proxy_failed = Some(finished);
+                }
+                Err(error) if finished == request => {
+                    app.adjust_proxy_failed = Some(finished);
+                    crate::notices::error(app, error);
+                }
+                _ => {}
+            }
+        }
+        if app.proxy_uploaded.as_ref() == Some(&request) && gpu.has(key, size) {
+            return Some((k, key, size));
+        }
+        if app.adjust_proxy_failed.as_ref() == Some(&request) {
+            return None;
+        }
+        if !app.adjust_proxy_worker.busy() {
+            let cached = cached(app);
+            let task = request.clone();
+            let doc = doc.clone();
+            if let Err(error) = app.adjust_proxy_worker.start(task.clone(), ctx.clone(), move |job| {
+                composite_adjust_proxy(&doc, &task, cached, display.as_deref(), || job.cancelled())
+            }) {
+                app.adjust_proxy_failed = Some(request.clone());
+                crate::notices::error(app, error);
+                return None;
+            }
+        }
+        let held = app.proxy_uploaded.as_ref().is_some_and(|p| p.source == request.source && p.layer == layer && p.display == request.display);
+        return (held && gpu.has(key, size)).then_some((k, key, size));
     }
-    Some((k, key, [proxy.size.width, proxy.size.height]))
+
+    let _ = (ctx, waiting);
+    if app.proxy_uploaded.as_ref() != Some(&request) || !gpu.has(key, size) {
+        let frame = composite_adjust_proxy(&doc, &request, cached(app), display.as_deref(), || false)?;
+        if !publish(app, frame) {
+            return None;
+        }
+    }
+    Some((k, key, size))
 }

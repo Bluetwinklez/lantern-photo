@@ -357,7 +357,8 @@ impl LayerTree for PhotoLayers {
     fn info(&self, id: &LayerId) -> LayerInfo {
         let doc = self.doc();
         let index = doc.layers.index();
-        let Some(l) = index.path(*id).and_then(|path| doc.layer_at(path)) else { return LayerInfo::new(String::new(), LayerKind::Pixel) };
+        let Some(path) = index.path(*id) else { return LayerInfo::new(String::new(), LayerKind::Pixel) };
+        let Some(l) = doc.layer_at(path) else { return LayerInfo::new(String::new(), LayerKind::Pixel) };
         let kind = if l.frame.is_some() {
             LayerKind::Frame
         } else if l.artboard().is_some() {
@@ -390,13 +391,15 @@ impl LayerTree for PhotoLayers {
         info.renamable = !info.background;
         info.clipped = l.clipped;
         // A clipping base, an unclipped layer with the layer directly above it clipped, has its name underlined (#20352).
-        let siblings: &[Layer] = match index.parent(*id) {
-            Some(p) => self.layer(&p).and_then(Layer::children).unwrap_or_default(),
-            None => &doc.layers,
-        };
-        let above = siblings.iter().position(|s| s.id == *id).and_then(|i| siblings.get(i + 1));
-        if !l.clipped && above.is_some_and(|a| a.clipped) {
-            info.underline = LabelUnderline::Solid;
+        if !l.clipped && let Some((&position, parent)) = path.split_last() {
+            let siblings: &[Layer] = if parent.is_empty() {
+                &doc.layers
+            } else {
+                doc.layer_at(parent).and_then(Layer::children).unwrap_or_default()
+            };
+            if siblings.get(position + 1).is_some_and(|above| above.clipped) {
+                info.underline = LabelUnderline::Solid;
+            }
         }
         info.linked = l.link_group.is_some();
         info.blend_key = l.blend.key().to_string();

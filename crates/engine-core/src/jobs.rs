@@ -1411,6 +1411,7 @@ impl Session {
                 }
                 WorkResult::Decoded(imported) => {
                     let (mut r, damaged) = *imported;
+                    let raw_decode = r.take_raw_decode();
                     crate::file_cmds::tag_exr_colorspace(s, &name_a, &mut r.document);
                     crate::file_cmds::raw_defaults(s, &r.warnings, &mut r.document);
                     let raw = r.warnings.iter().any(|w| w.contains(lantern_photo_io::raw::DEVELOPED_NOTE));
@@ -1424,6 +1425,7 @@ impl Session {
                     let id = s.documents().get(index).ok_or(EngineError::NoDocument)?.doc.id;
                     if let Some(st) = s.active_mut() {
                         st.source_read_only = r.source_read_only;
+                        st.raw_open_decode = raw_decode.map(|decode| (st.revision, decode));
                     }
                     Ok(json!({"document": index, "docId": id.0, "name": name_a, "warnings": r.warnings, "color": color}))
                 }

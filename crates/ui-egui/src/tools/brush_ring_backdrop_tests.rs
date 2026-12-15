@@ -7,11 +7,24 @@ use egui::{Modifiers, PointerButton, vec2};
 use egui_kittest::Harness;
 use serde_json::{Value, json};
 
+use super::BackdropKey;
 use crate::LanternPhotoApp;
 use crate::guide_cursor_tests::{hover, screen};
 use crate::state::Tool;
 
 type H = Harness<'static, Box<LanternPhotoApp>>;
+
+#[test]
+fn a_backdrop_sample_can_only_hold_its_tone_for_the_same_render_inputs() {
+    let key = BackdropKey { doc: 1, revision: 2, pixel: [10, 12], reach: 32, clear: 0, display: 3 };
+    let moved = BackdropKey { pixel: [11, 12], ..key };
+    assert!(key != moved && key.same_backdrop(moved));
+    assert!(!key.same_backdrop(BackdropKey { doc: 2, ..key }));
+    assert!(!key.same_backdrop(BackdropKey { revision: 3, ..key }));
+    assert!(!key.same_backdrop(BackdropKey { reach: 16, ..key }));
+    assert!(!key.same_backdrop(BackdropKey { clear: 1, ..key }));
+    assert!(!key.same_backdrop(BackdropKey { display: 4, ..key }));
+}
 
 /// The Brush over a new 400 by 300 document made with `new`, at 100 %, with a `size` px tip.
 fn harness(new: Value, size: f32) -> H {
@@ -73,9 +86,7 @@ fn settle(h: &mut H) {
             return;
         }
         assert!(started.elapsed() < std::time::Duration::from_secs(30), "the backdrop read did not settle");
-        if h.state().ring_backdrop.is_reading() {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
 

@@ -5,7 +5,9 @@
 //! once the dialog's values have settled, a preview still running for older ones is cancelled
 //! ([`Worker::supersede`]) so a slow one (Gaussian Blur at 1000 px) doesn't hold up the last.
 
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use std::sync::Arc;
 
 use lantern_photo_engine::jobs::JobCtx;
 
@@ -22,50 +24,96 @@ pub(crate) struct Computed {
 pub(crate) const SETTLE_MS: f64 = 150.0;
 
 /// The preview being computed: its request, its result channel and its cancellation.
-struct Running {
-    key: FilterPreviewKey,
-    rx: Receiver<Result<Computed, String>>,
+struct Running<K, T> {
+    key: K,
+    rx: Receiver<Result<T, String>>,
     job: JobCtx,
 }
 
-#[derive(Default)]
-pub(crate) struct Worker {
-    running: Option<Running>,
-    /// The dialog's latest request and when it was first seen (ms).
-    latest: Option<(FilterPreviewKey, f64)>,
+type Task = Box<dyn FnOnce() + Send>;
+
+pub(crate) struct Worker<K = FilterPreviewKey, T = Computed> {
+    running: Option<Running<K, T>>,
+    /// The latest request and when it was first seen (ms).
+    latest: Option<(K, f64)>,
+    thread: Option<Sender<Task>>,
+    completed: Arc<AtomicU64>,
 }
 
-impl Worker {
+impl<K, T> Default for Worker<K, T> {
+    fn default() -> Self {
+        Self { running: None, latest: None, thread: None, completed: Default::default() }
+    }
+}
+
+impl<K, T> Drop for Worker<K, T> {
+    fn drop(&mut self) {
+        if let Some(running) = &self.running {
+            running.job.cancel();
+        }
+    }
+}
+
+impl<K: Clone + PartialEq, T: Send + 'static> Worker<K, T> {
     pub fn busy(&self) -> bool {
         self.running.is_some()
     }
 
     /// Never wait for a previous computation and never spawn a second concurrent preview.
     /// `compute` gets the preview's cancellation context ([`Worker::supersede`]).
-    pub fn start(&mut self, key: FilterPreviewKey, ctx: egui::Context, compute: impl FnOnce(&JobCtx) -> Computed + Send + 'static) -> Result<bool, String> {
+    pub fn start(&mut self, key: K, ctx: egui::Context, compute: impl FnOnce(&JobCtx) -> T + Send + 'static) -> Result<bool, String> {
         if self.busy() {
             return Ok(false);
+        }
+        if self.thread.is_none() {
+            let (queue, tasks) = std::sync::mpsc::channel::<Task>();
+            std::thread::Builder::new()
+                .name("photo-preview".into())
+                .spawn(move || {
+                    while let Ok(task) = tasks.recv() {
+                        task();
+                    }
+                })
+                .map_err(|e| format!("Could not start preview worker: {e}"))?;
+            self.thread = Some(queue);
         }
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
         let job = JobCtx::new();
         let work = job.clone();
-        std::thread::Builder::new()
-            .name("filter-preview".into())
-            .spawn(move || {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(&work))).map_err(|_| "Filter preview failed".to_string());
-                let _ = tx.send(result);
-                ctx.request_repaint();
-            })
-            .map_err(|e| format!("Could not start filter preview: {e}"))?;
+        let completed = self.completed.clone();
+        let viewport = ctx.viewport_id();
+        let task = Box::new(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(&work))).map_err(|_| "Preview failed".to_string());
+            let _ = tx.send(result);
+            completed.fetch_add(1, Ordering::Release);
+            ctx.request_repaint_of(viewport);
+        });
+        let queue = self.thread.as_ref().ok_or("Preview worker unavailable")?;
+        if queue.send(task).is_err() {
+            self.thread = None;
+            return Err("Preview worker disconnected".into());
+        }
         self.running = Some(Running { key, rx, job });
         Ok(true)
+    }
+
+    /// Changes when a worker result is ready to be taken by the memoized canvas.
+    pub fn completion(&self) -> u64 {
+        self.completed.load(Ordering::Acquire)
+    }
+
+    pub fn cancel(&mut self) {
+        if let Some(running) = &self.running {
+            running.job.cancel();
+        }
+        self.latest = None;
     }
 
     /// The dialog wants `latest` at time `now_ms`. Once that request has been unchanged for
     /// [`SETTLE_MS`], a running preview for anything else is cancelled, so it stops at its next
     /// check and the latest can start (the caller discards its result). While the request keeps
     /// changing (a slider drag) the running preview is left to finish and be shown.
-    pub fn supersede(&mut self, latest: &FilterPreviewKey, now_ms: f64) {
+    pub fn supersede(&mut self, latest: &K, now_ms: f64) {
         let since = match &self.latest {
             Some((key, t)) if key == latest => *t,
             _ => {
@@ -83,7 +131,7 @@ impl Worker {
         }
     }
 
-    pub fn poll(&mut self) -> Option<(FilterPreviewKey, Result<Computed, String>)> {
+    pub fn poll(&mut self) -> Option<(K, Result<T, String>)> {
         let result = match self.running.as_ref()?.rx.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return None,
@@ -107,9 +155,7 @@ pub(crate) fn discard_closed(app: &mut crate::LanternPhotoApp) {
         dialog.is_previewing() && (!crate::smart_filter_dialog::is_target(&captured) || crate::smart_filter_dialog::validate_target(app, &captured).is_ok())
     });
     if !visible {
-        if let Some(r) = &app.filter_preview_worker.running {
-            r.job.cancel();
-        }
+        app.filter_preview_worker.cancel();
         let _ = app.filter_preview_worker.poll();
     }
 }

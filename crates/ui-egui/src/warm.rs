@@ -11,7 +11,6 @@ pub fn startup(language: &str) {
     spawn("warm-fonts", || {
         drop(lantern::ui::fonts::deflated_default_definitions());
         drop(lantern::ui::fonts::noto_emoji());
-        drop(lantern::ui::fonts::emoji_icon_font());
     });
     let language = language.to_owned();
     spawn("warm-i18n", move || crate::i18n::warm(&language));

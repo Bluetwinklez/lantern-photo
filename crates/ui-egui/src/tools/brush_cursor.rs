@@ -147,10 +147,6 @@ const DARK_RING_LUMA: f32 = 102.1 / 255.0;
 /// document pixels: a 10 px light square centred under the pointer on black is too small to turn the ring black, a
 /// 60 px one is not.
 const BACKDROP_REACH: f32 = 32.0;
-/// How soon a pass looks again for the answer of a read still running, in seconds. The canvas is a memoized view: a
-/// repaint the worker thread asks for replays its last run, so the run that takes the answer is asked for from inside
-/// the canvas while a read runs.
-const READ_POLL_SECONDS: f64 = 0.03;
 
 /// What the last [`ring_tone`] read: the document, its revision, the hotspot's pixel, the reach in document pixels and
 /// the luma transparency shows.
@@ -164,12 +160,19 @@ pub(crate) struct BackdropKey {
     display: u64,
 }
 
+impl BackdropKey {
+    fn same_backdrop(self, other: Self) -> bool {
+        Self { pixel: other.pixel, ..self } == other
+    }
+}
+
 /// What [`ring_tone`] keeps between passes: the last answer with the key it was read for, and the read still
 /// running on a worker thread (at most one).
 #[derive(Default)]
 pub(crate) struct RingBackdrop {
     seen: Option<(BackdropKey, RingTone)>,
-    pending: Option<(BackdropKey, std::sync::Arc<std::sync::Mutex<Option<RingTone>>>)>,
+    #[cfg(not(target_arch = "wasm32"))]
+    worker: crate::dialogs::filter_preview_worker::Worker<BackdropKey, RingTone>,
     /// Tests read on the calling thread unless they set this: a cursor compared between passes then does not depend on
     /// when the worker finishes.
     #[cfg(test)]
@@ -177,16 +180,21 @@ pub(crate) struct RingBackdrop {
 }
 
 impl RingBackdrop {
-    /// Whether a read is still running on the worker thread.
-    #[cfg(test)]
-    pub(crate) fn is_reading(&self) -> bool {
-        self.pending.as_ref().is_some_and(|(_, result)| result.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_none())
+    pub(crate) fn completion(&self) -> u64 {
+        #[cfg(not(target_arch = "wasm32"))]
+        { self.worker.completion() }
+        #[cfg(target_arch = "wasm32")]
+        { 0 }
     }
 
-    /// Whether a read was started that the ring has not taken yet, finished or not.
-    #[cfg(test)]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub(crate) fn is_pending(&self) -> bool {
-        self.pending.is_some()
+        self.worker.busy()
+    }
+
+    #[cfg(all(test, target_arch = "wasm32"))]
+    pub(crate) fn is_pending(&self) -> bool {
+        false
     }
 }
 
@@ -223,22 +231,10 @@ fn read_tone(doc: &lantern_photo_doc::Document, shown: lantern_photo_geom::Rect,
 /// (`stroking`: the tool's own stroke state, which is out of the app while the tool runs) keeps the look it started
 /// with. The answer is kept until the pointer reaches another pixel or the document changes,
 /// so a move within one pixel composites nothing. The composite runs on a worker thread (a layer with effects can
-/// take seconds to build its maps after each stroke): until it arrives the ring keeps the look it had, and the canvas
-/// runs again every [`READ_POLL_SECONDS`] to take it.
+/// take seconds to build its maps after each stroke). Completion wakes and invalidates the canvas.
 pub(crate) fn ring_tone(app: &mut LanternPhotoApp, cx: &ToolContext<'_>, stroking: bool) -> RingTone {
-    // A finished read is taken first, whichever pixel it was for: it is the newest answer there is.
-    let done = app
-        .ring_backdrop
-        .pending
-        .as_ref()
-        .and_then(|(asked, result)| result.lock().unwrap_or_else(std::sync::PoisonError::into_inner).map(|tone| (*asked, tone)));
-    if let Some(done) = done {
-        app.ring_backdrop.seen = Some(done);
-        app.ring_backdrop.pending = None;
-    }
-    let held = app.ring_backdrop.seen.map_or(RingTone::Light, |(_, tone)| tone);
     if stroking || crate::canvas::paint_tool::stroking(app).is_some() {
-        return held;
+        return app.ring_backdrop.seen.map_or(RingTone::Light, |(_, tone)| tone);
     }
     let (Some(space), Some(pointer), Some(st)) = (cx.space(), cx.pointer.as_ref(), app.session.active()) else { return RingTone::Light };
     let at = space.view.to_doc(pointer.pos);
@@ -260,14 +256,20 @@ pub(crate) fn ring_tone(app: &mut LanternPhotoApp, cx: &ToolContext<'_>, strokin
     let output = crate::monitor_status::view_display(app, app.ctx());
     let (display, display_key) = crate::canvas::canvas_display(app, &st.doc, output);
     let key = BackdropKey { doc: st.doc.id.0, revision: st.revision, pixel, reach, clear: clear.to_bits(), display: display_key };
-    if let Some((seen, tone)) = app.ring_backdrop.seen
-        && seen == key
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some((asked, result)) = app.ring_backdrop.worker.poll()
+        && asked.same_backdrop(key)
     {
-        return tone;
+        // A recent pixel on the same backdrop keeps the ring responsive during pointer motion.
+        app.ring_backdrop.seen = Some((asked, result.unwrap_or(RingTone::Light)));
     }
-    // One read at a time: the look stays as it was until the running one arrives.
-    if app.ring_backdrop.pending.is_some() {
-        lantern::ui::runtime::frame::request_repaint_after(app.ctx(), READ_POLL_SECONDS);
+    let seen = app.ring_backdrop.seen.filter(|(asked, _)| asked.same_backdrop(key));
+    let held = seen.map_or(RingTone::Light, |(_, tone)| tone);
+    if seen.is_some_and(|(asked, _)| asked == key) {
+        return held;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if app.ring_backdrop.worker.busy() {
         return held;
     }
     let side = i64::from(reach) * 2 + 1;
@@ -279,30 +281,24 @@ pub(crate) fn ring_tone(app: &mut LanternPhotoApp, cx: &ToolContext<'_>, strokin
         clamp(pixel[1].saturating_add(i64::from(reach) + 1)),
     );
     let shown = area.intersect(&st.doc.bounds());
-    #[cfg(test)]
-    if !app.ring_backdrop.on_worker {
-        let tone = read_tone(&st.doc, shown, side, clear, display.as_deref());
-        app.ring_backdrop.seen = Some((key, tone));
-        return tone;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        #[cfg(test)]
+        let on_worker = app.ring_backdrop.on_worker;
+        #[cfg(not(test))]
+        let on_worker = true;
+        if on_worker {
+            let doc = st.doc.clone();
+            let ctx = app.ctx().clone();
+            if app.ring_backdrop.worker.start(key, ctx, move |_| read_tone(&doc, shown, side, clear, display.as_deref())).is_err() {
+                app.ring_backdrop.seen = Some((key, held));
+            }
+            return held;
+        }
     }
-    let doc = st.doc.clone();
-    let result = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let shared = result.clone();
-    let worker_display = display.clone();
-    let started = std::thread::Builder::new().name("brush-ring-backdrop".into()).spawn(move || {
-        let read = || read_tone(&doc, shown, side, clear, worker_display.as_deref());
-        let tone = std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or(RingTone::Light);
-        *shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(tone);
-    });
-    if started.is_err() {
-        // No thread to read on (the web build): read here.
-        let tone = read_tone(&st.doc, shown, side, clear, display.as_deref());
-        app.ring_backdrop.seen = Some((key, tone));
-        return tone;
-    }
-    app.ring_backdrop.pending = Some((key, result));
-    lantern::ui::runtime::frame::request_repaint_after(app.ctx(), READ_POLL_SECONDS);
-    held
+    let tone = read_tone(&st.doc, shown, side, clear, display.as_deref());
+    app.ring_backdrop.seen = Some((key, tone));
+    tone
 }
 
 /// Preferences › Cursors › Brush Tip Outline as the framework names it.

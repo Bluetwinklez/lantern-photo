@@ -124,6 +124,10 @@ impl LanternPhotoApp {
             bounds_cache: HashMap::new(),
             proxy: None,
             proxy_uploaded: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            adjust_proxy_worker: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            adjust_proxy_failed: None,
             guide_edit: None,
             filter_preview: None,
             filter_live: lantern::imaging::ui::LivePreview::new(lantern::imaging::ui::PreviewLane::Dialog),
@@ -208,6 +212,10 @@ impl LanternPhotoApp {
             raw: None,
             raw_reply: None,
             raw_shelf: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            raw_decode_job: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            raw_prepare_lane: Default::default(),
             raw_redevelop: Vec::new(),
             raw_save: None,
             wide_angle: None,

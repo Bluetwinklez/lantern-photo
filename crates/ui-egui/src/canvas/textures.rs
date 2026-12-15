@@ -1,7 +1,7 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
 use lantern::behavior::CanvasView;
 
-use super::display::{GPU_OUTPUT, LiveProposal, canvas_display, display_doc_live, texture_key};
+use super::display::{GPU_OUTPUT, LiveProposal, canvas_display, display_doc_live, display_doc_with_adjustment, texture_key};
 use super::filter_preview::filter_channel_preview;
 use super::navigator::navigator_waits_for_drag;
 use super::strokes::live_stroke;
@@ -292,7 +292,15 @@ pub(crate) fn effect_reach(layers: &[lantern_photo_doc::Layer]) -> i32 {
 /// unchanged lower-stack composites can be reused by the compositor inside that region.
 /// Returns false if there is no GPU canvas. `live` is the gradient a tool proposes this pass.
 /// `scale` is the view's physical pixels per document pixel, for a deferred redraw's first reduced picture.
-pub(super) fn ensure_gpu(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: usize, visible: DRect, live: LiveProposal<'_>, scale: f32) -> bool {
+pub(super) fn ensure_gpu(
+    app: &mut LanternPhotoApp,
+    ctx: &egui::Context,
+    idx: usize,
+    visible: DRect,
+    live: LiveProposal<'_>,
+    scale: f32,
+    show_live_adjust: bool,
+) -> bool {
     let Some(gpu) = app.gpu.clone() else { return false };
     let Some((revision, last_damage, id)) =
         app.session.documents().get(idx).map(|st| {
@@ -301,7 +309,7 @@ pub(super) fn ensure_gpu(app: &mut LanternPhotoApp, ctx: &egui::Context, idx: us
     else {
         return false;
     };
-    let (doc, raw_key) = display_doc_live(app, idx, live);
+    let (doc, raw_key) = display_doc_with_adjustment(app, idx, live, show_live_adjust);
     let (display, _) = canvas_display(app, &doc, None);
     // Repeated pattern tiles sample the same texture, including pixels outside the unwrapped
     // viewport. Refresh the affected document region while Pattern Preview is enabled.
@@ -513,8 +521,10 @@ pub(crate) fn retain_gpu_documents(app: &mut LanternPhotoApp) {
     if app.filter_preview.as_ref().is_some_and(|preview| !documents.iter().any(|st| st.doc.id == preview.key.doc)) {
         app.filter_preview = None;
     }
-    if app.proxy_uploaded.is_some_and(|(doc, _)| !documents.iter().any(|st| st.doc.id == doc)) {
+    if app.proxy_uploaded.as_ref().is_some_and(|key| !documents.iter().any(|st| key.source.matches(&st.doc, st.revision))) {
         app.proxy_uploaded = None;
+    }
+    if app.proxy.as_ref().is_some_and(|(source, _)| !documents.iter().any(|st| source.matches(&st.doc, st.revision))) {
         app.proxy = None;
     }
 }

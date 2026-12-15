@@ -122,6 +122,8 @@ impl LanternPhotoApp {
             jobs_ui::tick(self, ctx);
             #[cfg(not(target_arch = "wasm32"))]
             crate::dialogs::filter_preview_worker::discard_closed(self);
+            #[cfg(not(target_arch = "wasm32"))]
+            crate::canvas::filter_preview::discard_closed_adjust_proxy(self);
             // `fired` and `delivered` come only from the runtime's last pass, so a hidden logic
             // tick finds them taken.
             crate::shortcut_dispatch::record_view_commands(self);

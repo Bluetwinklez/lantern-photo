@@ -81,10 +81,11 @@ pub(crate) fn gpu_picture(app: &mut LanternPhotoApp, req: &GpuRequest<'_>) -> Op
     };
     // Live adjustment previews on big documents use a downsampled proxy (see proxy.rs), unless Preferences ›
     // Performance › Low Resolution Previews is off.
+    let mut waiting_for_proxy = false;
     if app.gpu.is_some()
         && let Some((k, key, preview_size)) = ensure_adjust_proxy(app, idx, req.render_zoom)
             .or_else(|| ensure_filter_preview(app, idx, ctx))
-            .or_else(|| ensure_proxy_preview(app, idx, req.render_zoom))
+            .or_else(|| ensure_proxy_preview(app, idx, req.render_zoom, ctx, &mut waiting_for_proxy))
     {
         app.navigator_gpu.remove(&doc.id);
         let k = k.max(1);
@@ -98,7 +99,7 @@ pub(crate) fn gpu_picture(app: &mut LanternPhotoApp, req: &GpuRequest<'_>) -> Op
         return Some(GpuPicture { params, shows: Shows::Preview, k, growth, bounds });
     }
     let plain = |params: ViewParams, shows: Shows| GpuPicture { params, shows, k: 1, growth: [0.0, 0.0], bounds: doc.bounds() };
-    if viewport_pages::show(app, ctx, idx, req.view, req.zoom, req.live) {
+    if viewport_pages::show(app, ctx, idx, req.view, req.zoom, req.live, !waiting_for_proxy) {
         app.perf.gpu = true;
         let key = viewport_pages::stream_key(doc.id.0);
         let view_key = egui::Id::unique(("pc-canvas-pages", ctx.viewport_id(), doc.id.0)).value();
@@ -107,7 +108,7 @@ pub(crate) fn gpu_picture(app: &mut LanternPhotoApp, req: &GpuRequest<'_>) -> Op
     }
     // The redraw's first reduced picture is sized for the larger zoom of the view on screen and its target.
     let scale = (req.target.zoom.max(req.view.zoom) * f64::from(ctx.pixels_per_point())) as f32;
-    if ensure_gpu(app, ctx, idx, redraw_focus(req.target, req.view), req.live, scale) {
+    if ensure_gpu(app, ctx, idx, redraw_focus(req.target, req.view), req.live, scale, !waiting_for_proxy) {
         app.perf.gpu = true;
         let view_key = egui::Id::unique(("pc-canvas", ctx.viewport_id(), idx)).value();
         let display = sync_display_lut(app, doc, doc.id.0, output);

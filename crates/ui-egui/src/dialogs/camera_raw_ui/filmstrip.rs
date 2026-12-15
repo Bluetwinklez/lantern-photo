@@ -22,6 +22,7 @@ const THUMB_SIDE: usize = 240;
 /// before Open keeps it.
 pub struct HeldRaw {
     pub raw: RawOpen,
+    pub(super) decode_attempted: bool,
     /// Its settings and the settings it started from (its sidecar's, or the defaults) once it
     /// has been shown and left for another (`None`: not edited yet).
     pub(super) kept: Option<(CameraRaw, CameraRaw)>,
@@ -45,7 +46,24 @@ impl HeldRaw {
     pub(super) fn new(app: &LanternPhotoApp, raw: RawOpen) -> Self {
         let px = super::open::document_index(app, raw.document).and_then(|i| thumbnail_pixels(app, i));
         let thumb = px.as_ref().and_then(|t| thumb_image(app, raw.document, &t.px, t.w, t.h));
-        HeldRaw { raw, kept: None, thumb, thumb_px: px.map(std::sync::Arc::new), tex: None }
+        HeldRaw { raw, decode_attempted: false, kept: None, thumb, thumb_px: px.map(std::sync::Arc::new), tex: None }
+    }
+}
+
+/// Keep sensor data for the current (or first queued) image and the most recently prepared one.
+/// The rest of a large filmstrip keeps its thumbnails and can reload its sensor data on demand.
+pub(super) fn trim_decodes(app: &mut LanternPhotoApp, newest: lantern_photo_doc::DocId) {
+    let current = app
+        .raw
+        .as_ref()
+        .and_then(|session| session.raw_open.as_ref())
+        .map(|raw| raw.document)
+        .or_else(|| app.raw_shelf.first().map(|held| held.raw.document));
+    for held in &mut app.raw_shelf {
+        let id = held.raw.document;
+        if Some(id) != current && id != newest && held.raw.decoded.take().is_some() {
+            held.decode_attempted = false;
+        }
     }
 }
 
@@ -175,9 +193,40 @@ pub(super) fn sync_pictures(app: &mut LanternPhotoApp, ctx: &egui::Context) {
 /// Shows raw `i` of the filmstrip, with the settings it was left with (its sidecar's, the
 /// Camera Raw Defaults' Auto, or the defaults the first time).
 pub(super) fn open_held(app: &mut LanternPhotoApp, ctx: &egui::Context, i: usize) -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let held = app.raw_shelf.get(i).ok_or("no raw file at that place in the filmstrip")?;
+        let (raw, attempted) = (held.raw.clone(), held.decode_attempted);
+        if super::open::start_decode(app, &raw, attempted)? {
+            return Ok(());
+        }
+    }
+    open_prepared(app, ctx, i, None)
+}
+
+pub(super) fn open_prepared(app: &mut LanternPhotoApp, ctx: &egui::Context, i: usize, preview: Option<super::convert::RawProxy>) -> Result<(), String> {
     let held = app.raw_shelf.get(i).ok_or("no raw file at that place in the filmstrip")?;
-    let (raw, kept) = (held.raw.clone(), held.kept.clone());
-    open_raw_with(app, ctx, raw, kept)
+    let (mut raw, kept, attempted) = (held.raw.clone(), held.kept.clone(), held.decode_attempted);
+    if raw.decoded.is_none() && !attempted {
+        super::open::attach_decode(&mut raw);
+        app.raw_shelf[i].decode_attempted = true;
+        app.raw_shelf[i].raw.decoded = raw.decoded.clone();
+        if raw.decoded.is_some() {
+            trim_decodes(app, raw.document);
+        }
+    }
+    // Capture edits to the previous image immediately before the switch, including edits
+    // made while this entry's decode ran.
+    if app.raw.as_ref().and_then(|session| session.raw_open.as_ref()).is_some_and(|shown| shown.document != raw.document) {
+        keep_settings(app);
+        sync_pictures(app, ctx);
+    }
+    let active = app.session.active_index();
+    let shown = open_raw_with(app, ctx, raw, kept, preview);
+    if shown.is_err() && let Some(i) = active {
+        app.session.set_active(i);
+    }
+    shown
 }
 
 /// Shows raw `to` of the filmstrip; the one being left keeps its settings, and its thumbnail
@@ -185,21 +234,15 @@ pub(super) fn open_held(app: &mut LanternPhotoApp, ctx: &egui::Context, i: usize
 pub(super) fn show_raw(app: &mut LanternPhotoApp, ctx: &egui::Context, to: usize) -> Result<(), String> {
     let Some(session) = app.raw.as_ref() else { return Ok(()) };
     let current = session.raw_open.as_ref().map(|r| r.document);
-    if session.target != Target::OpenRaw || app.raw_shelf.get(to).is_none_or(|h| Some(h.raw.document) == current) {
+    let Some(held) = app.raw_shelf.get(to).filter(|_| session.target == Target::OpenRaw) else { return Ok(()) };
+    if Some(held.raw.document) == current {
+        #[cfg(not(target_arch = "wasm32"))]
+        super::open::cancel_decode(app);
         return Ok(());
     }
-    keep_settings(app);
-    sync_pictures(app, ctx);
     // On success this shows the raw in the workspace. On failure the workspace stays on the raw being left, and
     // the other keeps its place in the filmstrip.
-    let active = app.session.active_index();
-    let shown = open_held(app, ctx, to);
-    if shown.is_err()
-        && let Some(i) = active
-    {
-        app.session.set_active(i);
-    }
-    shown
+    open_held(app, ctx, to)
 }
 
 /// Stores the workspace's settings (and demosaic choice) on its filmstrip raw, and refreshes the

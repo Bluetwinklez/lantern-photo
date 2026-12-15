@@ -4,6 +4,34 @@ use lantern::ui::dialog::DialogId;
 use lantern_photo_engine::color_cmds::ColorExt;
 use serde_json::{Map, Value, json};
 
+#[test]
+fn adjustment_proxy_keys_invalidate_pixels_and_reuse_the_source_independently() {
+    use lantern_photo_doc::{ColorMode, LayerId, SampleType, Size};
+
+    let document = Arc::new(Document::new("proxy", Size::new(64, 48), ColorMode::Rgb, SampleType::U8));
+    let source = ProxySource { doc: Arc::downgrade(&document), revision: 3, factor: 2 };
+    let key = AdjustmentProxyKey { source, layer: LayerId(1), params: json!({"brightness": 5}), display: 0 };
+    assert!(key.source.matches(&document, 3));
+    assert!(!key.source.matches(&document, 4));
+    assert!(!key.source.matches(&Arc::new((*document).clone()), 3));
+
+    let mut changed = key.clone();
+    changed.params = json!({"brightness": 6});
+    assert!(changed != key && changed.source == key.source);
+    changed = key.clone();
+    changed.layer = LayerId(2);
+    assert!(changed != key && changed.source == key.source);
+    changed = key.clone();
+    changed.display = 1;
+    assert!(changed != key && changed.source == key.source);
+    changed = key.clone();
+    changed.source.factor = 4;
+    assert!(changed != key && changed.source != key.source);
+    changed = key.clone();
+    changed.source.revision += 1;
+    assert!(changed != key && changed.source != key.source);
+}
+
 /// The id of the dialog on top of the host's stack: the one a test just opened.
 fn top_dialog(app: &LanternPhotoApp) -> DialogId {
     app.framework.dialogs.stack().top().expect("a dialog is open")

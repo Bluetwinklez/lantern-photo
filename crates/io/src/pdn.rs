@@ -99,5 +99,5 @@ pub(super) fn import(name: &str, bytes: &[u8], ctl: &Interrupt<'_>) -> Result<Im
     }
 
     let warnings = if parsed.has_user_metadata { vec!["Paint.NET document metadata was not imported".into()] } else { Vec::new() };
-    Ok(ImportResult { document, warnings, source_read_only: true, preview_only: false })
+    Ok(ImportResult { document, warnings, source_read_only: true, preview_only: false, raw_decode: None })
 }

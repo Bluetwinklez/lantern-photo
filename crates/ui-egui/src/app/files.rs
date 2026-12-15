@@ -148,6 +148,7 @@ impl LanternPhotoApp {
                 path: path.map(str::to_string),
                 warnings: warnings.clone(),
                 bytes: (wants_raw && path.is_none()).then(|| std::sync::Arc::new(bytes.to_vec())),
+                raw_decode: wants_raw.then(|| lantern_photo_io::raw::take_kept_decode(bytes)).flatten(),
                 slot,
                 order,
                 question,

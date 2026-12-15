@@ -63,6 +63,10 @@ impl Distort {
 /// The active layer's pixels (a pixel layer, or a smart object's rendering) and its id.
 pub(crate) fn active_pixels(app: &LanternPhotoApp) -> Result<(LayerId, Surface, bool), String> {
     let st = app.session.active().ok_or("no document")?;
+    document_pixels(st)
+}
+
+pub(crate) fn document_pixels(st: &lantern_photo_engine::DocState) -> Result<(LayerId, Surface, bool), String> {
     let id = st.active_layer.ok_or("no active layer")?;
     let l = st.doc.layer(id).ok_or("no layer")?;
     match &l.content {

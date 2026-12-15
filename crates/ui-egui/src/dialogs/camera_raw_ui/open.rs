@@ -1,5 +1,5 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
-use super::convert::{RawStart, apply_raw_conversions, open_pixels, open_raw_pixels, output_sharpening, raw_conversions};
+use super::convert::{RawProxy, RawStart, apply_raw_conversions, open_pixels, open_raw_pixels, output_sharpening, raw_conversions};
 use super::sidecar::{read_configured_sidecar, write_sidecar};
 use super::{CameraRaw, LayerId, LanternPhotoApp, Rect, Value, json};
 use lantern_photo_engine::color_cmds::ColorExt;
@@ -69,15 +69,14 @@ pub fn queue_open_dialog(
     bytes: Option<&std::sync::Arc<Vec<u8>>>,
     warnings: &[String],
 ) -> Result<(), String> {
-    if document_index(app, document).is_none() {
-        return Err("the imported raw document is missing".into());
-    }
-    // The method the open actually used (`jobs::import_options` at the job's start), from its
-    // note: the preference may have changed while a background open ran.
-    let method = lantern_photo_io::raw::developed_demosaic(warnings).unwrap_or_else(|| app.session.prefs().raw_defaults.demosaic.method());
     if app.raw_shelf.iter().any(|h| h.raw.document == document) {
         return Ok(());
     }
+    let st = app.session.document_mut(document).ok_or("the imported raw document is missing")?;
+    let decoded = st.raw_open_decode.take().filter(|(revision, _)| *revision == st.revision).map(|(_, decode)| decode);
+    // The method the open actually used (`jobs::import_options` at the job's start), from its
+    // note: the preference may have changed while a background open ran.
+    let method = lantern_photo_io::raw::developed_demosaic(warnings).unwrap_or_else(|| app.session.prefs().raw_defaults.demosaic.method());
     // Read now: a filmstrip raw that is never shown still opens with its sidecar's crop, and its tile shows the
     // sidecar's rating and label.
     let report = path.and_then(|path| read_configured_sidecar(app, path)).map(|(_, report, _)| report).unwrap_or_default();
@@ -88,25 +87,36 @@ pub fn queue_open_dialog(
         bytes: bytes.cloned(),
         developed_with: method,
         demosaic: method,
-        decoded: None,
+        decoded,
         crop: report.crop,
         marks: report.marks,
         trash: false,
     };
+    let retain_decode = raw.decoded.is_some();
     let held = super::filmstrip::HeldRaw::new(app, raw);
     app.raw_shelf.push(held);
+    if retain_decode {
+        super::filmstrip::trim_decodes(app, document);
+    }
     Ok(())
 }
 
 /// Opens the open-time dialog on a queued raw's (only) layer.
 #[cfg(test)]
-pub(super) fn open_raw(app: &mut LanternPhotoApp, ctx: &egui::Context, raw: RawOpen) -> Result<(), String> {
-    open_raw_with(app, ctx, raw, None)
+pub(super) fn open_raw(app: &mut LanternPhotoApp, ctx: &egui::Context, mut raw: RawOpen) -> Result<(), String> {
+    attach_decode(&mut raw);
+    open_raw_with(app, ctx, raw, None, None)
 }
 
 /// [`open_raw`], or with `kept` settings and the settings they started from (a filmstrip raw
 /// shown again).
-pub(super) fn open_raw_with(app: &mut LanternPhotoApp, ctx: &egui::Context, mut raw: RawOpen, kept: Option<(CameraRaw, CameraRaw)>) -> Result<(), String> {
+pub(super) fn open_raw_with(
+    app: &mut LanternPhotoApp,
+    ctx: &egui::Context,
+    mut raw: RawOpen,
+    kept: Option<(CameraRaw, CameraRaw)>,
+    preview: Option<RawProxy>,
+) -> Result<(), String> {
     // A filmstrip entry may have captured its crop before the user changed this preference.
     // Recheck at display time so an ignored sidecar cannot affect the eventual open.
     if app.session.prefs().raw_defaults.ignore_xmp_sidecars {
@@ -116,9 +126,8 @@ pub(super) fn open_raw_with(app: &mut LanternPhotoApp, ctx: &egui::Context, mut 
     let index = document_index(app, raw.document).ok_or("the raw document was closed")?;
     app.session.set_active(index);
     let (layer, surf, _) = crate::distort_ui::active_pixels(app)?;
-    attach_decode(&mut raw);
     if let Some((params, original)) = kept {
-        return open_raw_pixels(app, ctx, layer, surf, params, RawStart { raw, original: Some(original), auto_tone: false });
+        return open_raw_pixels(app, ctx, layer, surf, params, RawStart { raw, preview, original: Some(original), auto_tone: false });
     }
     // The file's sidecar (`IMG_0001.xmp` beside it) fills the dialog, as Camera Raw's does; the
     // status bar names what it could not apply.
@@ -141,24 +150,177 @@ pub(super) fn open_raw_with(app: &mut LanternPhotoApp, ctx: &egui::Context, mut 
     }
     // Camera Raw Defaults › Apply auto tone: a file without its own settings opens with Auto.
     let auto_tone = !from_sidecar && app.session.prefs().raw_defaults.apply_auto_tone;
-    open_raw_pixels(app, ctx, layer, surf, params, RawStart { raw, original: None, auto_tone })
+    open_raw_pixels(app, ctx, layer, surf, params, RawStart { raw, preview, original: None, auto_tone })
 }
 
 /// Gives `raw` the decode (the open's kept one, else one made now) the dialog's preview curve and Open's re-develop
 /// share, so the file is decoded once. A raw that already holds its decode, or whose file is gone, is left as it is.
-fn attach_decode(raw: &mut RawOpen) {
-    if raw.decoded.is_some() {
-        return;
+pub(super) fn attach_decode(raw: &mut RawOpen) {
+    if raw.decoded.is_none() {
+        raw.decoded = decode_source(raw.bytes.as_deref().map(Vec::as_slice), raw.path.as_deref(), || false);
     }
-    let file = match (&raw.bytes, &raw.path) {
-        (Some(b), _) => Some(std::borrow::Cow::Borrowed(b.as_slice())),
+}
+
+fn decode_source(bytes: Option<&[u8]>, _path: Option<&str>, cancelled: impl Fn() -> bool) -> Option<std::sync::Arc<lantern_photo_io::raw::RawDecode>> {
+    if cancelled() {
+        return None;
+    }
+    let file: std::borrow::Cow<'_, [u8]> = match bytes {
+        Some(bytes) => std::borrow::Cow::Borrowed(bytes),
         #[cfg(not(target_arch = "wasm32"))]
-        (None, Some(p)) => std::fs::read(p).ok().map(std::borrow::Cow::Owned),
-        _ => None,
+        None => std::borrow::Cow::Owned(read_raw_file(_path?, &cancelled).ok()?),
+        #[cfg(target_arch = "wasm32")]
+        None => return None,
     };
-    if let Some(b) = file {
-        raw.decoded = lantern_photo_io::raw::take_kept_decode(&b).or_else(|| lantern_photo_io::raw::RawDecode::new(&b).ok().map(std::sync::Arc::new));
+    if cancelled() {
+        return None;
     }
+    lantern_photo_io::raw::take_kept_decode(&file).or_else(|| lantern_photo_io::raw::RawDecode::new(&file).ok().map(std::sync::Arc::new))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const DECODE_JOB: &str = "photo.cameraRaw.decode";
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) struct DecodeRequest {
+    job: lantern_photo_engine::jobs::JobId,
+    document: lantern_photo_doc::DocId,
+    revision: u64,
+    snapshot: std::sync::Weak<lantern_photo_doc::Document>,
+    layer: LayerId,
+    prepared: std::sync::mpsc::Receiver<PreparedRaw>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct PreparedRaw {
+    decoded: Option<std::sync::Arc<lantern_photo_io::raw::RawDecode>>,
+    preview: RawProxy,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn cancel_decode(app: &mut LanternPhotoApp) {
+    if let Some(pending) = app.raw_decode_job.take() {
+        app.session.cancel_job(pending.job);
+    }
+}
+
+/// Keep the previous filmstrip entry visible while the selected entry's preview is prepared.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn start_decode(app: &mut LanternPhotoApp, raw: &RawOpen, attempted: bool) -> Result<bool, String> {
+    use lantern_photo_engine::{EngineError, jobs::Started};
+
+    if !app.background_jobs || app.session.cooperative_jobs() {
+        cancel_decode(app);
+        return Ok(false);
+    }
+
+    let document = raw.document;
+    let index = document_index(app, document).ok_or("the raw document was closed")?;
+    let state = &app.session.documents()[index];
+    let revision = state.revision;
+    let snapshot = std::sync::Arc::downgrade(&state.doc);
+    let canvas = state.doc.bounds();
+    if app.raw_decode_job.as_ref().is_some_and(|p| {
+        p.document == document && p.revision == revision && p.snapshot.ptr_eq(&snapshot) && Some(p.layer) == state.active_layer
+    }) {
+        return Ok(true);
+    }
+    let pixels = crate::distort_ui::document_pixels(state);
+    cancel_decode(app);
+    let (layer, surface, _) = pixels?;
+    let (bytes, path) = (raw.bytes.clone(), raw.path.clone());
+    let decoded = raw.decoded.clone();
+    let label = crate::i18n::fmt(tl!("Preparing Camera Raw for {name}"), &[("name", &raw.name)]);
+    let apply_snapshot = snapshot.clone();
+    let (send, prepared) = std::sync::mpsc::channel();
+    let lane = app.raw_prepare_lane.clone();
+    let started = app.session.start_job(
+        DECODE_JOB,
+        json!({"docId": document.0}),
+        &label,
+        false,
+        move |job| {
+            job.check()?;
+            // The codec may finish its current call after cancellation. Limit heavy work to one entry.
+            let _slot = lane.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            job.check()?;
+            let decoded = if decoded.is_none() && !attempted {
+                job.progress(0.05, "Reading and decoding RAW");
+                decode_source(bytes.as_deref().map(Vec::as_slice), path.as_deref(), || job.cancelled())
+            } else {
+                decoded
+            };
+            job.check()?;
+            job.progress(0.65, "Preparing Camera Raw preview");
+            let preview = RawProxy::build(canvas, &surface).map_err(EngineError::Other)?;
+            job.check()?;
+            job.progress(1.0, "Preparing Camera Raw preview");
+            Ok(PreparedRaw { decoded, preview })
+        },
+        move |session, result| {
+            if session.documents().iter().any(|st| {
+                st.doc.id == document && st.active_layer == Some(layer) && st.revision == revision && apply_snapshot.ptr_eq(&std::sync::Arc::downgrade(&st.doc))
+            }) {
+                let _ = send.send(result);
+            }
+            Ok(Value::Null)
+        },
+    ).map_err(|e| e.to_string())?;
+    match started {
+        Started::Job(job) => {
+            app.raw_decode_job = Some(DecodeRequest { job, document, revision, snapshot, layer, prepared });
+            Ok(true)
+        }
+        Started::Done(_) => Ok(false),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn on_decode_event(app: &mut LanternPhotoApp, event: &lantern_photo_engine::jobs::JobEvent) -> bool {
+    use lantern_photo_engine::jobs::JobOutcome;
+
+    if event.command != DECODE_JOB {
+        return false;
+    }
+    if !app.raw_decode_job.as_ref().is_some_and(|p| p.job == event.id) {
+        return true;
+    }
+    let Some(pending) = app.raw_decode_job.take() else { return true };
+    let Some(i) = app.raw_shelf.iter().position(|held| held.raw.document == pending.document) else { return true };
+    if !app.session.documents().iter().any(|st| {
+        st.doc.id == pending.document && st.active_layer == Some(pending.layer) && st.revision == pending.revision
+            && pending.snapshot.ptr_eq(&std::sync::Arc::downgrade(&st.doc))
+    }) {
+        return true;
+    }
+    if !matches!(event.outcome, JobOutcome::Done(_)) {
+        if app.raw.is_none() {
+            app.raw_shelf.remove(i);
+        }
+        if let JobOutcome::Failed(error) = &event.outcome {
+            crate::notices::error(app, error.clone());
+        }
+        return true;
+    }
+    let Ok(PreparedRaw { decoded, preview }) = pending.prepared.try_recv() else { return true };
+    app.raw_shelf[i].decode_attempted = true;
+    let retain_decode = decoded.is_some();
+    app.raw_shelf[i].raw.decoded = decoded;
+    if retain_decode {
+        super::filmstrip::trim_decodes(app, pending.document);
+    }
+    // A Camera Raw filter can have opened while the first filmstrip entry was preparing.
+    if app.raw.as_ref().is_some_and(|shown| shown.target != Target::OpenRaw) {
+        return true;
+    }
+    let ctx = app.ctx().clone();
+    if let Err(error) = super::filmstrip::open_prepared(app, &ctx, i, Some(preview)) {
+        if app.raw.is_none() {
+            app.raw_shelf.remove(i);
+        }
+        crate::notices::error(app, error);
+    }
+    true
 }
 
 pub(super) fn document_index(app: &LanternPhotoApp, id: lantern_photo_doc::DocId) -> Option<usize> {
@@ -254,7 +416,9 @@ pub(super) fn commit_open_raw(app: &mut LanternPhotoApp, params: &CameraRaw, raw
             lantern_photo_engine::jobs::OpenSource::Bytes(b) => b,
             #[cfg(not(target_arch = "wasm32"))]
             lantern_photo_engine::jobs::OpenSource::Path(p) => {
-                std::sync::Arc::new(read_raw_file(&p).map_err(|e| lantern_photo_engine::EngineError::Other(format!("{p}: {e}")))?)
+                std::sync::Arc::new(read_raw_file(&p, || ctx.cancelled()).map_err(|e| {
+                    if ctx.cancelled() { lantern_photo_engine::EngineError::Cancelled } else { lantern_photo_engine::EngineError::Other(format!("{p}: {e}")) }
+                })?)
             }
             #[cfg(target_arch = "wasm32")]
             lantern_photo_engine::jobs::OpenSource::Path(p) => return Err(lantern_photo_engine::EngineError::Other(format!("{p}: cannot read files here"))),
@@ -568,6 +732,8 @@ pub fn on_redevelop_event(app: &mut LanternPhotoApp, e: &lantern_photo_engine::j
 /// Cancel: closes the dialog; for the open-time dialog also the documents it was opening (every
 /// raw in its filmstrip).
 pub(super) fn cancel(app: &mut LanternPhotoApp) {
+    #[cfg(not(target_arch = "wasm32"))]
+    cancel_decode(app);
     let Some(d) = app.raw.take() else { return };
     if let (Target::OpenRaw, Some(raw)) = (d.target, &d.raw_open) {
         let mut opening: Vec<_> = std::mem::take(&mut app.raw_shelf).into_iter().map(|h| h.raw.document).collect();
@@ -630,7 +796,7 @@ const MAX_RAW_REREAD_BYTES: u64 = 2 << 30;
 /// must be a regular file, so a pathname swapped for a never-ending device is refused, and reading
 /// stops one byte past the cap.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_raw_file(path: &str) -> std::io::Result<Vec<u8>> {
+fn read_raw_file(path: &str, cancelled: impl Fn() -> bool) -> std::io::Result<Vec<u8>> {
     use std::io::{Error, ErrorKind, Read};
     let file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
@@ -643,7 +809,19 @@ fn read_raw_file(path: &str) -> std::io::Result<Vec<u8>> {
     let expected = usize::try_from(metadata.len()).map_err(|_| Error::new(ErrorKind::InvalidData, "file is too large"))?;
     let mut bytes = Vec::new();
     bytes.try_reserve_exact(expected).map_err(|_| Error::new(ErrorKind::OutOfMemory, "cannot reserve RAW read buffer"))?;
-    file.take(MAX_RAW_REREAD_BYTES + 1).read_to_end(&mut bytes)?;
+    let mut file = file.take(MAX_RAW_REREAD_BYTES + 1);
+    let mut chunk = vec![0; 256 * 1024];
+    loop {
+        if cancelled() {
+            return Err(Error::new(ErrorKind::Interrupted, "RAW read cancelled"));
+        }
+        match file.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => bytes.extend_from_slice(&chunk[..n]),
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
     if bytes.len() as u64 > MAX_RAW_REREAD_BYTES {
         return Err(Error::new(ErrorKind::InvalidData, "file is too large"));
     }
@@ -660,7 +838,7 @@ mod read_tests {
         let file = std::fs::File::create(&path).unwrap();
         // Sparse: one byte past the cap, never stored or read.
         file.set_len(MAX_RAW_REREAD_BYTES + 1).unwrap();
-        let e = read_raw_file(path.to_str().unwrap()).unwrap_err();
+        let e = read_raw_file(path.to_str().unwrap(), || false).unwrap_err();
         std::fs::remove_file(&path).unwrap();
         assert_eq!(e.kind(), std::io::ErrorKind::InvalidData);
     }
@@ -669,8 +847,18 @@ mod read_tests {
     fn a_small_raw_file_reads_back() {
         let path = std::env::temp_dir().join(format!("pc-raw-reread-small-{}", std::process::id()));
         std::fs::write(&path, [5u8; 6]).unwrap();
-        let bytes = read_raw_file(path.to_str().unwrap());
+        let bytes = read_raw_file(path.to_str().unwrap(), || false);
         std::fs::remove_file(&path).unwrap();
         assert_eq!(bytes.unwrap(), vec![5u8; 6]);
+    }
+
+    #[test]
+    fn a_raw_read_can_be_cancelled_between_chunks() {
+        let path = std::env::temp_dir().join(format!("pc-raw-reread-cancelled-{}", std::process::id()));
+        std::fs::write(&path, vec![0; 512 * 1024]).unwrap();
+        let checked = std::cell::Cell::new(false);
+        let error = read_raw_file(path.to_str().unwrap(), || checked.replace(true)).unwrap_err();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
     }
 }

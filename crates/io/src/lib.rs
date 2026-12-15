@@ -201,6 +201,17 @@ pub struct ImportResult {
     /// Only a stand-in picture of the file (an Affinity document whose native data couldn't be
     /// read): Open shows it with its warning; Place and other auxiliary imports refuse it.
     pub preview_only: bool,
+    /// Sensor data retained for an interactive Camera Raw open.
+    pub raw_decode: Option<std::sync::Arc<raw::RawDecode>>,
+}
+
+impl ImportResult {
+    /// Transfers the decode to the open job and releases the legacy byte lookup's reference.
+    pub fn take_raw_decode(&mut self) -> Option<std::sync::Arc<raw::RawDecode>> {
+        let decode = self.raw_decode.take()?;
+        raw::release_kept_decode(&decode);
+        Some(decode)
+    }
 }
 
 /// Identity of the file behind an opened handle, read from that handle.
@@ -827,7 +838,7 @@ fn import_psd(
     *damaged = psd_damaged;
     document.name = name.to_string();
     text_import::prepare(&mut document, txt2.as_ref());
-    Ok(ImportResult { document, warnings, source_read_only: false, preview_only: false })
+    Ok(ImportResult { document, warnings, source_read_only: false, preview_only: false, raw_decode: None })
 }
 
 /// [`import_for_open_with`] for the file at `path`. A PSD/PSB is parsed from the open file
@@ -1068,7 +1079,7 @@ fn import_stages(
     match selected {
         Route::Pcraft => {
             let document = lantern_photo_format::load_from_bytes(bytes)?;
-            Ok(ImportResult { warnings: open_warnings(&document), document, source_read_only: false, preview_only: false })
+            Ok(ImportResult { warnings: open_warnings(&document), document, source_read_only: false, preview_only: false, raw_decode: None })
         }
         Route::Psd | Route::NamedPsd => import_psd(name, ctl, damaged, opts, |want, recover| PsdFile::from_bytes_and_merged_preflight(bytes, want, recover)),
         Route::Affinity => affinity::import(name, bytes, ctl),

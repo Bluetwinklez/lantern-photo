@@ -353,5 +353,5 @@ pub(crate) fn import(name: &str, bytes: &[u8], ctl: &Interrupt<'_>) -> Result<Im
         mapper.warnings.note("the XCF file has no layers");
     }
     ctl.progress(1.0);
-    Ok(ImportResult { document, warnings: mapper.warnings.finish(), source_read_only: true, preview_only: false })
+    Ok(ImportResult { document, warnings: mapper.warnings.finish(), source_read_only: true, preview_only: false, raw_decode: None })
 }

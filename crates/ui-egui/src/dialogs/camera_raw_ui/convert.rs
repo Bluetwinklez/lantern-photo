@@ -71,9 +71,10 @@ fn box_average(surf: &lantern_photo_raster::Surface, area: Rect, k: usize) -> Ve
     let (pw, ph) = (w.div_ceil(k), h.div_ceil(k));
     let mut proxy = vec![[0.0f32; 4]; pw * ph];
     let mut row = vec![[0.0f32; 4]; w];
+    // f64: a weighted f32 sample near f32::MAX would overflow to infinity.
+    let mut acc = vec![[0.0f64; 5]; pw];
     for py in 0..ph {
-        // f64: a weighted f32 sample near f32::MAX would overflow to infinity.
-        let mut acc = vec![[0.0f64; 5]; pw];
+        acc.fill([0.0; 5]);
         for sy in py * k..((py + 1) * k).min(h) {
             let weight = if sy == h - 1 { ((py + 1) * k - sy) as f64 } else { 1.0 };
             let y = area.y0 + sy as i32;
@@ -122,10 +123,29 @@ pub(super) fn box_proxy(surf: &lantern_photo_raster::Surface, area: Rect, w: usi
 /// A raw being opened: what the open-time dialog starts from.
 pub(super) struct RawStart {
     pub(super) raw: RawOpen,
+    pub(super) preview: Option<RawProxy>,
     /// The settings Reset restores when they differ from the ones shown (a filmstrip raw shown again).
     pub(super) original: Option<CameraRaw>,
     /// Camera Raw Defaults › Apply auto tone: the shown settings start from Auto.
     pub(super) auto_tone: bool,
+}
+
+pub(super) struct RawProxy {
+    area: Rect,
+    width: usize,
+    height: usize,
+    pixels: Vec<[f32; 4]>,
+    preview_width: usize,
+    preview_height: usize,
+    block: usize,
+}
+
+impl RawProxy {
+    pub(super) fn build(canvas: Rect, surf: &lantern_photo_raster::Surface) -> Result<Self, String> {
+        let (area, width, height) = preview_area(canvas, surf)?;
+        let (pixels, preview_width, preview_height, block) = box_proxy(surf, area, width, height);
+        Ok(Self { area, width, height, pixels, preview_width, preview_height, block })
+    }
 }
 
 /// The camera tone curve a raw was developed with: Shadows / Highlights act on the raw data in linear light before it, and
@@ -186,7 +206,7 @@ fn open_session(
     params: CameraRaw,
     coverage: Coverage,
     target: Target,
-    raw: Option<RawStart>,
+    mut raw: Option<RawStart>,
 ) -> Result<(), String> {
     // One RAW Develop at a time; the open-time dialog shows another of its raws in place.
     let showing_another = raw.is_some() && app.raw.as_ref().is_some_and(|s| s.target == Target::OpenRaw) && hosted_mut(app).is_some();
@@ -198,8 +218,11 @@ fn open_session(
     let name = st.doc.layer(layer).map(|l| l.name.clone()).unwrap_or_default();
     // The engine derives the same value for the command (`lens_cmds::camera_raw_cmd`).
     let encoding_gamma = lantern_photo_engine::lens_cmds::encoding_gamma(&st.doc);
-    let (area, w, h) = preview_area(canvas, &surf)?;
-    let (proxy, pw, ph, k) = box_proxy(&surf, area, w, h);
+    let RawProxy { area, width: w, height: h, pixels: proxy, preview_width: pw, preview_height: ph, block: k } =
+        match raw.as_mut().and_then(|start| start.preview.take()) {
+            Some(preview) => preview,
+            None => RawProxy::build(canvas, &surf)?,
+        };
     // Coverage at the centre of each proxy block.
     let sample = |value: &dyn Fn(i32, i32) -> f32| {
         (0..ph)

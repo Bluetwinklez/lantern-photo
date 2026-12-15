@@ -487,10 +487,16 @@ pub struct LanternPhotoApp {
     pub(crate) last_frame_time: f64,
     /// Content bounds cached per (key, revision): scanning a 36 MP layer every frame cost ~77 ms.
     bounds_cache: HashMap<u64, (u64, lantern_photo_geom::Rect)>,
-    /// Downsampled proxy of the active document for live previews: (doc, revision, k, proxy).
-    pub(crate) proxy: Option<(DocId, u64, u32, std::sync::Arc<Document>)>,
-    /// Key of the preview currently uploaded to the GPU (doc, params hash).
-    pub(crate) proxy_uploaded: Option<(DocId, u64)>,
+    /// Downsampled document shared by successive Properties-panel preview requests.
+    pub(crate) proxy: Option<(canvas::filter_preview::ProxySource, std::sync::Arc<Document>)>,
+    pub(crate) proxy_uploaded: Option<canvas::filter_preview::AdjustmentProxyKey>,
+    #[cfg(not(target_arch = "wasm32"))]
+    adjust_proxy_worker: crate::dialogs::filter_preview_worker::Worker<
+        canvas::filter_preview::AdjustmentProxyKey,
+        Option<canvas::filter_preview::AdjustmentProxyFrame>,
+    >,
+    #[cfg(not(target_arch = "wasm32"))]
+    adjust_proxy_failed: Option<canvas::filter_preview::AdjustmentProxyKey>,
     /// Live filter preview (proxy document with the filter applied).
     pub(crate) guide_edit: Option<guide_edit::Draft>,
     pub(crate) filter_preview: Option<filter_dialog::FilterPreview>,
@@ -623,6 +629,11 @@ pub struct LanternPhotoApp {
     /// Raws just opened interactively, waiting in the open-time Camera Raw dialog (shown on the
     /// next frame, which has the egui context); several share it in a filmstrip.
     pub(crate) raw_shelf: Vec<camera_raw_ui::HeldRaw>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) raw_decode_job: Option<camera_raw_ui::DecodeRequest>,
+    /// Serializes filmstrip preparation while a cancelled codec call is still unwinding.
+    #[cfg(not(target_arch = "wasm32"))]
+    raw_prepare_lane: std::sync::Arc<std::sync::Mutex<()>>,
     /// The open-time re-develops (or their Camera Raw steps) running in the background, one per
     /// raw being opened.
     pub(crate) raw_redevelop: Vec<camera_raw_ui::Redevelop>,

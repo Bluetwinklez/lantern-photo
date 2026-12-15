@@ -110,6 +110,15 @@ pub(crate) fn display_doc(app: &mut LanternPhotoApp, idx: usize) -> (std::sync::
 
 /// [`display_doc`] with the gradient `live` a tool proposes this pass. Nothing is kept for the next pass.
 pub(crate) fn display_doc_live(app: &mut LanternPhotoApp, idx: usize, live: LiveProposal<'_>) -> (std::sync::Arc<Document>, u64) {
+    display_doc_with_adjustment(app, idx, live, true)
+}
+
+pub(super) fn display_doc_with_adjustment(
+    app: &mut LanternPhotoApp,
+    idx: usize,
+    live: LiveProposal<'_>,
+    show_live_adjust: bool,
+) -> (std::sync::Arc<Document>, u64) {
     if let Some(shown) = crate::frame_tool::display_doc(app, idx) {
         return shown;
     }
@@ -214,7 +223,8 @@ pub(crate) fn display_doc_live(app: &mut LanternPhotoApp, idx: usize, live: Live
     let st = &app.session.documents()[idx];
     let revision = st.revision;
     let snapshot = st.doc.clone();
-    if let Some((layer, params)) = app.live_adjust.clone()
+    if show_live_adjust
+        && let Some((layer, params)) = app.live_adjust.clone()
         && let Some(l) = snapshot.layer(layer)
         && let LayerContent::Adjustment(a) = &l.content
     {

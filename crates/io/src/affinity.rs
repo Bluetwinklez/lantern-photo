@@ -64,7 +64,7 @@ pub(crate) fn import(name: &str, bytes: &[u8], ctl: &lantern_photo_raster::Inter
                 warnings.push(format!("Affinity: {} shapes beyond the import's memory limit were left without a pixel cache.", b.uncached_shapes));
             }
             // Save never writes back over the Affinity file.
-            Ok(ImportResult { document, warnings, source_read_only: true, preview_only: false })
+            Ok(ImportResult { document, warnings, source_read_only: true, preview_only: false, raw_decode: None })
         }
         Err(native) => preview(name, bytes, &native),
     }

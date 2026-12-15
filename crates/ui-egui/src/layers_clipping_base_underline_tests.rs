@@ -42,3 +42,22 @@ fn a_clipping_base_is_underlined_until_its_last_clipped_layer_is_released() {
     app.run("layer.releaseClippingMask", json!({"layer": clipped.0})).unwrap();
     assert!(!underlined(&app, base), "releasing the last clipped layer removes the underline");
 }
+
+#[test]
+fn the_clipping_base_uses_its_sibling_inside_a_group() {
+    let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), crate::Services::default());
+    app.run("file.new", json!({"width": 32, "height": 24})).unwrap();
+    let base = new_layer(&mut app);
+    let clipped = new_layer(&mut app);
+    app.run("layer.createClippingMask", json!({"layer": clipped.0})).unwrap();
+    let result = app.run("layer.groupLayers", json!({"layer": base.0})).unwrap();
+    let group = LayerId(result["layer"].as_u64().unwrap());
+    let index = app.session.active().unwrap().doc.layers.index();
+    assert_eq!(index.parent(base), Some(group));
+    assert_eq!(index.parent(clipped), Some(group));
+    assert!(underlined(&app, base));
+    assert!(!underlined(&app, group));
+
+    app.run("layer.releaseClippingMask", json!({"layer": clipped.0})).unwrap();
+    assert!(!underlined(&app, base));
+}

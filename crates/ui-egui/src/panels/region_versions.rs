@@ -66,7 +66,8 @@ pub(crate) fn options_bar_layout(app: &LanternPhotoApp) -> u64 {
 /// [`options_bar`] with `transform` as the open Free Transform's key.
 fn options_bar_of(app: &LanternPhotoApp, transform: Option<u64>) -> u64 {
     let sessions = (transform, crate::puppet_ui::bar_key(app), crate::perspective_ui::bar_key(app), crate::crop_ui::bar::bar_key(app));
-    let shown = (app.ui.tool_options.revision(), super::options_bar::edit_key(app), text_target(app), crate::type_tool::families_key());
+    let fonts = app.ui.tool.is_type().then(crate::type_tool::families_key);
+    let shown = (app.ui.tool_options.revision(), super::options_bar::edit_key(app), text_target(app), fonts);
     // A canvas gesture's start and end change what the bar enables (the symmetry menu's Transform entry), and ⇧ held
     // over the canvas the mode a marquee shows (#18124): a key held there is no input to the bar. The Selection
     // Brush's and the Brush's Enter ask the bar's Opacity field to take the keyboard (#20341, #17611).
@@ -343,7 +344,7 @@ pub(crate) fn canvas_dock(app: &LanternPhotoApp) -> u64 {
 /// on the canvas (an adjustment's live values or its held previous state, a filter's or Levels' preview, Color Range's mask); the opening files
 /// and their progress; the Batch input shown in place of the documents; the display the window is on; and the blocks a background redraw has landed
 /// (`background_redraw::poll`). A run that waits for work of its own (a preview worker, a tile stream) asks for its
-/// next pass through the framework, which runs the view then.
+/// next pass through the framework when a worker completes or when queued uploads need draining.
 pub(crate) fn canvas(app: &LanternPhotoApp) -> u64 {
     let ui = &app.ui;
     let documents: Vec<(u64, u64, bool)> = app.session.documents().iter().map(|st| (st.doc.id.0, st.revision, st.is_dirty())).collect();
@@ -372,6 +373,10 @@ pub(crate) fn canvas(app: &LanternPhotoApp) -> u64 {
         app.canvas_tools.crop.tool.straighten_armed(),
     );
     let editing = (text_target(app), ui.pen.as_ref().map(|p| p.draft.knots.len()), crate::canvas::tools::in_gesture(app), crop, task_bars);
+    #[cfg(not(target_arch = "wasm32"))]
+    let adjustment_completed = app.adjust_proxy_worker.completion();
+    #[cfg(target_arch = "wasm32")]
+    let adjustment_completed = 0u64;
     let previews = (
         crate::transform_tool::preview_ready(app),
         adjustment_preview(app),
@@ -381,6 +386,7 @@ pub(crate) fn canvas(app: &LanternPhotoApp) -> u64 {
         crate::color_range_ui::canvas_key(app),
         crate::prefs_ui::overlay_preview_key(app),
         crate::filter_dialog::convert_profile_previewing(app),
+        adjustment_completed,
     );
     let opening: Vec<_> = crate::jobs_ui::open_tabs(app).into_iter().map(|(job, _, fraction)| (job, fraction.map(f32::to_bits))).collect();
     let display = crate::monitor_status::view_display(app, app.ctx());
@@ -396,7 +402,8 @@ pub(crate) fn canvas(app: &LanternPhotoApp) -> u64 {
             sessions,
             editing,
             previews,
-            (app.hover_layer, app.dialog_open(), app.jobs.focus, opening, crate::jobs_ui::batch_preview_key(app), display, gpu, app.redraw_landed),
+            (app.hover_layer, app.dialog_open(), app.jobs.focus, opening, crate::jobs_ui::batch_preview_key(app), display, gpu),
+            (app.redraw_landed, crate::canvas::viewport_pages::completion(), app.ring_backdrop.completion()),
         ),
     )
 }
