@@ -183,8 +183,15 @@ RGBA 8-bit layer (24 MP, release, 14-core Apple Silicon under heavy load) took 1
 `cargo run --release -p lantern-photo-plugins --example bench_invert`). Peak extra memory is about three bands per worker thread (input,
 original for the selection blend, and the instance's memory), i.e. ~12 MiB per thread.
 
+## Repeating and cancelling filters
+
+Use Filter › Last Filter (Ctrl+Alt+F on Windows and Linux, Command+Option+F on macOS)
+to run the most recent filter again. A repeated plug-in uses the previous run's parameters on
+the current layer or channel. On desktop, the progress dialog's Cancel button stops the job at
+a fuel boundary and discards the unfinished edit. The plug-in ABI and its zero-import policy
+are unchanged.
+
 ## Not in v1
 
 - Panel / UI plug-ins, plug-ins that read other layers or documents, host callbacks (progress,
   cancel), plug-in-provided file formats.
-- Filter › Last Filter does not repeat plug-in runs yet.
