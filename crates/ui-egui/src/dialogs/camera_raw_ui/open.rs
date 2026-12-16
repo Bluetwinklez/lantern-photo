@@ -230,7 +230,7 @@ pub(super) fn start_decode(app: &mut LanternPhotoApp, raw: &RawOpen, attempted: 
     let (layer, surface, _) = pixels?;
     let (bytes, path) = (raw.bytes.clone(), raw.path.clone());
     let decoded = raw.decoded.clone();
-    let label = crate::i18n::fmt(tl!("Preparing Camera Raw for {name}"), &[("name", &raw.name)]);
+    let label = crate::i18n::fmt(tl!("Preparing RAW Develop for {name}"), &[("name", &raw.name)]);
     let apply_snapshot = snapshot.clone();
     let (send, prepared) = std::sync::mpsc::channel();
     let lane = app.raw_prepare_lane.clone();
@@ -251,10 +251,10 @@ pub(super) fn start_decode(app: &mut LanternPhotoApp, raw: &RawOpen, attempted: 
                 decoded
             };
             job.check()?;
-            job.progress(0.65, "Preparing Camera Raw preview");
+            job.progress(0.65, "Preparing RAW Develop preview");
             let preview = RawProxy::build(canvas, &surface).map_err(EngineError::Other)?;
             job.check()?;
-            job.progress(1.0, "Preparing Camera Raw preview");
+            job.progress(1.0, "Preparing RAW Develop preview");
             Ok(PreparedRaw { decoded, preview })
         },
         move |session, result| {
