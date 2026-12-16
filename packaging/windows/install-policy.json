@@ -165,6 +165,12 @@
     [
       "-1",
       "Software\\Classes\\Applications\\lantern-photo.exe\\SupportedTypes",
+      ".lphoto",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\lantern-photo.exe\\SupportedTypes",
       ".pcraft",
       ""
     ],

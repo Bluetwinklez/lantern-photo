@@ -35,7 +35,7 @@ fn opened(id: DialogId) -> Value {
 
 /// File › Scripts › Browse… lists Photoshop's script types (matching its filter, #2452) plus the
 /// JSON/text/droplet files the engine parses. Selecting a JavaScript file explains which scripts this build can run.
-const SCRIPT_EXTENSIONS: &[&str] = &["psjs", "ccjs", "jsx", "js", "jsxbin", "json", "txt", "pcdroplet"];
+const SCRIPT_EXTENSIONS: &[&str] = &["psjs", "ccjs", "jsx", "js", "jsxbin", "json", "txt", "lphotodroplet", "pcdroplet"];
 
 /// Menu items fronted here (dialogs before the engine command). `None` when not ours.
 pub fn invoke(app: &mut LanternPhotoApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {

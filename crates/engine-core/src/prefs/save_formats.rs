@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use lantern_photo_format::{EXTENSION, LEGACY_EXTENSION};
 use serde::{Deserialize, Serialize};
 
 use super::cmds::bad;
@@ -12,14 +13,14 @@ pub const COMMAND: &str = "edit.customizeSaveFormats";
 
 /// File › Save As formats: (filter name, extensions). PSD, PSB and Lantern Photo's own format, which
 /// keep the most of a document, then the rest by name, so a long list stays easy to search. The
-/// filter matching the suggested name's extension comes first, so a .pcraft document saves as
-/// .pcraft by default and everything else keeps defaulting to PSD. The PSD type takes `.psb` too:
+/// filter matching the suggested name's extension comes first, so a .lphoto document saves as
+/// .lphoto by default and everything else keeps defaulting to PSD. The PSD type takes `.psb` too:
 /// Windows adds the selected type's extension to a name whose extension isn't one of the type's,
 /// so `art.psb` typed under the PSD type would come back as `art.psb.psd`.
 pub const SAVE_FILTERS: &[(&str, &[&str])] = &[
     ("PSD Document", &["psd", "psb"]),
     ("PSB Large Document", &["psb"]),
-    ("Lantern Photo", &["pcraft"]),
+    ("Lantern Photo", &[EXTENSION]),
     ("Amiga IFF", &["iff"]),
     ("BMP", &["bmp", "dib"]),
     ("Cineon", &["cin"]),
@@ -70,7 +71,16 @@ struct Orders {
 }
 
 impl Orders {
-    fn validate(self) -> std::result::Result<SaveFormats, String> {
+    fn migrate_native_id(&mut self) {
+        for id in self.enabled.iter_mut().chain(&mut self.disabled) {
+            if id.as_str() == LEGACY_EXTENSION {
+                *id = EXTENSION.into();
+            }
+        }
+    }
+
+    fn validate(mut self) -> std::result::Result<SaveFormats, String> {
+        self.migrate_native_id();
         let Self { enabled, disabled } = self;
         if disabled.iter().any(|id| required(id)) {
             return Err("PSD and PSB cannot be disabled".into());
@@ -92,7 +102,9 @@ impl Orders {
 }
 
 impl From<Orders> for SaveFormats {
-    fn from(Orders { mut enabled, mut disabled }: Orders) -> Self {
+    fn from(mut orders: Orders) -> Self {
+        orders.migrate_native_id();
+        let Orders { mut enabled, mut disabled } = orders;
         // Old or newer preferences can name a different catalogue. Keep each known format at most once
         // and offer formats added since the file was saved without disturbing the saved relative orders.
         let mut seen = HashSet::new();
@@ -118,4 +130,19 @@ pub(super) fn command(session: &mut Session, params: &Value) -> Result<Value> {
     let reply = json!(&formats);
     session.prefs.edit(|prefs| prefs.save_formats = formats);
     Ok(reply)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_native_save_format_keeps_its_disabled_state() {
+        let mut stored = SaveFormats::default();
+        stored.enabled.retain(|id| id != EXTENSION);
+        stored.disabled.push(LEGACY_EXTENSION.into());
+        let restored: SaveFormats = serde_json::from_value(json!(stored)).unwrap();
+        assert_eq!(restored.disabled, [EXTENSION]);
+        assert!(!restored.enabled.iter().any(|id| id == EXTENSION));
+    }
 }

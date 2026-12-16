@@ -199,7 +199,7 @@ pub(super) fn preset_manager(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({kind.clone(): preset_names(s, &kind)}))
 }
 
-/// Exported preset file (`.pcpresets`, JSON).
+/// Exported preset file (`.lphotopresets`, JSON).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PresetFile {
@@ -210,7 +210,8 @@ pub struct PresetFile {
     pub tool_presets: Vec<crate::presets::tools::ToolPreset>,
 }
 
-pub const PRESET_FORMAT: &str = "photocraft-presets";
+pub const PRESET_FORMAT: &str = "lantern-photo-presets";
+pub(super) const LEGACY_PRESET_FORMAT: &str = "photocraft-presets";
 
 #[cfg(test)]
 #[path = "define_custom_shape_combine_tests.rs"]

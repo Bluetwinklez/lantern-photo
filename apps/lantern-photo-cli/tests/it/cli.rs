@@ -244,6 +244,55 @@ fn convert_png_pcraft_png_is_lossless() {
 }
 
 #[test]
+fn legacy_native_bundle_converts_to_lphoto_and_reopens_by_content() {
+    use lantern_photo_format::zip::{ZipReader, ZipWriter};
+
+    let dir = tempfile::tempdir().unwrap();
+    let png = dir.path().join("source.png");
+    let native = dir.path().join("source.lphoto");
+    let legacy = dir.path().join("legacy.PCRAFT");
+    let migrated = dir.path().join("migrated.lphoto");
+    write_png(&png, 37, 23, 7);
+    ok(bin().arg("convert").arg(&png).arg(&native));
+
+    // Construct a legacy envelope with its original ZIP signature and writer identity.
+    let data = std::fs::read(&native).unwrap();
+    let archive = ZipReader::new(&data).unwrap();
+    let mut old = ZipWriter::new();
+    for entry in &archive.entries {
+        let mut contents = archive.read(entry, usize::MAX).unwrap();
+        if entry.name == "manifest.json" {
+            let mut manifest: Value = serde_json::from_slice(&contents).unwrap();
+            manifest["generator"] = json!("photocraft-format 0.1.0");
+            contents = serde_json::to_vec(&manifest).unwrap();
+        }
+        old.add(&entry.name, &contents).unwrap();
+    }
+    let old = old.finish().unwrap();
+    assert!(old.starts_with(b"PK\x03\x04"));
+    std::fs::write(&legacy, &old).unwrap();
+
+    ok(bin().arg("convert").arg(&legacy).arg(&migrated));
+    assert_eq!(std::fs::read(&legacy).unwrap(), old);
+    let saved = std::fs::read(&migrated).unwrap();
+    assert!(saved.starts_with(b"PK\x03\x04"));
+    let manifest = lantern_photo_format::read_manifest(&saved).unwrap();
+    assert!(manifest.generator.starts_with("lantern-photo-format "));
+    assert_eq!(manifest.document.name, "migrated.lphoto");
+
+    // A different extension proves the reader recognized the bundle by content.
+    let unnamed = dir.path().join("bundle.bin");
+    std::fs::copy(&migrated, &unnamed).unwrap();
+    for input in [&migrated, &unnamed] {
+        let round_trip = dir.path().join("roundtrip.png");
+        ok(bin().arg("convert").arg(input).arg(&round_trip));
+        let original = lantern_photo_codecs::decode(&std::fs::read(&png).unwrap()).unwrap();
+        let reopened = lantern_photo_codecs::decode(&std::fs::read(&round_trip).unwrap()).unwrap();
+        assert_eq!(original.to_rgba8(), reopened.to_rgba8());
+    }
+}
+
+#[test]
 fn convert_errors() {
     let d = tmp("converr");
     let o = bin().args(["convert", "/missing/in.png"]).arg(d.join("x.png")).output().unwrap();

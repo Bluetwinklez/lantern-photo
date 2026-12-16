@@ -492,7 +492,7 @@ fn a_load_answered_after_the_dialog_closed_runs_no_command() {
 fn save_preset_asks_for_a_preset_file_and_writes_every_channel() {
     let files = Arc::new(ScriptedFiles::held());
     let (mut h, id) = curves_dialog(files.clone());
-    let path = dir("save").join("My Curve.pcrv");
+    let path = dir("save").join("My Curve.lphotocrv");
     adjust_dialog::apply_params(h.state_mut(), id, &lifted());
     h.run_steps(2);
     assert_eq!(params(&h, id)["points"], stored_curves()["points"], "the dialog holds the lifted curve");
@@ -502,7 +502,7 @@ fn save_preset_asks_for_a_preset_file_and_writes_every_channel() {
     let asked = last_request(&files);
     assert_eq!(asked.kind, PickKind::Save, "Save Preset… asks where to save");
     let suggested = asked.file_name.clone().unwrap_or_default();
-    assert!(suggested.ends_with("Curves.pcrv"), "Save Preset… suggests a curve preset file: {suggested}");
+    assert!(suggested.ends_with("Curves.lphotocrv"), "Save Preset… suggests a curve preset file: {suggested}");
     answer(&mut h, &files, Picked::Paths(vec![path.clone()]));
 
     let bytes = std::fs::read(&path).expect("the preset file was written");
@@ -526,7 +526,7 @@ fn load_preset_applies_the_file_and_makes_it_the_current_one() {
     pick(&mut h, LOAD);
     let asked = last_request(&files);
     assert_eq!(asked.kind, PickKind::Open, "Load Preset… asks for a file");
-    assert_eq!(asked.filters, [FileFilter::new("Supported Files", &[curves::EXT])], "the picker offers curve preset files");
+    assert_eq!(asked.filters, [FileFilter::new("Supported Files", &["lphotocrv", "pcrv"])], "the picker offers curve preset files");
     choose_file(&mut h, &files, &path, &bytes);
 
     let now = params(&h, id);

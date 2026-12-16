@@ -218,6 +218,9 @@ pub fn same_format(path: &str) -> String {
         "tx",
     ];
     let ext = extension(path).unwrap_or_else(|| "png".into());
+    if lantern_photo_format::is_native_extension(&ext) {
+        return lantern_photo_format::EXTENSION.into();
+    }
     let no_writer = match lantern_photo_formats::from_extension(&ext) {
         Some(f) => f.capabilities().write != lantern_photo_formats::Availability::Available,
         None => lantern_photo_codecs::from_extension(&ext).is_some_and(|f| f.caps().read),
@@ -229,6 +232,8 @@ pub fn same_format(path: &str) -> String {
 #[test]
 fn same_format_takes_the_file_names_extension() {
     assert_eq!(same_format("/in/a.PNG"), "png");
+    assert_eq!(same_format("/in/a.PCRAFT"), "lphoto");
+    assert_eq!(same_format("/in/a.LPHOTO"), "lphoto");
     assert_eq!(same_format("/in/IMG_0001.ARW"), "psd");
     assert_eq!(same_format("/in/a.kra"), "psd");
     assert_eq!(same_format("/in/IMG_0001.HEIC"), "psd");
@@ -1141,8 +1146,9 @@ pub(super) fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                 // a writer elsewhere) would otherwise get PSD bytes under its own name.
                 if save_and_close
                     && !extension(out).is_some_and(|ext| {
-                        ext == encode_format
-                            && (matches!(ext.as_str(), "psd" | "psb" | "pcraft" | "ora")
+                        let same_native = lantern_photo_format::is_native_extension(&ext) && lantern_photo_format::is_native_extension(&encode_format);
+                        (ext == encode_format || same_native)
+                            && (crate::file_cmds::layered_extension(ext.as_str())
                                 || lantern_photo_formats::from_extension(&ext)
                                     .is_some_and(|format| format.capabilities().write == lantern_photo_formats::Availability::Available))
                     })

@@ -1005,7 +1005,7 @@ fn answer_asks(app: &mut LanternPhotoApp, id: DialogId) {
 
 /// The Curves gear menu's three rows (#14379), answered through the engine's preset commands so the
 /// CLI, the control channel and MCP run the same three things: Save Preset… writes the dialog's
-/// curves to a file the user names, Load Preset… reads a `.pcrv` file and writes its curves into
+/// curves to a file the user names, Load Preset… reads a curve preset file and writes its curves into
 /// the dialog, and Delete Current Preset drops the current preset from the session's user list —
 /// the file on disk is the user's and stays.
 fn curves_preset_ask(app: &mut LanternPhotoApp, id: DialogId, row: CurvesPresetAsk) -> Result<Value, String> {
@@ -1037,7 +1037,7 @@ fn preset_curves(app: &LanternPhotoApp) -> Option<Value> {
 /// library uses, so a file the user cannot write leaves no preset behind.
 fn save_curve_preset(app: &mut LanternPhotoApp, id: DialogId) -> Result<Value, String> {
     let curves = preset_curves(app).ok_or("the Curves dialog closed")?;
-    app.pick_save("Curves.pcrv", move |app, path| {
+    app.pick_save(&format!("Curves.{}", lantern_photo_engine::presets::curves::EXT), move |app, path| {
         let name = std::path::Path::new(&path).file_stem().map(|s| s.to_string_lossy().trim().to_string()).filter(|s| !s.is_empty());
         let mut asked = json!({ "curves": curves, "record": false });
         if let Some(name) = &name {
@@ -1110,7 +1110,7 @@ fn open_curve_params(app: &LanternPhotoApp, id: DialogId) -> Option<Value> {
 /// Load Preset…: ask for a curve preset file, run `curves.presets.load` for it, and write its
 /// curves over the dialog's parameters, which is how a preset becomes the curve on screen.
 fn load_curve_preset(app: &mut LanternPhotoApp, id: DialogId) -> Result<Value, String> {
-    app.pick_file_bytes_filtered(&[lantern_photo_engine::presets::curves::EXT], move |app, name, bytes| {
+    app.pick_file_bytes_filtered(lantern_photo_engine::presets::curves::OPEN_EXTS, move |app, name, bytes| {
         // The dialog is checked and its parameters read before the command runs: a picker answered
         // after the dialog closed leaves no preset in the user's list.
         let held = open_curve_params(app, id).ok_or("the Curves dialog closed")?;

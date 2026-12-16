@@ -5,7 +5,7 @@
 //! A preset is a name plus the curves in the form [`image.adjustments.curves`] already takes
 //! (`points`, the channel keys `red`/`green`/`blue`, `cyan`/`magenta`/`yellow`/`black` or
 //! `lightness`/`a`/`b`, and `pencil` for a drawn curve), so the file holds no second curve model
-//! that could drift from the adjustment itself. The file ([`EXT`], `Curves.pcrv`) is UTF-8 JSON,
+//! that could drift from the adjustment itself. The file ([`EXT`], `Curves.lphotocrv`) is UTF-8 JSON,
 //! written and read through the engine's own parser ([`crate::adjust_params::from_params`]), which
 //! is what rejects a malformed, truncated or nonsensical curve:
 //!
@@ -30,7 +30,9 @@ use crate::{EngineError, Result, Session};
 use lantern_photo_doc::adjust::ToneSpace;
 
 /// The extension of Lantern Photo's curve preset file.
-pub const EXT: &str = "pcrv";
+pub const EXT: &str = "lphotocrv";
+/// File extensions accepted by Load Preset.
+pub const OPEN_EXTS: &[&str] = &[EXT, "pcrv"];
 /// The file format this reads and writes.
 const VERSION: u32 = 1;
 /// Largest accepted preset file: the biggest curve a document can hold is a pencil map per channel.
@@ -570,7 +572,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Save Curve Preset…",
             menu: &[],
             shortcut: None,
-            params: r##"{"curves":{"points":[[in 0..255,out 0..255],…],"red":…,"pencil":bool?} (all channels of one colour mode: a preset naming channels of two is refused, naming them),"name":str? (default: `path`'s file name),"path":".pcrv file"?,"record":bool (default true; false only answers with the bytes, for a host that writes the file itself)} → {name (made unique), count, path | data (base64 when no path)} (Curves dialog › gear › Save Preset…)"##,
+            params: r##"{"curves":{"points":[[in 0..255,out 0..255],…],"red":…,"pencil":bool?} (all channels of one colour mode: a preset naming channels of two is refused, naming them),"name":str? (default: `path`'s file name),"path":".lphotocrv file"?,"record":bool (default true; false only answers with the bytes, for a host that writes the file itself)} → {name (made unique), count, path | data (base64 when no path)} (Curves dialog › gear › Save Preset…)"##,
             enabled: always,
             run: save,
             journal: true,
@@ -580,7 +582,7 @@ pub fn specs() -> Vec<CommandSpec> {
             label: "Load Curve Preset…",
             menu: &[],
             shortcut: None,
-            params: r##"{"path":".pcrv file"?,"data":base64 bytes?,"space":"rgb"|"cmyk"|"lab"|"gray"? (the colour mode the curves are applied in: a preset whose channels belong to another one is refused, naming them, and `gray` - a dialog that edits the composite curve only - refuses any channel curve),"channel":"red"|"green"|"blue"|"cyan"|"magenta"|"yellow"|"black"|"lightness"|"a"|"b"?, or a list of them (the components a dialog aimed at part of its colour mode lists; a name that is not a channel, channels of two modes together, or a mode beside them that disagrees is an error),"combined":bool (the panel also lists the set's combined entry, which is its composite curve; a single component lists none)} → {name, curves (params for image.adjustments.curves), count, current} (Curves dialog › gear › Load Preset…)"##,
+            params: r##"{"path":".lphotocrv file"?,"data":base64 bytes?,"space":"rgb"|"cmyk"|"lab"|"gray"? (the colour mode the curves are applied in: a preset whose channels belong to another one is refused, naming them, and `gray` - a dialog that edits the composite curve only - refuses any channel curve),"channel":"red"|"green"|"blue"|"cyan"|"magenta"|"yellow"|"black"|"lightness"|"a"|"b"?, or a list of them (the components a dialog aimed at part of its colour mode lists; a name that is not a channel, channels of two modes together, or a mode beside them that disagrees is an error),"combined":bool (the panel also lists the set's combined entry, which is its composite curve; a single component lists none)} → {name, curves (params for image.adjustments.curves), count, current} (Curves dialog › gear › Load Preset…)"##,
             enabled: always,
             run: load,
             journal: true,

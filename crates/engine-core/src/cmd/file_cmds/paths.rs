@@ -107,7 +107,7 @@ pub(crate) fn openable_name(path: &str) -> bool {
 /// TIFF extension, so a save under that name isn't a plain TIFF without its MIP levels.
 #[cfg(not(target_arch = "wasm32"))]
 const OPENABLE: &[&str] = &[
-    "pdn", "ora", "xcf", "xcfgz", "kra", "krz", "psd", "psb", "psdt", "pcraft", "svg", "svgz", "af", "afdesign", "afphoto", "afpub", "dng", "cr2", "nef",
+    "pdn", "ora", "xcf", "xcfgz", "kra", "krz", "psd", "psb", "psdt", lantern_photo_format::EXTENSION, lantern_photo_format::LEGACY_EXTENSION, "svg", "svgz", "af", "afdesign", "afphoto", "afpub", "dng", "cr2", "nef",
     "nrw", "arw", "pef", "tx",
 ];
 
@@ -131,7 +131,7 @@ pub fn saves_in_place(path: &str) -> bool {
 /// .pcraft). A save to one becomes the document's file; any other format is a copy for automation
 /// saves, desktop and headless alike (#1547, #2579).
 pub fn layered_extension(ext: &str) -> bool {
-    matches!(ext, "psd" | "psb" | "pcraft" | "ora")
+    lantern_photo_format::is_native_extension(ext) || matches!(ext, "psd" | "psb" | "ora")
 }
 
 /// Whether a file in format `ext` (lower-case) holds the whole of `doc`, so it can be the
@@ -141,7 +141,7 @@ pub fn layered_extension(ext: &str) -> bool {
 /// original is never overwritten with less than it had (#3806).
 pub fn holds(doc: &lantern_photo_doc::Document, ext: &str) -> bool {
     match ext {
-        "psd" | "psb" | "pcraft" => true,
+        "psd" | "psb" | lantern_photo_format::EXTENSION | lantern_photo_format::LEGACY_EXTENSION => true,
         "ora" => lantern_photo_io::ora_losses(doc).is_empty(),
         _ => false,
     }

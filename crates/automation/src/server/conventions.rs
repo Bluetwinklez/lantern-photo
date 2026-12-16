@@ -15,7 +15,7 @@ use super::{
 
 const DOCUMENT: &str = "lantern-photo://document";
 const COMMANDS: &str = "lantern-photo://commands";
-const INSTRUCTIONS: &str = "Lantern Photo image editor. Start with doc_new/doc_open. Discover command ids with command_list {\"compact\":true}, then pass the exact id to command_list for parameters and the disabled reason. Edit with command_run or command_batch (one history step per command). Inspect with doc_inspect and render_preview; doc_save writes native .pcraft or exports by extension. File paths are relative to the read/write roots granted at launch; agent_folders tells where they are. ui_* tools and control_call, where listed, need the open app (bridge mode). Read lantern-photo://document and lantern-photo://commands for live JSON state.";
+const INSTRUCTIONS: &str = "Lantern Photo image editor. Start with doc_new/doc_open. Discover command ids with command_list {\"compact\":true}, then pass the exact id to command_list for parameters and the disabled reason. Edit with command_run or command_batch (one history step per command). Inspect with doc_inspect and render_preview; doc_save writes native .lphoto or exports by extension. File paths are relative to the read/write roots granted at launch; agent_folders tells where they are. ui_* tools and control_call, where listed, need the open app (bridge mode). Read lantern-photo://document and lantern-photo://commands for live JSON state.";
 
 fn annotated(mut tool: Tool) -> Tool {
     let words = tool.name.replace('_', " ");

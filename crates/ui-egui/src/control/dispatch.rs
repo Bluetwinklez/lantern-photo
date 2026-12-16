@@ -1657,7 +1657,7 @@ fn automation_location(app: &LanternPhotoApp, path: &str) -> Option<String> {
 /// source; the single-file (zip) form falls back to the bytes path, as do all
 /// other formats. `None` means "not a directory .pcraft".
 fn open_pcraft_directory(app: &mut LanternPhotoApp, path: &str) -> Option<Reply> {
-    if !path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case(lantern_photo_format::EXTENSION)) {
+    if !path.rsplit_once('.').is_some_and(|(_, ext)| lantern_photo_format::is_native_extension(ext)) {
         return None;
     }
     let open = app.services.automation_open_pcraft.as_mut()?;

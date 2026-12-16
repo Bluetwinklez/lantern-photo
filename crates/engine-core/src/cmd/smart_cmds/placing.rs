@@ -230,7 +230,7 @@ pub fn layer_to_smart(doc: &Document, l: &Layer) -> Result<Layer> {
 /// and a transparent cache, but split layer properties the same way as ordinary conversion.
 pub(crate) fn empty_layer_to_smart(doc: &Document, l: &Layer) -> Result<Layer> {
     single_layer_to_smart(doc, l, |inner| {
-        let mut source = Document::new(format!("{}.pcraft", l.name), doc.size, doc.mode, doc.depth);
+        let mut source = Document::new(format!("{}.lphoto", l.name), doc.size, doc.mode, doc.depth);
         source.resolution_dpi = doc.resolution_dpi;
         source.icc_profile = doc.icc_profile.clone();
         source.global_light = doc.global_light;
@@ -277,7 +277,7 @@ fn single_layer_to_smart(doc: &Document, l: &Layer, build: impl FnOnce(Layer) ->
 /// same as the layers inside a pass-through group). The smart layer is visible, opaque and Normal.
 pub fn layers_to_smart(doc: &Document, name: &str, layers: Vec<Layer>) -> Result<Layer> {
     let canvas = doc.bounds();
-    let mut sub = Document::new(format!("{name}.pcraft"), doc.size, doc.mode, doc.depth);
+    let mut sub = Document::new(format!("{name}.lphoto"), doc.size, doc.mode, doc.depth);
     sub.resolution_dpi = doc.resolution_dpi;
     sub.icc_profile = doc.icc_profile.clone();
     sub.global_light = doc.global_light;

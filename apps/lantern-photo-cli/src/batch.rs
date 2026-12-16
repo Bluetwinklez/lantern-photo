@@ -24,7 +24,7 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 pub(crate) fn is_input(p: &Path) -> bool {
     let known = |e: &str| {
         // `.tx` textures are TIFFs the codecs read but deliberately don't list (they can't write one).
-        matches!(e, "pcraft" | "psd" | "psb" | "pdn" | "ora" | "kra" | "krz" | "af" | "afdesign" | "afphoto" | "afpub" | "xcf" | "xcfgz" | "tx")
+        lantern_photo_format::is_native_extension(e) || matches!(e, "psd" | "psb" | "pdn" | "ora" | "kra" | "krz" | "af" | "afdesign" | "afphoto" | "afpub" | "xcf" | "xcfgz" | "tx")
             || lantern_photo_codecs::from_extension(e).is_some_and(|f| lantern_photo_codecs::caps(f).read)
     };
     // Only GIMP's compound suffix is an image; an arbitrary .gz is not a batch input.

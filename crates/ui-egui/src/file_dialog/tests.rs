@@ -85,11 +85,11 @@ fn pdn_save_requests_a_native_copy_without_overwriting_the_source() {
     st.path = Some("/pics/layers.PDN".into());
     let ctx = egui::Context::default();
     menus::invoke(&mut app, &ctx, "file.save", json!({})).unwrap();
-    assert_eq!(asked_save(&files), "/pics/layers.pcraft");
-    answer(&files, chose("/pics/layers.pcraft"));
+    assert_eq!(asked_save(&files), "/pics/layers.lphoto");
+    answer(&files, chose("/pics/layers.lphoto"));
     app.poll_file_dialog();
-    assert_eq!(*written.borrow(), ["/pics/layers.pcraft"]);
-    assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/pics/layers.pcraft"));
+    assert_eq!(*written.borrow(), ["/pics/layers.lphoto"]);
+    assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/pics/layers.lphoto"));
 }
 
 /// A real flat JPEG import, optionally edited to contain another layer. A filename without a
@@ -556,7 +556,7 @@ fn scripts_browse_lists_only_script_files() {
     let asked = last_request(&files);
     assert_eq!(asked.kind, PickKind::Open);
     let [filter] = asked.filters.as_slice() else { panic!("one type, got {:?}", asked.filters) };
-    assert_eq!(filter.extensions, ["psjs", "ccjs", "jsx", "js", "jsxbin", "json", "txt", "pcdroplet"]);
+    assert_eq!(filter.extensions, ["psjs", "ccjs", "jsx", "js", "jsxbin", "json", "txt", "lphotodroplet", "pcdroplet"]);
 }
 
 #[test]
@@ -941,10 +941,10 @@ fn export_contents_suggests_the_contents_file_name() {
     let (mut app, files, written, _) = smart_app();
     let ctx = egui::Context::default();
     menus::invoke(&mut app, &ctx, "layer.smartObjects.exportContents", json!({})).unwrap();
-    assert_eq!(asked_save(&files), "Layer 1.pcraft");
-    answer(&files, chose("/out/contents.pcraft"));
+    assert_eq!(asked_save(&files), "Layer 1.lphoto");
+    answer(&files, chose("/out/contents.lphoto"));
     app.poll_file_dialog();
-    assert_eq!(*written.borrow(), ["/out/contents.pcraft"]);
+    assert_eq!(*written.borrow(), ["/out/contents.lphoto"]);
 }
 
 #[test]
@@ -1655,8 +1655,9 @@ fn every_open_format_has_its_own_filter() {
     let mut all = filters::OPEN_EXTS.to_vec();
     all.sort_unstable();
     assert_eq!(named, all, "the named filters cover All Formats exactly");
+    assert!(types.contains(&FileFilter::new("Lantern Photo", &["lphoto", "pcraft"])));
     let names: Vec<&str> = types.iter().map(|t| t.name.as_str()).collect();
-    for name in ["Photoshop", "Affinity", "HEIF", "PNG", "JPEG", "TIFF", "Portable Bitmap", "OpenEXR", "Radiance HDR", "Paint.NET"] {
+    for name in ["PSD and PSD Template", "Affinity", "HEIF", "PNG", "JPEG", "TIFF", "Portable Bitmap", "OpenEXR", "Radiance HDR", "Paint.NET"] {
         assert!(names.contains(&name), "{name}");
     }
     // A command's own list replaces them all.
@@ -1672,7 +1673,7 @@ fn save_types(suggested: &str) -> Vec<(String, Vec<String>)> {
 #[test]
 fn save_as_offers_only_writable_formats_including_ico() {
     // Layered formats, and PDF, are written by `lantern-photo-io`, not a codec.
-    let layered = ["psd", "psb", "pcraft", "ora", "pdf"];
+    let layered = ["psd", "psb", "lphoto", "ora", "pdf"];
     for (name, exts) in filters::SAVE_FILTERS {
         for ext in exts.iter().filter(|e| !layered.contains(e)) {
             let format = lantern_photo_codecs::from_extension(ext).unwrap_or_else(|| panic!("{name}: .{ext} is no known format"));
@@ -1690,6 +1691,8 @@ fn save_as_offers_only_writable_formats_including_ico() {
     let named = |suggested: &str| save_request("document", suggested, None).file_name;
     assert_eq!(named("scans/image.pgm").as_deref(), Some("image.pnm"));
     assert_eq!(named("image.PFM").as_deref(), Some("image.pnm"));
+    assert_eq!(named("scans/image.PCRAFT").as_deref(), Some("image.lphoto"));
+    assert_eq!(save_types("scans/image.PCRAFT")[0], ("Lantern Photo".into(), vec!["lphoto".into()]));
     assert_eq!(named("image.png").as_deref(), Some("image.png"));
     assert_eq!(named("Untitled-1").as_deref(), Some("Untitled-1"));
     assert_eq!(save_request("document", "scans/image.pgm", None).directory.as_deref(), Some(Path::new("scans")));
@@ -1754,7 +1757,7 @@ fn save_types_list_the_document_formats_then_the_rest_by_name() {
     let key = |name: &&str| name.to_ascii_lowercase();
     assert!(names[3..].is_sorted_by_key(key), "{:?}", &names[3..]);
     let names: Vec<&str> = filters::OPEN_FILTERS.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names[..3], ["Photoshop", "Large Document Format", "Lantern Photo"]);
+    assert_eq!(names[..3], ["PSD and PSD Template", "Large Document Format", "Lantern Photo"]);
     let formats = names.iter().position(|name| *name == "Brushes").expect("the app's own resources");
     assert!(names[3..formats].is_sorted_by_key(key), "{:?}", &names[3..formats]);
 }
@@ -1765,7 +1768,7 @@ fn save_types_list_the_document_formats_then_the_rest_by_name() {
 fn psb_is_its_own_open_type_after_the_layered_format() {
     let types = open_filters(PickRequest::open("document"), &[]).filters;
     let names: Vec<&str> = types.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names[1..4], ["Photoshop", "Large Document Format", "Lantern Photo"]);
+    assert_eq!(names[1..4], ["PSD and PSD Template", "Large Document Format", "Lantern Photo"]);
     assert_eq!(types[2], FileFilter::new("Large Document Format", &["psb"]));
     assert!(!types[1].extensions.iter().any(|e| e == "psb"), "{:?}", types[1]);
     assert!(types[0].extensions.iter().any(|e| e == "psb"), "All Formats lost .psb");

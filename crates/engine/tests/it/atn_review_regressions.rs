@@ -243,9 +243,9 @@ fn named_batch_resolves_recorded_layer_targets() {
         .list
         .push(Action::new("Hide", vec![ActionStep::new("layer.setProps", json!({"visible":false,"_actionLayer":{"name":"Target","ordinal":0}}))]))
         .unwrap();
-    let result = s.execute("file.automate.batch", json!({"input":[input],"output":dir.path().join("out"),"format":"pcraft","action":"Hide"})).unwrap();
+    let result = s.execute("file.automate.batch", json!({"input":[input],"output":dir.path().join("out"),"format":"same","action":"Hide"})).unwrap();
     assert_eq!(result["files"].as_array().unwrap().len(), 1, "{result}");
-    let saved = lantern_photo_io::import("saved.pcraft", &std::fs::read(dir.path().join("out/layers.pcraft")).unwrap()).unwrap().document;
+    let saved = lantern_photo_io::import("saved.lphoto", &std::fs::read(dir.path().join("out/layers.lphoto")).unwrap()).unwrap().document;
     assert!(!saved.walk().iter().find(|(_, _, l)| l.name == "Target").unwrap().2.visible);
     assert!(saved.walk().iter().find(|(_, _, l)| l.name == "Active").unwrap().2.visible);
 }

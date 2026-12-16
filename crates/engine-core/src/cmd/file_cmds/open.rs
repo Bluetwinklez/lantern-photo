@@ -278,7 +278,7 @@ pub fn open_bytes_as_with_options(
 /// (`lantern_photo_io::raw::EXTENSIONS`) and the Affinity ones (`lantern_photo_io::affinity::EXTENSIONS`):
 /// the document and vector formats `lantern_photo_io::import` handles, and `raw`, the Open As type
 /// for any camera raw.
-const OPEN_AS_EXTRA: &[&str] = &["raw", "pdn", "ora", "xcf", "xcf.gz", "xcfgz", "kra", "krz", "psd", "psb", "psdt", "pcraft", "svg", "svgz", "pdf", "ai"];
+const OPEN_AS_EXTRA: &[&str] = &["raw", "pdn", "ora", "xcf", "xcf.gz", "xcfgz", "kra", "krz", "psd", "psb", "psdt", lantern_photo_format::EXTENSION, lantern_photo_format::LEGACY_EXTENSION, "svg", "svgz", "pdf", "ai"];
 
 /// Whether `ext` (the `as` value of Open As) names a format Lantern Photo reads.
 fn is_open_as_format(ext: &str) -> bool {

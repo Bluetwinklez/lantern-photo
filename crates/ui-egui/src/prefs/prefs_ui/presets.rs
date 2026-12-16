@@ -133,14 +133,14 @@ fn run_io(app: &mut LanternPhotoApp, _ctx: &egui::Context, result: ParamResult) 
 fn confirm_io(app: &mut LanternPhotoApp, f: &DialogFields) -> Result<Value, String> {
     let kinds: Vec<&str> = ["brushes", "customShapes", "tools"].into_iter().filter(|k| f.bool(k).unwrap_or(true)).collect();
     if f.text("action") == Some("import") {
-        app.pick_file_bytes(move |app, name, bytes| {
+        app.pick_file_bytes_filtered(&["lphotopresets", "pcpresets", "json"], move |app, name, bytes| {
             let text = String::from_utf8(bytes).map_err(|_| format!("{name} is not a preset file"))?;
             app.run("edit.presets.exportImportPresets", json!({"action": "import", "kinds": kinds, "data": text}))
         })
     } else {
         let out = app.run("edit.presets.exportImportPresets", json!({"action": "export", "kinds": kinds}))?;
         let text = serde_json::to_string_pretty(&out["data"]).map_err(|e| e.to_string())?;
-        app.pick_save("Presets.pcpresets", move |app, path| {
+        app.pick_save("Presets.lphotopresets", move |app, path| {
             let write = app.services.write.as_mut().ok_or("no writer configured")?;
             write(&path, text.as_bytes())?;
             let template = "Exported presets to {path}";

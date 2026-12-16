@@ -380,7 +380,7 @@ impl Ex<'_> {
             for mode in modes.into_iter().flatten() {
                 if !mode.has_psd_equivalent() {
                     self.warnings.push(format!(
-                        "layer \"{}\", {}: {} has no PSD equivalent and was written as Normal; save as .pcraft to preserve it",
+                        "layer \"{}\", {}: {} has no PSD equivalent and was written as Normal; save as .lphoto to preserve it",
                         l.name,
                         effect.label(),
                         mode.label()
@@ -407,7 +407,7 @@ impl Ex<'_> {
         }
         if !l.blend.has_psd_equivalent() {
             self.warnings.push(format!(
-                "layer \"{}\": {} has no PSD equivalent and was written as Normal; save as .pcraft to preserve it",
+                "layer \"{}\": {} has no PSD equivalent and was written as Normal; save as .lphoto to preserve it",
                 l.name,
                 l.blend.label()
             ));
@@ -893,7 +893,7 @@ impl Ex<'_> {
     }
 
     /// The `lnk2` file a smart object's source is written as: a preserved embedded file, or a new
-    /// one (a `.pcraft` source becomes a PSB of the nested document; image files are embedded as
+    /// one (a `.lphoto` source becomes a PSB of the nested document; image files are embedded as
     /// they are; a linked file is read and embedded).
     fn smart_source(&mut self, sm: &lantern_photo_doc::SmartObject, template: Option<&crate::smart_map::Placed>) -> Result<Source, String> {
         use lantern_photo_doc::SmartSource;
@@ -1005,7 +1005,7 @@ impl Ex<'_> {
         c
     }
 
-    /// Adds `bytes` as an embedded file (converted to PSB when it is a `.pcraft` bundle), once
+    /// Adds `bytes` as an embedded file (converted to PSB when it is a `.lphoto` bundle), once
     /// per contents identity and bytes. Equal bytes in independent objects stay independent.
     /// `linked`: the bytes were read from a path the document names, so only a file Lantern Photo
     /// can open is embedded (a link to a text or settings file is written as pixels instead).

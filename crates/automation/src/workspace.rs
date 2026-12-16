@@ -278,7 +278,7 @@ impl Drop for TempRemoval<'_> {
 fn written_kind(name: &str) -> bool {
     let Some((_, ext)) = name.rsplit_once('.') else { return false };
     let ext = ext.to_ascii_lowercase();
-    ["psd", "psb", "ora", "pdf", lantern_photo_format::EXTENSION].contains(&ext.as_str()) || exported_codec(&ext)
+    lantern_photo_format::is_native_extension(&ext) || matches!(ext.as_str(), "psd" | "psb" | "ora" | "pdf") || exported_codec(&ext)
 }
 
 /// Whether `name`'s extension names an image format Lantern Photo opens: a codec's or a camera raw's.

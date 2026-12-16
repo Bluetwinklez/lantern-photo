@@ -93,9 +93,9 @@
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
-        <array><string>pcraft</string></array>
+        <array><string>lphoto</string><string>pcraft</string></array>
         <key>public.mime-type</key>
-        <array><string>application/x-photocraft</string></array>
+        <array><string>application/x-lantern-photo</string><string>application/x-photocraft</string></array>
       </dict>
     </dict>
   </array>

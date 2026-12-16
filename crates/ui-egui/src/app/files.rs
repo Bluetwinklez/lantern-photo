@@ -251,7 +251,7 @@ impl LanternPhotoApp {
         let transparent_jpeg = ext.as_deref().and_then(lantern_photo_formats::from_extension) == Some(lantern_photo_formats::Format::Jpeg)
             && plain_raster(&st.doc).is_some_and(|l| !crate::opaque_layer(&st.doc, l));
         let writable = ext.is_some_and(|e| {
-            matches!(e.as_str(), lantern_photo_format::EXTENSION | "psd" | "psb" | "tif" | "tiff")
+            lantern_photo_format::is_native_extension(&e) || matches!(e.as_str(), "psd" | "psb" | "tif" | "tiff")
                 || (e == "ora" && holds_ora)
                 || (flat && lantern_photo_formats::from_extension(&e).is_some_and(|f| f.capabilities().write == lantern_photo_formats::Availability::Available))
         });
@@ -261,7 +261,7 @@ impl LanternPhotoApp {
             p => {
                 let source = p.as_deref().unwrap_or(&st.doc.name);
                 let ext = match lantern_photo_engine::file_cmds::extension(source).as_deref() {
-                    Some("pdn") => "pcraft",
+                    Some("pdn" | lantern_photo_format::EXTENSION | lantern_photo_format::LEGACY_EXTENSION) => lantern_photo_format::EXTENSION,
                     Some("kra" | "krz") => "ora",
                     _ => "psd",
                 };
@@ -509,7 +509,7 @@ impl LanternPhotoApp {
                     })
             };
             let path = st.path.clone().filter(|p| lantern_photo_engine::file_cmds::holds_at(&st.doc, p) || flat_own(p)).ok_or(
-                "Save writes back only to the document's own PSD, PSB, .pcraft or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image",
+                "Save writes back only to the document's own PSD, PSB, Lantern Photo bundle or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image",
             )?;
             return self.save_in_place(path, choices);
         }
@@ -531,8 +531,8 @@ impl LanternPhotoApp {
     /// What a save writes by default under the preferences: File Handling › Image Previews
     /// decides whether a PSD/PSB gets its thumbnail, and Maximize PSD and PSB File Compatibility
     /// whether it gets its real merged image. Ask When Saving has no dialog here yet, so it saves
-    /// both, as Photoshop's checkboxes start on. Save Full-Size Composite in .pcraft Files decides
-    /// whether a `.pcraft` save also writes `composite/full.png`. A JPEG or WebP is written the way the active
+    /// both, as Photoshop's checkboxes start on. Save Full-Size Composite in .lphoto Files decides
+    /// whether a `.lphoto` save also writes `composite/full.png`. A JPEG or WebP is written the way the active
     /// document's file was (its JPEG quality, a WebP lossy at its quality or lossless), as
     /// Photoshop's Save and Save As options start there.
     pub(crate) fn save_settings(&self) -> ExportSettings {
@@ -826,7 +826,7 @@ impl LanternPhotoApp {
             let state = self.session.active().ok_or("no document")?;
             // As File › Save: without `path` only a layered file is written back (#416).
             path.or_else(|| state.path.clone().filter(|p| lantern_photo_engine::file_cmds::holds_at(&state.doc, p))).ok_or(
-                "pass `path`: a save without one writes back only to the document's own PSD, PSB, .pcraft or OpenRaster file, and to OpenRaster only when it holds everything (adjustment layers, styles and masks don't fit)",
+                "pass `path`: a save without one writes back only to the document's own PSD, PSB, Lantern Photo bundle or OpenRaster file, and to OpenRaster only when it holds everything (adjustment layers, styles and masks don't fit)",
             )?
         };
         let reply = |path: &str, warnings: &[String]| json!({"path": path, "warnings": warnings});

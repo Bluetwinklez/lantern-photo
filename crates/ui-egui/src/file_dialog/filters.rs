@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 
 use lantern::host::PickRequest;
 use lantern_photo_color::{ColorMode, SampleType};
+use lantern_photo_format::{EXTENSION, LEGACY_EXTENSION};
 
 /// Everything File › Open reads: Lantern Photo, Photoshop, OpenRaster, Krita and Affinity documents, flat images, and
 /// Photoshop brushes (.abr), gradients (.grd), layer styles (.asl), swatches (.aco, .act, .ase) and keyboard shortcut sets
 /// (.kys), which go to the preset libraries and Edit › Keyboard Shortcuts.
 pub(super) const OPEN_EXTS: &[&str] = &[
-    "pcraft", "pdn", "ora", "xcf", "xcfgz", "gz", "kra", "krz", "psd", "psb", "psdt", "png", "jpg", "jpeg", "tif", "tiff", "tx", "webp", "gif", "bmp", "dib",
+    EXTENSION, LEGACY_EXTENSION, "pdn", "ora", "xcf", "xcfgz", "gz", "kra", "krz", "psd", "psb", "psdt", "png", "jpg", "jpeg", "tif", "tiff", "tx", "webp", "gif", "bmp", "dib",
     "tga", "ico", "qoi", "exr", "hdr", "pbm", "pgm", "ppm", "pnm", "pam", "pfm", "pcx", "dds", "xpm", "fits", "fit", "fts", "dpx", "cin", "dcm", "dicom",
     "dc3", "iff", "lbm", "ilbm", "heic", "heif", "hif", "dng", "cr2", "cr3", "nef", "nrw", "arw", "pef", "orf", "rw2", "raf", "abr", "grd", "asl", "svg",
     "svgz", "aco", "act", "ase", "kys", "af", "afdesign", "afphoto", "afpub", "raw",
@@ -24,9 +25,9 @@ const SVG_EXTS: &[&str] = &["svg", "svgz"];
 /// [`OPEN_EXTS`]. An explicit SVG filter also keeps vector artwork discoverable when a native
 /// picker defaults to another filter.
 pub(super) const OPEN_FILTERS: &[(&str, &[&str])] = &[
-    ("Photoshop", &["psd", "psdt"]),
+    ("PSD and PSD Template", &["psd", "psdt"]),
     ("Large Document Format", &["psb"]),
-    ("Lantern Photo", &["pcraft"]),
+    ("Lantern Photo", &[EXTENSION, LEGACY_EXTENSION]),
     ("Affinity", &["af", "afdesign", "afphoto", "afpub"]),
     ("Amiga IFF", &["iff", "lbm", "ilbm"]),
     ("BMP", &["bmp", "dib"]),
@@ -44,13 +45,13 @@ pub(super) const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("OpenRaster", &["ora"]),
     ("Paint.NET", &["pdn"]),
     ("PCX", &["pcx"]),
-    // Any file read as pixel bytes after Raw Options says how (#14051).
-    ("Photoshop Raw", &["raw"]),
     ("PNG", &["png"]),
     ("Portable Bitmap", &["pbm", "pgm", "ppm", "pnm", "pam", "pfm"]),
     ("QOI", &["qoi"]),
     ("Radiance HDR", &["hdr"]),
     ("RAW images", &["dng", "cr2", "cr3", "nef", "nrw", "arw", "pef", "orf", "rw2", "raf"]),
+    // Any file read as pixel bytes after Raw Options says how (#14051).
+    ("Raw Pixel Data", &["raw"]),
     ("SVG", SVG_EXTS),
     ("Targa", &["tga"]),
     ("TIFF", &["tif", "tiff"]),
@@ -90,13 +91,13 @@ impl SaveCopyFormats {
             Self::Rgb8 => !matches!(ext, "cin" | "exr" | "hdr"),
             // JPEG XL can read floats, but its writer reduces them to integer samples.
             Self::Rgb32 => {
-                matches!(ext, "psd" | "psb" | "pcraft")
+                matches!(ext, "psd" | "psb" | EXTENSION)
                     || lantern_photo_codecs::from_extension(ext).is_some_and(|format| {
                         let caps = format.caps();
                         caps.write && caps.depths.contains(&lantern_photo_codecs::SampleType::F32) && caps.layouts.iter().any(|layout| layout.is_rgb())
                     })
             }
-            Self::Cmyk8 => matches!(ext, "psd" | "psb" | "pcraft" | "jpg" | "pdf" | "tif"),
+            Self::Cmyk8 => matches!(ext, "psd" | "psb" | EXTENSION | "jpg" | "pdf" | "tif"),
         }
     }
 
@@ -113,7 +114,13 @@ impl SaveCopyFormats {
 
 /// Non-document files the shell saves (Swatches panel exports): offered alone, so the dialog
 /// never swaps their extension for a document format's.
-const OTHER_SAVE_FILTERS: &[(&str, &[&str])] = &[("Color Swatches", &["aco"]), ("Color Table", &["act"]), ("Swatch Exchange", &["ase"])];
+const OTHER_SAVE_FILTERS: &[(&str, &[&str])] = &[
+    ("Color Swatches", &["aco"]),
+    ("Color Table", &["act"]),
+    ("Swatch Exchange", &["ase"]),
+    ("Lantern Photo Presets", &["lphotopresets"]),
+    ("Curve Preset", &[lantern_photo_engine::presets::curves::EXT]),
+];
 
 /// The extensions a Netpbm subtype's name carries; the save types offer only the neutral `.pnm`.
 const NETPBM_SUBTYPES: &[&str] = &["pbm", "pgm", "ppm", "pam", "pfm"];
@@ -175,6 +182,9 @@ fn save_filters(suggested: &Path, copy: Option<SaveCopyFormats>) -> Vec<(String,
 pub(super) fn save_request(purpose: &str, suggested: &str, copy: Option<SaveCopyFormats>) -> PickRequest {
     let suggested = netpbm_as_pnm(suggested);
     let mut path = PathBuf::from(suggested);
+    if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case(LEGACY_EXTENSION)) {
+        path.set_extension(EXTENSION);
+    }
     if let Some(formats) = copy
         && !path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| formats.lists_extension(ext))
     {

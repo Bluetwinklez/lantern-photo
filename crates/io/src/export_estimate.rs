@@ -14,7 +14,7 @@ const COMPOSITE_BYTES_PER_PX: u64 = 16;
 
 /// Formats that keep the layers: their model is built from the layer pixels, not a composite.
 fn keeps_layers(ext: &str) -> bool {
-    matches!(ext, "psd" | "psb" | "pcraft" | "ora" | "kra" | "xcf")
+    lantern_photo_format::is_native_extension(ext) || matches!(ext, "psd" | "psb" | "ora" | "kra" | "xcf")
 }
 
 /// Formats whose writer fills a composite of the canvas: every flat format, and OpenRaster for

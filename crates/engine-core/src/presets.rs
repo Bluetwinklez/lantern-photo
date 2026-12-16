@@ -16,7 +16,7 @@
 //! - swatches ([`swatches`]): named colours in their own colour model (commands in
 //!   `crate::swatch_cmds`, `.aco`/`.ase` import and export).
 //! - curve presets ([`curves`]): the Curves dialog's gear menu (`curves.presets.*`), one file per
-//!   preset in our own `.pcrv` format.
+//!   preset in our own `.lphotocrv` format.
 //!
 //! The built-in groups are our own (clean-room): colours, styles and shapes were designed here,
 //! not copied from Photoshop's presets. User edits persist with the preferences document: see

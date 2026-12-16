@@ -397,7 +397,7 @@ fn load_frames(path: &str, fmt: lantern_photo_color::PixelFormat, opts: &lantern
     let is_img = |f: &std::path::Path| {
         matches!(
             f.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(),
-            Some("png" | "jpg" | "jpeg" | "tif" | "tiff" | "webp" | "bmp" | "gif" | "tga" | "exr" | "pcraft" | "psd")
+            Some("png" | "jpg" | "jpeg" | "tif" | "tiff" | "webp" | "bmp" | "gif" | "tga" | "exr" | lantern_photo_format::EXTENSION | lantern_photo_format::LEGACY_EXTENSION | "psd")
         )
     };
     let files: Vec<std::path::PathBuf> = if p.is_dir() {

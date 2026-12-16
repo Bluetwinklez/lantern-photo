@@ -41,7 +41,7 @@ fn rgb32_save_copy_offers_float_formats_and_defaults_to_psd() {
 
     menus::invoke(&mut app, &ctx, "file.saveACopy", json!({})).unwrap();
     assert_eq!(asked_save(&files), "Sample.psd");
-    assert_eq!(formats(&files), ["psd", "psb", "pcraft", "fits", "pnm", "exr", "hdr", "tif"]);
+    assert_eq!(formats(&files), ["psd", "psb", "lphoto", "fits", "pnm", "exr", "hdr", "tif"]);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn cmyk8_save_copy_offers_ink_preserving_formats() {
     let ctx = app.ctx().clone();
     new_document(&mut app, "cmyk", 8);
     menus::invoke(&mut app, &ctx, "file.saveACopy", json!({})).unwrap();
-    assert_eq!(formats(&files), ["psd", "psb", "pcraft", "jpg", "pdf", "tif"]);
+    assert_eq!(formats(&files), ["psd", "psb", "lphoto", "jpg", "pdf", "tif"]);
 }
 
 #[test]

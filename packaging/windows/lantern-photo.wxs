@@ -73,8 +73,11 @@
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Lantern Photo" Description="Lantern Photo image editor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="LanternPhotoIcon.exe" IconIndex="0" />
         </File>
 
-        <!-- .pcraft: Lantern Photo's own format; Lantern Photo is its default app. -->
+        <!-- Both native extensions use the Lantern Photo document handler. -->
         <ProgId Id="LanternPhoto.Document" Description="Lantern Photo Document" Icon="LanternPhotoExe" IconIndex="0">
+          <Extension Id="lphoto" ContentType="application/x-lantern-photo">
+            <Verb Id="open" Command="Open" TargetFile="LanternPhotoExe" Argument="&quot;%1&quot;" />
+          </Extension>
           <Extension Id="pcraft" ContentType="application/x-photocraft">
             <Verb Id="open" Command="Open" TargetFile="LanternPhotoExe" Argument="&quot;%1&quot;" />
           </Extension>
@@ -108,6 +111,7 @@
         <!-- "Open with" app list and the Run dialog (Win+R "lantern-photo"). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe" Name="FriendlyAppName" Value="Lantern Photo" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe\shell\open\command" Value="&quot;[#LanternPhotoExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe\SupportedTypes" Name=".lphoto" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe\SupportedTypes" Name=".pcraft" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe\SupportedTypes" Name=".psd" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\lantern-photo.exe\SupportedTypes" Name=".psb" Value="" Type="string" />

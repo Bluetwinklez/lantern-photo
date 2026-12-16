@@ -89,7 +89,7 @@ pub(crate) fn open_create_droplet(app: &mut LanternPhotoApp) -> Result<DialogId,
     let (name, set) = (action.name.clone(), action.set.clone());
     let (action_names, set_names) = crate::actions::action_form_choices(app);
     let mut rows = vec![
-        Param::new("path", tl!("Path"), ParamKind::text(format!("{dir}/{name}.pcdroplet"))),
+        Param::new("path", tl!("Path"), ParamKind::text(format!("{dir}/{name}.lphotodroplet"))),
         Param::new("name", tl!("Name"), ParamKind::text(name.clone())),
     ];
     // The Set choice picks between same-named actions; an action outside any set has none.

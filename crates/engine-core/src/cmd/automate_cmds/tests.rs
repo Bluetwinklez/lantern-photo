@@ -157,7 +157,7 @@ fn droplets_are_written_and_run() {
         )
         .unwrap();
     let dp = r["path"].as_str().unwrap().to_string();
-    assert!(dp.ends_with("Rotate.pcdroplet"));
+    assert!(dp.ends_with("Rotate.lphotodroplet"));
     let v: Value = serde_json::from_slice(&std::fs::read(&dp).unwrap()).unwrap();
     assert_eq!(v["lantern-photoDroplet"], 1);
     #[cfg(unix)]

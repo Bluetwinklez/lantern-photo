@@ -247,7 +247,7 @@ fn export_import(s: &mut Session, p: &Value) -> Result<Value> {
                 v => v,
             };
             let file: PresetFile = serde_json::from_value(data).map_err(|e| bad(cmd, format!("not a preset file: {e}")))?;
-            if file.format != PRESET_FORMAT {
+            if !matches!(file.format.as_str(), PRESET_FORMAT | presets::LEGACY_PRESET_FORMAT) {
                 return Err(bad(cmd, format!("not a preset file (format `{}`)", file.format)));
             }
             // Validate the whole tool import before changing any preset library.

@@ -650,11 +650,14 @@ fn tool_presets_round_trip_through_export_import() {
     source.execute("tool.presets.new", json!({"name":"2 : 3", "tool":"crop", "options":{"toolOptions":{"crop_ratio":"2:3"}}})).unwrap();
     let exported = source.execute("edit.presets.exportImportPresets", json!({"action":"export"})).unwrap();
     assert_eq!(exported["tools"], 1);
+    assert_eq!(exported["data"]["format"], "lantern-photo-presets");
     assert_eq!(exported["data"]["toolPresets"][0]["name"], "2 : 3");
     let mut target = crate::session();
     target.execute("tool.presets.new", json!({"name":"2 : 3", "tool":"crop", "options":{"toolOptions":{"crop_ratio":"1:1"}}})).unwrap();
-    for _ in 0..2 {
-        let result = target.execute("edit.presets.exportImportPresets", json!({"action":"import", "data":exported["data"]})).unwrap();
+    let mut legacy = exported["data"].clone();
+    legacy["format"] = json!("photocraft-presets");
+    for data in [legacy, exported["data"].clone()] {
+        let result = target.execute("edit.presets.exportImportPresets", json!({"action":"import", "data":data})).unwrap();
         assert_eq!(result["tools"], 1);
     }
     let selected = target.execute("tool.presets.select", json!({"preset":"2 : 3"})).unwrap();

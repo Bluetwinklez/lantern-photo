@@ -160,7 +160,7 @@ pub enum IoError {
     #[error("unsupported: {0}")]
     Unsupported(String),
     /// Native `.pcraft` bundle failure.
-    #[error("pcraft: {0}")]
+    #[error("Lantern Photo bundle: {0}")]
     Pcraft(#[from] lantern_photo_format::FormatError),
     /// Camera raw decode failure.
     #[error("{0}")]
@@ -584,7 +584,7 @@ pub enum ImportPreflight {
 ///
 /// The order matches [`import_stages`]; keep the two in step.
 pub fn import_preflight(name: &str, bytes: &[u8]) -> ImportPreflight {
-    match lantern_photo_formats::detect(name, bytes) {
+    match detect_format(name, bytes) {
         Some(lantern_photo_formats::Format::Psd) => ImportPreflight::Psd,
         Some(lantern_photo_formats::Format::Tiff) => ImportPreflight::Tiff,
         Some(
@@ -896,7 +896,7 @@ pub fn import_file_for_open_verified(
     // the identity from it after parsing, and never from a path that may point elsewhere now.
     let watch = source.file().try_clone().map_err(read_failed)?;
     let mut magic = [0u8; 4];
-    let psd = !has_extension(name, lantern_photo_format::EXTENSION) && lantern_psd::ReadAt::read_at(&source, 0, &mut magic).is_ok() && is_psd(&magic);
+    let psd = !has_native_extension(name) && lantern_psd::ReadAt::read_at(&source, 0, &mut magic).is_ok() && is_psd(&magic);
     let result = if psd {
         import_source_with_options(name, lantern_psd::Source::new(source), ctl, opts)
     } else {
@@ -1002,9 +1002,18 @@ pub(crate) enum Route {
     Flat,
 }
 
+fn has_native_extension(name: &str) -> bool {
+    has_extension(name, lantern_photo_format::EXTENSION) || has_extension(name, lantern_photo_format::LEGACY_EXTENSION)
+}
+
+// The shared registry checks magic first. Also recognize both native extensions when magic is absent.
+fn detect_format(name: &str, bytes: &[u8]) -> Option<lantern_photo_formats::Format> {
+    lantern_photo_formats::detect(name, bytes).or_else(|| has_native_extension(name).then_some(lantern_photo_formats::Format::Pcraft))
+}
+
 /// Which importer takes the file `name` holding `bytes`. The checks run in this order.
 pub(crate) fn route(name: &str, bytes: &[u8]) -> Route {
-    match lantern_photo_formats::detect(name, bytes) {
+    match detect_format(name, bytes) {
         Some(lantern_photo_formats::Format::Pcraft) => Route::Pcraft,
         Some(lantern_photo_formats::Format::Psd) if is_psd(bytes) => Route::Psd,
         Some(lantern_photo_formats::Format::Psd) => Route::NamedPsd,
@@ -1022,7 +1031,7 @@ pub(crate) fn route(name: &str, bytes: &[u8]) -> Route {
 
 fn route_forced(ext: &str) -> Route {
     let ext = ext.trim_start_matches('.').to_ascii_lowercase();
-    if ext == lantern_photo_format::EXTENSION {
+    if lantern_photo_format::is_native_extension(&ext) {
         Route::Pcraft
     } else if matches!(ext.as_str(), "psd" | "psb" | "psdt") {
         Route::Psd
@@ -1290,21 +1299,21 @@ fn export_stages_with_renderer(
     renderer: Option<&mut dyn BandRenderer>,
 ) -> Result<EncodedExport, IoError> {
     let ext = extension(name_or_ext);
-    if opts.strip_exif && (ext == lantern_photo_format::EXTENSION || matches!(ext.as_str(), "ora" | "pdf" | "psd" | "psb")) {
+    if opts.strip_exif && (lantern_photo_format::is_native_extension(&ext) || matches!(ext.as_str(), "ora" | "pdf" | "psd" | "psb")) {
         return Err(IoError::Unsupported("EXIF removal requires a flat raster output format".into()));
     }
     if ext == "pdn" {
-        return Err(IoError::Unsupported("PDN is import-only; save as .pcraft to preserve all layers and blend modes".into()));
+        return Err(IoError::Unsupported("PDN is import-only; save as .lphoto to preserve all layers and blend modes".into()));
     }
     if affinity::EXTENSIONS.contains(&ext.as_str()) {
-        return Err(IoError::Unsupported("Affinity export is not implemented; save a new PSD, PNG or .pcraft copy".into()));
+        return Err(IoError::Unsupported("AF files are import-only. Save a new PSD, PNG or .lphoto copy.".into()));
     }
     if kra::EXTENSIONS.contains(&ext.as_str()) {
-        return Err(IoError::Unsupported("Krita files are import-only; save as .ora to open the layers in Krita, or .pcraft to keep everything".into()));
+        return Err(IoError::Unsupported("KRA and KRZ files are import-only. Save as .ora to share layers or .lphoto to preserve the editable document.".into()));
     }
     if ext == "xcf" {
         return Err(IoError::Unsupported(
-            "XCF is GIMP's own format and Lantern Photo only opens it; save as .pcraft to keep the layers, or export a flat image".into(),
+            "XCF files are import-only. Save as .lphoto to keep the layers or export a flat image.".into(),
         ));
     }
     if ext == "ora" {
@@ -1324,7 +1333,7 @@ fn export_stages_with_renderer(
         }
         return Ok(res.into());
     }
-    if ext == lantern_photo_format::EXTENSION {
+    if lantern_photo_format::is_native_extension(&ext) {
         let doc = named_for_file(doc, name_or_ext);
         let thumbnail = Some(lantern_photo_compose::thumbnail(doc.as_ref(), 256));
         ctl.check().map_err(|_| IoError::Cancelled)?;
@@ -1547,7 +1556,8 @@ mod tests {
         assert_eq!(import_preflight("x.tif", b"II*\0"), ImportPreflight::Tiff);
         assert_eq!(import_preflight("x.ora", b"PK\x03\x04"), ImportPreflight::Unbounded);
         assert_eq!(import_preflight("x.svg", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), ImportPreflight::Unbounded);
-        assert_eq!(import_preflight("x.pcraft", b"PCF1"), ImportPreflight::Unbounded);
+        assert_eq!(import_preflight("x.pcraft", b"invalid ZIP"), ImportPreflight::Unbounded);
+        assert_eq!(import_preflight("x.lphoto", b"invalid ZIP"), ImportPreflight::Unbounded);
         assert_eq!(import_preflight("x.afphoto", b"Affinity"), ImportPreflight::Unbounded);
         // A Photoshop extension whose bytes are a readable flat image follows the image.
         assert_eq!(import_preflight("misnamed.psd", png), ImportPreflight::Flat);

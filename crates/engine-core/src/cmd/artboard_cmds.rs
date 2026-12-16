@@ -1077,7 +1077,7 @@ fn add_name_border(one: &mut Document, o: &NameBorder, cmd: &str) -> Result<()> 
 
 /// File types Include Artboard Name leaves as they are: what it does there is not measured.
 fn keeps_layers(format: &str) -> bool {
-    matches!(format, "psd" | "psb" | "pdf" | "pcraft")
+    lantern_photo_format::is_native_extension(format) || matches!(format, "psd" | "psb" | "pdf")
 }
 
 /// What an Artboards to Files `format` writes (the dialog's File Type list).
