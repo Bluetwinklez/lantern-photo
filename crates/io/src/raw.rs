@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use lantern_cms::{Builtin, Intent, Profile, Transform};
 use lantern_photo_codecs::{self as codecs, ChannelLayout, Format, Image, SampleType};
 pub use lantern_photo_raw::Demosaic;
-use lantern_photo_raw::{CameraLook, DevelopOptions, Limits, PreviewColorSpace, RawError, Reference, Sensor, WhiteBalance};
+use lantern_photo_raw::{CameraLook, DevelopOptions, Limits, PreviewColorSpace, RawError, Reference, Sensor, ToneCurve, WhiteBalance};
 pub use lantern_photo_raw::{EXTENSIONS, Tone, retone};
 
 use crate::flat::image_to_document;
@@ -214,6 +214,40 @@ impl RawDecode {
     /// The tone curve a default develop uses, as [`tone_curve`] returns it.
     pub fn tone_curve(&self) -> &[[f32; 2]] {
         &self.tone_curve
+    }
+
+    /// Approximate retained bytes for RAW review cache admission, including sensor metadata.
+    pub fn retained_bytes(&self) -> usize {
+        fn storage<T>(items: &Vec<T>) -> usize {
+            items.capacity().saturating_mul(std::mem::size_of::<T>())
+        }
+
+        let s = &self.sensor;
+        let fixed = [
+            std::mem::size_of::<Self>(),
+            storage(&s.data),
+            s.float_data.as_ref().map_or(0, storage),
+            s.linearization.as_ref().map_or(0, storage),
+            s.cfa.as_ref().map_or(0, |c| storage(&c.colors)),
+            storage(&s.black.values),
+            storage(&s.black.delta_h),
+            storage(&s.black.delta_v),
+            storage(&s.color.calibrations),
+            s.make.as_ref().map_or(0, String::capacity),
+            s.model.as_ref().map_or(0, String::capacity),
+            storage(&s.tone_curve),
+            storage(&self.tone_curve),
+            storage(&s.gain_maps),
+            storage(&s.polynomials),
+            storage(&s.warnings),
+        ];
+        fixed
+            .into_iter()
+            .chain(s.gain_maps.iter().map(|map| storage(&map.gains)))
+            .chain(s.polynomials.iter().map(|p| storage(&p.coefficients)))
+            .chain(s.warnings.iter().map(String::capacity))
+            .chain(self.look.as_ref().and_then(|look| look.tone.as_ref()).map(|_| ToneCurve::MAX_KNOTS * std::mem::size_of::<[f64; 2]>()))
+            .fold(0, usize::saturating_add)
     }
 
     /// `true` if this was decoded from `bytes`.

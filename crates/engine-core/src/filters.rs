@@ -227,7 +227,7 @@ pub(crate) fn apply_filter_to_surface_in(
     }
     // WebAssembly plug-in smart filters (plugin_cmds).
     if id == crate::plugin_cmds::RUN {
-        return Ok(crate::plugin_cmds::apply_to_surface(id, params, surf, selection, canvas));
+        return crate::plugin_cmds::apply_to_surface(params, surf, selection, canvas, ctx);
     }
     let Some(mut fp) = params_for(id, params) else { return Ok(None) };
     // A map that can no longer be read (moved or deleted since) leaves the pixels alone, like an
@@ -570,6 +570,9 @@ pub fn specs() -> Vec<CommandSpec> {
                     }
                 }
                 crate::param_check::check(crate::commands::find(&id).ok_or_else(|| EngineError::Other("unknown saved filter".into()))?, &params)?;
+                if id == crate::plugin_cmds::RUN {
+                    return crate::plugin_cmds::run(s, &params);
+                }
                 run_filter(s, &id, &params)
             },
             journal: true,
@@ -581,10 +584,18 @@ pub fn specs() -> Vec<CommandSpec> {
 /// such as the Filter Gallery record the layer they ran on, and Last Filter applies to the
 /// current layer, as in Photoshop (#1270).
 pub fn last_filter(s: &Session) -> Option<(String, Value)> {
-    let (id, mut params) = s.journal.iter().rev().find(|(id, _)| params_for(id, &Value::Null).is_some() && id.starts_with("filter.")).cloned()?;
+    let (id, mut params) = s
+        .journal
+        .iter()
+        .rev()
+        .find(|(id, _)| id == crate::plugin_cmds::RUN || (id.starts_with("filter.") && params_for(id, &Value::Null).is_some()))
+        .cloned()?;
     if let Value::Object(m) = &mut params {
         m.remove("layer");
         m.remove("target");
+        if id == crate::plugin_cmds::RUN {
+            m.remove("channel");
+        }
     }
     Some((id, params))
 }

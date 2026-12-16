@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use lantern_photo_raster::Interrupt;
 use wasmi::{
     Config, EnforcedLimits, Engine, Instance, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc, TypedResumableCall, WasmParams,
     WasmResults,
@@ -86,20 +87,22 @@ impl std::fmt::Debug for Plugin {
 
 /// When a run must stop: a wall-clock deadline (native) and a flag shared by parallel bands.
 #[derive(Clone)]
-pub(crate) struct Deadline {
+pub(crate) struct Deadline<'a> {
     #[cfg(not(target_arch = "wasm32"))]
     at: std::time::Instant,
     abort: Arc<Mutex<Option<Error>>>,
+    interrupt: Interrupt<'a>,
 }
 
-impl Deadline {
-    pub(crate) fn new(limits: &Limits) -> Self {
+impl<'a> Deadline<'a> {
+    pub(crate) fn new(limits: &Limits, interrupt: Interrupt<'a>) -> Self {
         #[cfg(target_arch = "wasm32")]
         let _ = limits;
         Self {
             #[cfg(not(target_arch = "wasm32"))]
             at: std::time::Instant::now() + std::time::Duration::from_millis(limits.wall_time_ms),
             abort: Arc::new(Mutex::new(None)),
+            interrupt,
         }
     }
     pub(crate) fn abort(&self, error: Error) {
@@ -107,9 +110,12 @@ impl Deadline {
         // generic cancellation error, even when results are collected in a different order.
         self.abort.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert(error);
     }
-    fn check(&self) -> Result<()> {
+    pub(crate) fn check(&self) -> Result<()> {
         if let Some(error) = self.abort.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
             return Err(error);
+        }
+        if self.interrupt.cancelled() {
+            return Err(Error::Cancelled);
         }
         #[cfg(not(target_arch = "wasm32"))]
         if std::time::Instant::now() >= self.at {
@@ -214,7 +220,7 @@ impl Plugin {
             )));
         }
         let mut p = Plugin { manifest: placeholder_manifest(), engine, module, limits, size: bytes.len(), source: None };
-        let deadline = Deadline::new(&p.limits);
+        let deadline = Deadline::new(&p.limits, Interrupt::NONE);
         let mut live = p.instantiate(&deadline)?;
         let version: TypedFunc<(), i32> = live.func("pc_abi_version")?;
         let v = p.call(&mut live, &version, (), p.limits.fuel_base, &deadline)?;
@@ -257,7 +263,7 @@ impl Plugin {
         self
     }
 
-    pub(crate) fn instantiate(&self, deadline: &Deadline) -> Result<Live> {
+    pub(crate) fn instantiate(&self, deadline: &Deadline<'_>) -> Result<Live> {
         deadline.check()?;
         let limits = StoreLimitsBuilder::new().memory_size(self.limits.max_memory_bytes).memories(1).tables(4).table_elements(100_000).instances(1).build();
         let mut store = Store::new(&self.engine, limits);
@@ -271,14 +277,16 @@ impl Plugin {
         Ok(Live { store, instance, memory })
     }
 
-    /// Calls `f` with at most `fuel` instructions, in slices, checking the deadline between them.
-    pub(crate) fn call<P: WasmParams, R: WasmResults>(&self, live: &mut Live, f: &TypedFunc<P, R>, params: P, fuel: u64, deadline: &Deadline) -> Result<R> {
+    /// Calls `f` in fuel slices, checking for cancellation and timeout between them.
+    pub(crate) fn call<P: WasmParams, R: WasmResults>(&self, live: &mut Live, f: &TypedFunc<P, R>, params: P, fuel: u64, deadline: &Deadline<'_>) -> Result<R> {
+        deadline.check()?;
         let mut left = fuel;
         let give = left.min(FUEL_SLICE);
         left -= give;
         live.store.set_fuel(give).map_err(wasm_err)?;
         let mut call = f.call_resumable(&mut live.store, params).map_err(wasm_err)?;
         loop {
+            deadline.check()?;
             match call {
                 TypedResumableCall::Finished(r) => return Ok(r),
                 TypedResumableCall::HostTrap(_) => return Err(Error::Trap("unexpected host trap".into())),
@@ -287,7 +295,6 @@ impl Plugin {
                     if left == 0 || need > left {
                         return Err(Error::Limit("instruction budget".into()));
                     }
-                    deadline.check()?;
                     let give = left.min(FUEL_SLICE.max(need));
                     left -= give;
                     live.store.set_fuel(give).map_err(wasm_err)?;
@@ -299,7 +306,7 @@ impl Plugin {
 
     /// Runs `pc_filter` on `data` (interleaved `f32`, `w × h × channels`) in a fresh instance.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn filter_buffer(&self, data: &mut [f32], w: u32, h: u32, channels: u32, format: u32, params: &[u8], deadline: &Deadline) -> Result<()> {
+    pub(crate) fn filter_buffer(&self, data: &mut [f32], w: u32, h: u32, channels: u32, format: u32, params: &[u8], deadline: &Deadline<'_>) -> Result<()> {
         let bytes = data.len().checked_mul(4).filter(|b| *b <= i32::MAX as usize && *b + params.len() <= self.limits.max_memory_bytes);
         let bytes = bytes.ok_or_else(|| Error::Limit("memory budget (band too large)".into()))?;
         let mut live = self.instantiate(deadline)?;
@@ -339,6 +346,26 @@ impl Plugin {
 
 /// `pc_filter(buf_ptr, buf_len, width, height, channels, format, params_ptr, params_len)`.
 type FilterArgs = (i32, i32, i32, i32, i32, i32, i32, i32);
+
+#[cfg(test)]
+#[test]
+fn cancellation_stops_at_the_first_fuel_boundary() -> Result<()> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let mut plugin = Plugin::load(include_bytes!("../tests/fixtures/invert.wasm"), Limits::default())?;
+    let bytes =
+        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "spin") (loop $l (br $l))))"#).map_err(|e| Error::Module(e.to_string()))?;
+    plugin.module = Module::new(&plugin.engine, bytes.as_slice()).map_err(|e| Error::Module(e.to_string()))?;
+    let mut live = plugin.instantiate(&Deadline::new(&plugin.limits, Interrupt::NONE))?;
+    let spin: TypedFunc<(), ()> = live.func("spin")?;
+    let checks = AtomicUsize::new(0);
+    // Let the initial call start, then cancel at its first return to the host.
+    let cancel = || checks.fetch_add(1, Ordering::Relaxed) >= 1;
+    let deadline = Deadline::new(&plugin.limits, Interrupt::cancel_only(&cancel));
+    assert_eq!(plugin.call(&mut live, &spin, (), 2 * FUEL_SLICE, &deadline), Err(Error::Cancelled));
+    assert_eq!(checks.load(Ordering::Relaxed), 2);
+    Ok(())
+}
 
 impl Live {
     fn func<P: WasmParams, R: WasmResults>(&self, name: &str) -> Result<TypedFunc<P, R>> {

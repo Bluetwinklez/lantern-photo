@@ -3,7 +3,7 @@
 
 use lantern_photo_color::{ColorMode, PixelFormat, SampleType};
 use lantern_photo_geom::{Rect, TILE_SIZE, TileCoord};
-use lantern_photo_raster::Surface;
+use lantern_photo_raster::{Interrupt, Surface};
 use serde_json::{Value, json};
 
 use crate::manifest::Area;
@@ -95,10 +95,19 @@ impl Plugin {
     /// returns the new surface. `canvas` is the document bounds; `selection` (coverage in
     /// channel 0) limits and feathers the result, as for built-in filters.
     pub fn apply(&self, surface: &Surface, canvas: Rect, selection: Option<&Surface>, params: &Value) -> Result<Surface> {
+        self.apply_with(surface, canvas, selection, params, &Interrupt::NONE)
+    }
+
+    /// Runs as in [`Self::apply`], checking for cancellation and reporting completed bands.
+    pub fn apply_with(&self, surface: &Surface, canvas: Rect, selection: Option<&Surface>, params: &Value, ctl: &Interrupt<'_>) -> Result<Surface> {
+        if ctl.cancelled() {
+            return Err(Error::Cancelled);
+        }
         let resolved = self.manifest().resolve_params(params)?;
         let area = self.output_area(surface, canvas, selection);
         let mut out = surface.clone();
         if area.is_empty() {
+            ctl.progress(1.0);
             return Ok(out);
         }
         let fmt = surface.format();
@@ -125,6 +134,9 @@ impl Plugin {
             return Err(Error::Limit(format!("more than {MAX_BANDS} bands (the layer's content is spread too widely)")));
         }
         for ty in t0.ty..=t1.ty {
+            if ctl.cancelled() {
+                return Err(Error::Cancelled);
+            }
             let mut tx = t0.tx;
             while tx <= t1.tx {
                 let r = Rect::new(tx * TILE_SIZE, ty * TILE_SIZE, (tx + across).min(t1.tx + 1) * TILE_SIZE, (ty + 1) * TILE_SIZE);
@@ -132,7 +144,7 @@ impl Plugin {
                 tx += across;
             }
         }
-        let deadline = Deadline::new(self.limits());
+        let deadline = Deadline::new(self.limits(), *ctl);
         let ctx = BandCtx { surface, extent, canvas, selection, fmt, ov, params: Value::Object(resolved) };
         let run = |b: &Rect| {
             let r = self.run_band(&ctx, *b, &deadline).map(|data| encode_band(surface, *b, &data));
@@ -147,6 +159,7 @@ impl Plugin {
         let group = self.limits().parallel_bands(rayon::current_num_threads());
         #[cfg(target_arch = "wasm32")]
         let group = 1;
+        let mut completed = 0;
         for chunk in bands.chunks(group) {
             #[cfg(not(target_arch = "wasm32"))]
             let results: Vec<Result<Surface>> = {
@@ -159,13 +172,19 @@ impl Plugin {
                 for (c, t) in r?.tiles() {
                     out.tile_mut(*c).bytes_mut().copy_from_slice(&t.bytes());
                 }
+                completed += 1;
+                ctl.progress(completed as f32 / bands.len() as f32);
             }
+        }
+        if ctl.cancelled() {
+            return Err(Error::Cancelled);
         }
         out.prune();
         Ok(out)
     }
 
-    fn run_band(&self, c: &BandCtx, band: Rect, deadline: &Deadline) -> Result<Vec<f32>> {
+    fn run_band(&self, c: &BandCtx, band: Rect, deadline: &Deadline<'_>) -> Result<Vec<f32>> {
+        deadline.check()?;
         let n = c.fmt.channels();
         let input = band.inflate(c.ov);
         let mut data = read_clamped(c.surface, input, c.extent);
@@ -194,6 +213,7 @@ impl Plugin {
         let mut sel = Vec::new();
         let int_depth = c.fmt.sample != SampleType::F32;
         for row in 0..bh {
+            deadline.check()?;
             if let (Some(s), Some(sn)) = (c.selection, sel_row) {
                 let r = Rect::new(band.x0, band.y0 + row as i32, band.x1, band.y0 + row as i32 + 1);
                 sel = s.read_region(r).chunks_exact(sn.max(1)).map(|p| p.first().copied().unwrap_or(0.0).clamp(0.0, 1.0)).collect();

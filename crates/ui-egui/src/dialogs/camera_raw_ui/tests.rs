@@ -1759,12 +1759,36 @@ fn a_raw_open_with_a_path_keeps_only_its_decode() {
     }
 }
 
+#[test]
+fn filmstrip_decodes_evict_the_least_recent_entry_when_over_budget() {
+    let (mut app, dng) = raw_app();
+    for name in ["first.dng", "middle.dng", "last.dng"] {
+        app.open_bytes(name, &dng).unwrap();
+    }
+    let first = app.raw_shelf[0].raw.document;
+    let middle = app.raw_shelf[1].raw.document;
+    // The first queued entry has priority. Between the other two, keep the one just used.
+    filmstrip::retain_decode(&mut app, middle);
+    let bytes = |i: usize| app.raw_shelf[i].raw.decoded.as_ref().unwrap().retained_bytes();
+    let budget = bytes(0) + bytes(1);
+    assert!(bytes(2) > 0);
+    app.raw_shelf[2].decode_attempted = true;
+    filmstrip::trim_decodes(&mut app.raw_shelf, Some(first), budget);
+    assert!(app.raw_shelf[0].raw.decoded.is_some());
+    assert!(app.raw_shelf[1].raw.decoded.is_some());
+    assert!(app.raw_shelf[2].raw.decoded.is_none());
+    assert!(!app.raw_shelf[2].decode_attempted, "an evicted entry can decode again");
+
+    filmstrip::trim_decodes(&mut app.raw_shelf, Some(first), 0);
+    assert!(app.raw_shelf.iter().all(|held| held.raw.decoded.is_none()));
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn an_evicted_filmstrip_decode_is_applied_only_to_the_requested_revision() {
     let (mut app, dng) = raw_app();
     let ctx = app.ctx().clone();
-    for name in ["first.dng", "middle.dng", "last.dng"] {
+    for name in ["first.dng", "middle.dng", "third.dng", "last.dng"] {
         app.open_bytes(name, &dng).unwrap();
     }
     let first = app.raw_shelf[0].raw.document;
@@ -1772,6 +1796,7 @@ fn an_evicted_filmstrip_decode_is_applied_only_to_the_requested_revision() {
     assert!(app.raw_shelf[0].raw.decoded.is_some());
     assert!(app.raw_shelf[1].raw.decoded.is_none());
     assert!(app.raw_shelf[2].raw.decoded.is_some());
+    assert!(app.raw_shelf[3].raw.decoded.is_some());
     filmstrip::open_held(&mut app, &ctx, 0).unwrap();
     app.background_jobs = true;
 
@@ -1780,6 +1805,14 @@ fn an_evicted_filmstrip_decode_is_applied_only_to_the_requested_revision() {
     let job = pending(&app);
     app.session.document_mut(middle).unwrap().revision += 1;
     app.session.wait_job(job).unwrap();
+    crate::jobs_ui::tick(&mut app, &ctx);
+    assert_eq!(session(&app).raw_open.as_ref().unwrap().document, first);
+    assert!(app.raw_shelf[1].raw.decoded.is_none());
+
+    filmstrip::show_raw(&mut app, &ctx, 1).unwrap();
+    let job = pending(&app);
+    filmstrip::show_raw(&mut app, &ctx, 0).unwrap();
+    assert!(matches!(app.session.wait_job(job), Err(lantern_photo_engine::EngineError::Cancelled)));
     crate::jobs_ui::tick(&mut app, &ctx);
     assert_eq!(session(&app).raw_open.as_ref().unwrap().document, first);
     assert!(app.raw_shelf[1].raw.decoded.is_none());

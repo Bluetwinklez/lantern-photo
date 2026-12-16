@@ -96,7 +96,7 @@ pub fn queue_open_dialog(
     let held = super::filmstrip::HeldRaw::new(app, raw);
     app.raw_shelf.push(held);
     if retain_decode {
-        super::filmstrip::trim_decodes(app, document);
+        super::filmstrip::retain_decode(app, document);
     }
     Ok(())
 }
@@ -304,13 +304,10 @@ pub(super) fn on_decode_event(app: &mut LanternPhotoApp, event: &lantern_photo_e
     }
     let Ok(PreparedRaw { decoded, preview }) = pending.prepared.try_recv() else { return true };
     app.raw_shelf[i].decode_attempted = true;
-    let retain_decode = decoded.is_some();
     app.raw_shelf[i].raw.decoded = decoded;
-    if retain_decode {
-        super::filmstrip::trim_decodes(app, pending.document);
-    }
     // A Camera Raw filter can have opened while the first filmstrip entry was preparing.
     if app.raw.as_ref().is_some_and(|shown| shown.target != Target::OpenRaw) {
+        super::filmstrip::retain_decode(app, pending.document);
         return true;
     }
     let ctx = app.ctx().clone();
@@ -714,9 +711,11 @@ pub fn on_redevelop_event(app: &mut LanternPhotoApp, e: &lantern_photo_engine::j
             if let Some(original) = pending.back_to_filmstrip
                 && document_index(app, pending.raw.document).is_some()
             {
+                let document = pending.raw.document;
                 let mut held = super::filmstrip::HeldRaw::new(app, pending.raw);
                 held.kept = Some((pending.params, original));
                 app.raw_shelf.push(held);
+                super::filmstrip::retain_decode(app, document);
             }
             app.sync_views();
             crate::notices::error(app, format!("{}: {err}", e.label));

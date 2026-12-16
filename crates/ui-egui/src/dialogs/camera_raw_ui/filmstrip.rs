@@ -17,12 +17,15 @@ use lantern_photo_engine::color_cmds::ColorExt;
 
 /// Long side of a filmstrip thumbnail, in pixels.
 const THUMB_SIDE: usize = 240;
+const DECODE_CACHE_ENTRIES: usize = 3;
+const DECODE_CACHE_BYTES: usize = 256 * 1024 * 1024;
 
 /// A raw waiting in the open-time dialog: opened (developed with the defaults) and reviewed
 /// before Open keeps it.
 pub struct HeldRaw {
     pub raw: RawOpen,
     pub(super) decode_attempted: bool,
+    last_decode_use: u64,
     /// Its settings and the settings it started from (its sidecar's, or the defaults) once it
     /// has been shown and left for another (`None`: not edited yet).
     pub(super) kept: Option<(CameraRaw, CameraRaw)>,
@@ -46,23 +49,40 @@ impl HeldRaw {
     pub(super) fn new(app: &LanternPhotoApp, raw: RawOpen) -> Self {
         let px = super::open::document_index(app, raw.document).and_then(|i| thumbnail_pixels(app, i));
         let thumb = px.as_ref().and_then(|t| thumb_image(app, raw.document, &t.px, t.w, t.h));
-        HeldRaw { raw, decode_attempted: false, kept: None, thumb, thumb_px: px.map(std::sync::Arc::new), tex: None }
+        HeldRaw { raw, decode_attempted: false, last_decode_use: 0, kept: None, thumb, thumb_px: px.map(std::sync::Arc::new), tex: None }
     }
 }
 
-/// Keep sensor data for the current (or first queued) image and the most recently prepared one.
-/// The rest of a large filmstrip keeps its thumbnails and can reload its sensor data on demand.
-pub(super) fn trim_decodes(app: &mut LanternPhotoApp, newest: lantern_photo_doc::DocId) {
-    let current = app
-        .raw
-        .as_ref()
-        .and_then(|session| session.raw_open.as_ref())
-        .map(|raw| raw.document)
-        .or_else(|| app.raw_shelf.first().map(|held| held.raw.document));
-    for held in &mut app.raw_shelf {
-        let id = held.raw.document;
-        if Some(id) != current && id != newest && held.raw.decoded.take().is_some() {
+/// Retain recently used decodes within the shelf's count and byte limits.
+pub(super) fn retain_decode(app: &mut LanternPhotoApp, newest: lantern_photo_doc::DocId) {
+    let shown = app.raw.as_ref().and_then(|session| session.raw_open.as_ref());
+    let current = shown.map(|raw| raw.document).or_else(|| app.raw_shelf.first().map(|held| held.raw.document));
+    let reserved = shown.and_then(|raw| raw.decoded.as_ref()).map_or(0, |decode| {
+        // An oversized current decode is already owned by the dialog. Reserve the whole budget
+        // while it is shown, without keeping a second reference on the shelf.
+        let bytes = decode.retained_bytes();
+        if bytes > DECODE_CACHE_BYTES { DECODE_CACHE_BYTES } else { 0 }
+    });
+    let order = app.raw_shelf.iter().map(|held| held.last_decode_use).max().unwrap_or(0).saturating_add(1);
+    if let Some(held) = app.raw_shelf.iter_mut().find(|held| held.raw.document == newest && held.raw.decoded.is_some()) {
+        held.last_decode_use = order;
+    }
+    trim_decodes(&mut app.raw_shelf, current, DECODE_CACHE_BYTES - reserved);
+}
+
+pub(super) fn trim_decodes(shelf: &mut [HeldRaw], current: Option<lantern_photo_doc::DocId>, byte_limit: usize) {
+    let mut recent: Vec<_> = shelf.iter_mut().filter(|held| held.raw.decoded.is_some()).collect();
+    recent.sort_unstable_by_key(|held| std::cmp::Reverse((Some(held.raw.document) == current, held.last_decode_use)));
+    let mut bytes_left = byte_limit;
+    let mut kept = 0;
+    for held in recent {
+        let bytes = held.raw.decoded.as_ref().map_or(0, |decode| decode.retained_bytes());
+        if kept == DECODE_CACHE_ENTRIES || bytes > bytes_left {
+            held.raw.decoded = None;
             held.decode_attempted = false;
+        } else {
+            bytes_left -= bytes;
+            kept += 1;
         }
     }
 }
@@ -211,9 +231,6 @@ pub(super) fn open_prepared(app: &mut LanternPhotoApp, ctx: &egui::Context, i: u
         super::open::attach_decode(&mut raw);
         app.raw_shelf[i].decode_attempted = true;
         app.raw_shelf[i].raw.decoded = raw.decoded.clone();
-        if raw.decoded.is_some() {
-            trim_decodes(app, raw.document);
-        }
     }
     // Capture edits to the previous image immediately before the switch, including edits
     // made while this entry's decode ran.
@@ -222,10 +239,14 @@ pub(super) fn open_prepared(app: &mut LanternPhotoApp, ctx: &egui::Context, i: u
         sync_pictures(app, ctx);
     }
     let active = app.session.active_index();
+    let document = raw.document;
     let shown = open_raw_with(app, ctx, raw, kept, preview);
-    if shown.is_err() && let Some(i) = active {
+    if shown.is_err()
+        && let Some(i) = active
+    {
         app.session.set_active(i);
     }
+    retain_decode(app, document);
     shown
 }
 

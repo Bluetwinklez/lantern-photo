@@ -80,6 +80,7 @@ pub fn menu(app: &mut LanternPhotoApp, id: &str, params: &Value) -> Option<Resul
 mod tests {
     use super::*;
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn installed_plugins_appear_under_filter_plugins_and_run() {
         let _registry = registry_guard();
@@ -98,8 +99,17 @@ mod tests {
         assert!(crate::menus::is_enabled(&app, "plugin.filter.org.lantern-photo.example.invert"));
         let px = |app: &LanternPhotoApp| app.session.active().unwrap().doc.layers[0].surface().unwrap().pixel(1, 1);
         let before = px(&app);
-        crate::menus::invoke(&mut app, &ctx, "plugin.filter.org.lantern-photo.example.invert", json!({})).unwrap();
+        app.background_jobs = true;
+        let started = crate::menus::invoke(&mut app, &ctx, "plugin.filter.org.lantern-photo.example.invert", json!({})).unwrap();
+        let job = crate::jobs_ui::pending_job(&started).expect("the plug-in runs in the background");
+        app.session.wait_job(job).unwrap();
+        crate::jobs_ui::tick(&mut app, &ctx);
         assert!((px(&app)[0] - (1.0 - before[0])).abs() < 1e-6);
+        let started = crate::menus::invoke(&mut app, &ctx, "filter.lastFilter", json!({})).unwrap();
+        let job = crate::jobs_ui::pending_job(&started).expect("Last Filter runs in the background");
+        app.session.wait_job(job).unwrap();
+        crate::jobs_ui::tick(&mut app, &ctx);
+        assert_eq!(px(&app), before);
         assert!(crate::menus::invoke(&mut app, &ctx, "plugin.filter.not.installed", json!({})).is_err());
         // Install Plug-in… without params opens its dialog instead of failing.
         let r = crate::menus::invoke(&mut app, &ctx, "plugin.install", json!({})).unwrap();

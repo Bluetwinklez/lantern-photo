@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use lantern_photo_doc::{LayerContent, SmartFilter};
 use lantern_photo_plugins::{Plugin, registry};
-use lantern_photo_raster::Surface;
+use lantern_photo_raster::{Interrupt, Surface};
 use serde_json::{Map, Value, json};
 
 use crate::commands::CommandSpec;
@@ -24,7 +24,10 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
 }
 
 fn err(e: lantern_photo_plugins::Error) -> EngineError {
-    EngineError::Other(e.to_string())
+    match e {
+        lantern_photo_plugins::Error::Cancelled => EngineError::Cancelled,
+        other => EngineError::Other(other.to_string()),
+    }
 }
 
 fn always(_: &Session) -> std::result::Result<(), String> {
@@ -103,7 +106,7 @@ fn plugin_by_id(cmd: &str, p: &Value) -> Result<std::sync::Arc<Plugin>> {
     registry::get(id).ok_or_else(|| err(lantern_photo_plugins::Error::NotFound(id.into())))
 }
 
-fn run(s: &mut Session, p: &Value) -> Result<Value> {
+pub(crate) fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let plugin = plugin_by_id(RUN, p)?;
     let params = plugin_params(p);
     // Bad parameters fail before anything is touched.
@@ -111,51 +114,73 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let layer = crate::commands::layer_param(s, p)?;
     let label = plugin.manifest().name.clone();
     let id = plugin.id().to_string();
-    s.edit(&label, |doc, _| {
-        let selection = doc.selection.clone();
-        let canvas = doc.bounds();
-        if let Some(surf) = crate::channel_cmds::channel_surface_for_filter(doc, Some(layer), p)? {
-            *surf = plugin.apply(surf, canvas, selection.as_ref(), &resolved).map_err(err)?;
-            return Ok(());
-        }
-        crate::commands::check_pixels_unlocked(doc, layer)?;
-        let keep_alpha = doc.effective_locks(layer).transparency;
-        let l = doc.layer_mut(layer).ok_or(EngineError::NoLayer(layer))?;
-        match &mut l.content {
-            LayerContent::Raster(surf) => {
-                // Lock Transparency: the plug-in may change colour but not alpha (as built-in filters).
-                let before = keep_alpha.then(|| surf.clone());
-                *surf = plugin.apply(surf, canvas, selection.as_ref(), &resolved).map_err(err)?;
-                if let Some(before) = &before {
-                    crate::filters::keep_alpha(before, surf, &|| false)?;
+    let p = p.clone();
+    let result_id = id.clone();
+    let message = label.clone();
+    crate::jobs::edit_job(
+        s,
+        &label,
+        move |doc, _, ctx| {
+            ctx.check()?;
+            let selection = doc.selection.clone();
+            let canvas = doc.bounds();
+            let apply =
+                |surface: &Surface| ctx.stage(0.0, 1.0, &message, |ctl| plugin.apply_with(surface, canvas, selection.as_ref(), &resolved, ctl)).map_err(err);
+            if let Some(surf) = crate::channel_cmds::channel_surface_for_filter(doc, Some(layer), &p)? {
+                *surf = apply(surf)?;
+                return Ok(());
+            }
+            crate::commands::check_pixels_unlocked(doc, layer)?;
+            let keep_alpha = doc.effective_locks(layer).transparency;
+            let l = doc.layer_mut(layer).ok_or(EngineError::NoLayer(layer))?;
+            match &mut l.content {
+                LayerContent::Raster(surf) => {
+                    // Lock Transparency: the plug-in may change colour but not alpha (as built-in filters).
+                    let before = keep_alpha.then(|| surf.clone());
+                    *surf = apply(surf)?;
+                    if let Some(before) = &before {
+                        crate::filters::keep_alpha(before, surf, &|| ctx.cancelled())?;
+                    }
+                    Ok(())
                 }
-                Ok(())
+                LayerContent::Smart(_) => {
+                    let sf = SmartFilter {
+                        command: RUN.into(),
+                        params: json!({"id": id, "params": resolved}),
+                        blend: lantern_photo_color::BlendMode::Normal,
+                        opacity: 1.0,
+                        visible: true,
+                    };
+                    crate::smart_cmds::add_smart_filter_in(doc, layer, sf, selection.as_ref(), ctx)
+                }
+                other => {
+                    Err(EngineError::Other(format!("plug-in filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name())))
+                }
             }
-            LayerContent::Smart(_) => {
-                let sf = SmartFilter {
-                    command: RUN.into(),
-                    params: json!({"id": id, "params": resolved}),
-                    blend: lantern_photo_color::BlendMode::Normal,
-                    opacity: 1.0,
-                    visible: true,
-                };
-                crate::smart_cmds::add_smart_filter(doc, layer, sf, selection.as_ref())
-            }
-            other => Err(EngineError::Other(format!("plug-in filters need a pixel layer (active layer is {} {} layer)", other.article(), other.kind_name()))),
-        }
-    })?;
-    Ok(json!({"layer": layer.0, "plugin": id}))
+        },
+        move |()| json!({"layer": layer.0, "plugin": result_id}),
+    )
 }
 
 /// Smart-filter re-render of a recorded `plugin.run` (see `filters::apply_filter_to_surface`).
-/// `None` when `command` isn't a plug-in run or the plug-in isn't installed (the smart filter is
-/// then skipped, as for other unknown filters) or fails.
-pub(crate) fn apply_to_surface(command: &str, params: &Value, surf: &Surface, selection: Option<&Surface>, canvas: lantern_photo_geom::Rect) -> Option<Surface> {
-    if command != RUN {
-        return None;
+/// Skip missing or failed stored plug-ins as before, but propagate job cancellation.
+pub(crate) fn apply_to_surface(
+    params: &Value,
+    surf: &Surface,
+    selection: Option<&Surface>,
+    canvas: lantern_photo_geom::Rect,
+    ctx: &crate::jobs::JobCtx,
+) -> Result<Option<Surface>> {
+    let Some(plugin) = params.get("id").and_then(Value::as_str).and_then(registry::get) else {
+        return Ok(None);
+    };
+    let cancelled = || ctx.cancelled();
+    let ctl = Interrupt::cancel_only(&cancelled);
+    match plugin.apply_with(surf, canvas, selection, params.get("params").unwrap_or(&Value::Null), &ctl) {
+        Ok(out) => Ok(Some(out)),
+        Err(lantern_photo_plugins::Error::Cancelled) => Err(EngineError::Cancelled),
+        Err(_) => Ok(None),
     }
-    let plugin = registry::get(params.get("id")?.as_str()?)?;
-    plugin.apply(surf, canvas, selection, params.get("params").unwrap_or(&Value::Null)).ok()
 }
 
 /// Largest base64 payload `plugin.install` accepts (the module limit, encoded).

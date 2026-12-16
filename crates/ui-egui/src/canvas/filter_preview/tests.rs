@@ -32,6 +32,75 @@ fn adjustment_proxy_keys_invalidate_pixels_and_reuse_the_source_independently() 
     assert!(changed != key && changed.source != key.source);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn adjustment_proxy_keeps_the_last_frame_and_uploads_only_the_current_request() {
+    let _gpu = lantern_photo_testkit::gpu_lock();
+    let render_state = match std::panic::catch_unwind(|| egui_kittest::wgpu::create_render_state(crate::gpu_canvas::wgpu_setup(), Default::default())) {
+        Ok(state) => state,
+        Err(error) => {
+            if std::env::var_os("LANTERN_PHOTO_REQUIRE_GPU_TESTS").is_some() {
+                std::panic::resume_unwind(error);
+            }
+            return;
+        }
+    };
+    let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), Default::default());
+    app.set_wgpu(render_state);
+    app.preview_test_area_multiplier = 13;
+    app.background_jobs = true;
+    app.run("file.new", json!({"width": 800, "height": 500})).unwrap();
+    app.run("layer.newAdjustmentLayer.brightnessContrast", json!({"name": "Tone", "brightness": 0})).unwrap();
+    let layer = app.session.active().unwrap().active_layer.unwrap();
+    let ctx = app.ctx().clone();
+    let draw = |app: &mut LanternPhotoApp| {
+        let mut waiting = false;
+        ensure_proxy_preview(app, 0, 0.5, &ctx, &mut waiting)
+    };
+    let finish = |app: &mut LanternPhotoApp, params: &Value| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            draw(app);
+            if let Some(key) = app.proxy_uploaded.as_ref().filter(|key| &key.params == params) {
+                let active = app.session.active().unwrap();
+                assert!(key.source.matches(&active.doc, active.revision));
+                return key.clone();
+            }
+            assert!(std::time::Instant::now() < deadline, "the latest adjustment preview did not upload");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    };
+    let first = json!({"brightness": 5});
+    app.live_adjust = Some((layer, first.clone()));
+    let uploaded = finish(&mut app, &first);
+
+    let mut stale = uploaded.clone();
+    stale.params = json!({"brightness": 10});
+    let doc = app.session.active().unwrap().doc.clone();
+    let (release, blocked) = std::sync::mpsc::channel::<()>();
+    app.adjust_proxy_worker
+        .start(stale.clone(), ctx.clone(), move |job| {
+            blocked.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+            composite_adjust_proxy(&doc, &stale, None, None, || job.cancelled())
+        })
+        .unwrap();
+
+    for brightness in [20, 30, 40] {
+        app.live_adjust = Some((layer, json!({"brightness": brightness})));
+        assert!(draw(&mut app).is_some(), "the previous texture remains visible while dragging");
+        assert!(app.proxy_uploaded.as_ref() == Some(&uploaded));
+    }
+    app.session
+        .edit("Change document", |doc, _| {
+            doc.name.push_str(" revised");
+            Ok(())
+        })
+        .unwrap();
+    assert!(draw(&mut app).is_none(), "the held texture belongs to the previous revision");
+    release.send(()).unwrap();
+    finish(&mut app, &json!({"brightness": 40}));
+}
+
 /// The id of the dialog on top of the host's stack: the one a test just opened.
 fn top_dialog(app: &LanternPhotoApp) -> DialogId {
     app.framework.dialogs.stack().top().expect("a dialog is open")

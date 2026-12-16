@@ -173,6 +173,19 @@ fn params_are_validated_and_passed() {
     s.execute("plugin.run", json!({"id": "test.cmds.grey", "amount": 0.5})).unwrap();
     s.execute("plugin.run", json!({"id": "test.cmds.grey", "params": {"amount": 0.25}})).unwrap();
     assert!((pixels(&s)[0] - 0.5).abs() < 1e-4);
+    assert_eq!(crate::filters::last_filter(&s), Some((RUN.to_owned(), json!({"id": "test.cmds.grey", "params": {"amount": 0.25}}))));
+    s.execute("layer.new.layer", json!({})).unwrap();
+    s.edit("test fill", |doc, active| {
+        let surface = doc.layer_mut(active.unwrap()).unwrap().surface_mut().unwrap();
+        surface.write_pixel(1, 1, &[1.0, 1.0, 1.0, 1.0]);
+        Ok(())
+    })
+    .unwrap();
+    let repeated = s.execute("filter.lastFilter", json!({})).unwrap();
+    assert_eq!(repeated["plugin"], "test.cmds.grey");
+    assert_eq!(repeated["layer"], s.active().unwrap().active_layer.unwrap().0);
+    let index = (40 + 1) * 4;
+    assert!((pixels(&s)[index] - 0.5).abs() < 1e-4);
     crate::session().execute("plugin.remove", json!({"id": "test.cmds.grey"})).unwrap();
 }
 
