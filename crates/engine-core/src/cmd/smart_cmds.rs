@@ -288,7 +288,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "layer.smartObjects.resetTransform",
             "Reset Transform",
             SO,
-            r##"{"layer":id?} (the placement returns to 100 % of the current contents' own size with rotation, skew, Distort, Perspective and the Warp cleared, centred on the average of the placement's four corners; the smart filters stay; refused with nothing changed when the object can't be re-rendered (a visible filter Lantern Photo doesn't have, or contents that can't be read); one undo step)"##,
+            r##"{"layer":id?} (the placement returns to 100 % of the current contents' own size with rotation, skew, Distort, Perspective and the Warp cleared, centred on the average of the placement's four corners; opaque PSD smart filters stay in the stack and are skipped in the render; refused when the contents can't be re-rendered; one undo step)"##,
             can_reset_transform,
             reset_transform
         ),

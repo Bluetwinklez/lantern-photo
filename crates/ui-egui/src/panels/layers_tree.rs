@@ -434,6 +434,11 @@ impl LayerTree for PhotoLayers {
         info.has_effects = !l.effects.items.is_empty();
         info.warning = crate::layer_row_ui::unsupported_key(l)
             .map(|key| crate::i18n::fmt(tl!("Not rendered: this adjustment ({key}) is kept as imported."), &[("key", key)]))
+            .or_else(|| {
+                let LayerContent::Smart(sm) = &l.content else { return None };
+                (sm.filters_enabled && sm.smart_filters.iter().any(|f| f.visible && f.command == lantern_photo_engine::smart_cmds::UNSUPPORTED_FILTER))
+                    .then(|| tl!("Smart Filters").to_string())
+            })
             .or_else(|| self.missing_fonts.contains(id).then(|| tl!("This layer uses a font that is not installed.").to_string()));
         info.thumb_loads_selection = !info.background;
         info

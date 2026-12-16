@@ -764,7 +764,12 @@ impl Ex<'_> {
         let size = same_source.and_then(|t| crate::smart_map::stored_size(&t.descriptor)).unwrap_or(src.size);
         let size = if size.0 > 0.0 && size.1 > 0.0 { size } else { size_from_layer(sm) };
         let mut warnings = Vec::new();
-        let fx = (!stack.filters.is_empty()).then(|| filter_fx(&stack, &l.name, &mut warnings));
+        // A placement change needs fresh geometry and FEid pixels. Keep the original filterFX
+        // descriptor when its opaque stack is unchanged, including fields the model can't read.
+        let preserved_fx = same_source
+            .filter(|t| t.stack.as_ref() == Some(&stack) && stack.filters.iter().any(|f| f.command == crate::smart_map::UNSUPPORTED_FILTER))
+            .and_then(|t| blocks::get_desc(&t.descriptor, "filterFX"));
+        let fx = (!stack.filters.is_empty()).then(|| preserved_fx.cloned().unwrap_or_else(|| filter_fx(&stack, &l.name, &mut warnings)));
         let spec = PlacedSpec {
             idnt: &src.uuid,
             placed: &placed,

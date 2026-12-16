@@ -653,12 +653,12 @@ fn reset_transform_refuses_a_stack_it_cannot_re_render() {
     convert(&mut s);
     s.execute("edit.transform.warp", json!({"style": "arc", "bend": 30})).unwrap();
     s.execute("edit.transform", json!({"scaleX": 160, "scaleY": 160})).unwrap();
-    // A smart filter whose command this build doesn't have, as an imported PSD leaves it.
+    // A missing native command, rather than an opaque PSD record with a defined pass-through.
     s.edit("unsupported filter", |doc, active| {
         let LayerContent::Smart(sm) = &mut doc.layer_mut(active.unwrap()).unwrap().content else { panic!("a smart object") };
         sm.smart_filters.push(SmartFilter {
-            command: UNSUPPORTED_FILTER.into(),
-            params: json!({"name": "Camera Raw Filter"}),
+            command: "filter.fixtureMissing".into(),
+            params: json!({"name": "Missing Filter"}),
             blend: BlendMode::Normal,
             opacity: 1.0,
             visible: true,
@@ -670,7 +670,7 @@ fn reset_transform_refuses_a_stack_it_cannot_re_render() {
     assert!(!super::rendering::unapplied_filters(&before).is_empty(), "the fixture's filter can't be applied");
     let states = s.active().unwrap().history.entries().len();
     let err = s.execute("layer.smartObjects.resetTransform", json!({})).unwrap_err().to_string();
-    assert!(err.contains("Camera Raw Filter"), "the error names the filter that blocks it: {err}");
+    assert!(err.contains("Missing Filter"), "the error names the filter that blocks it: {err}");
     let after = active_smart(&s);
     assert_eq!(after.transform, before.transform, "the placement is left alone");
     assert_eq!(after.warp, before.warp, "the warp is still there");
@@ -682,6 +682,81 @@ fn reset_transform_refuses_a_stack_it_cannot_re_render() {
     let cleared = active_smart(&s);
     assert_eq!(&cleared.transform.m[..4], &[1.0, 0.0, 0.0, 1.0], "then the reset goes through");
     assert!(cleared.warp.is_none(), "with the warp");
+}
+
+#[test]
+fn reset_transform_skips_opaque_psd_filters_even_with_non_normal_blending() {
+    let reset = "layer.smartObjects.resetTransform";
+    let mut s = session(8);
+    paint(&mut s);
+    convert(&mut s);
+    s.execute("filter.blur.gaussianBlur", json!({"radius": 3})).unwrap();
+    s.execute("edit.transform.warp", json!({"style": "arc", "bend": 30})).unwrap();
+    s.execute(reset, json!({})).unwrap();
+    let expected = flat(&s);
+    s.execute("edit.undo", json!({})).unwrap();
+    s.edit("opaque filter fixture", |doc, active| {
+        let LayerContent::Smart(sm) = &mut doc.layer_mut(active.unwrap()).unwrap().content else { panic!("a smart object") };
+        sm.smart_filters.insert(
+            0,
+            SmartFilter { command: UNSUPPORTED_FILTER.into(), params: json!({"psd": "1234"}), blend: BlendMode::Multiply, opacity: 1.0, visible: true },
+        );
+        Ok(())
+    })
+    .unwrap();
+    let before = active_smart(&s);
+    s.execute(reset, json!({})).unwrap();
+    let after = active_smart(&s);
+    assert!(after.warp.is_none());
+    assert_eq!(after.smart_filters, before.smart_filters);
+    assert_eq!(flat(&s), expected);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(active_smart(&s).warp, before.warp);
+}
+
+#[test]
+fn reset_transform_preserves_the_original_filter_descriptor_on_psd_export() {
+    use lantern_photo_io::smart_map::{filter_stack, sold_descriptor};
+    use lantern_psd::descriptor::{Descriptor, Value as D, VersionedDescriptor};
+
+    let mut s = session(8);
+    paint(&mut s);
+    convert(&mut s);
+    s.execute("edit.transform", json!({"scaleX": 160, "scaleY": 160})).unwrap();
+    let psd = lantern_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap();
+    let doc = lantern_photo_io::import("fixture.psd", &psd.bytes).unwrap().document;
+    let id = doc.walk().into_iter().find_map(|(_, _, l)| matches!(&l.content, LayerContent::Smart(_)).then_some(l.id)).unwrap();
+    s.add_document(doc, None);
+
+    let item = Descriptor::new("filterFX").with("filterID", D::Integer(123_456)).with("vendorSettings", D::Integer(78));
+    let fx = Descriptor::new("filterFXStyle")
+        .with("filterMaskLinked", D::Boolean(false))
+        .with("filterFXList", D::List(vec![D::Descriptor(item)]))
+        .with("vendorStackSettings", D::Boolean(true));
+    s.edit("opaque filter fixture", |doc, _| {
+        let LayerContent::Smart(sm) = &mut doc.layer_mut(id).unwrap().content else { panic!("a smart object") };
+        let mut sold = sold_descriptor(sm.psd_raw.as_ref().unwrap()).unwrap();
+        sold = sold.with("filterFX", D::Descriptor(fx.clone()));
+        let mut bytes = b"soLD\0\0\0\x04".to_vec();
+        bytes.extend(VersionedDescriptor::new(sold).to_bytes());
+        sm.psd_raw = Some(Arc::new(bytes));
+        sm.smart_filters = filter_stack(&fx).filters;
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.smartObjects.resetTransform", json!({"layer": id.0})).unwrap();
+    let psd = lantern_photo_io::export(&s.active().unwrap().doc, "psd", &Default::default()).unwrap();
+    let doc = lantern_photo_io::import("reset.psd", &psd.bytes).unwrap().document;
+    let sold = doc
+        .walk()
+        .into_iter()
+        .find_map(|(_, _, l)| match &l.content {
+            LayerContent::Smart(sm) => sold_descriptor(sm.psd_raw.as_ref()?),
+            _ => None,
+        })
+        .unwrap();
+    let Some(D::Descriptor(actual)) = sold.get("filterFX") else { panic!("the original filter descriptor") };
+    assert_eq!(actual.to_bytes(), fx.to_bytes());
 }
 
 /// Enabled for a smart object only, and one undo step back (#11662).

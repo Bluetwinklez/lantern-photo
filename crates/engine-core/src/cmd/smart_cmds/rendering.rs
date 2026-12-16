@@ -214,6 +214,11 @@ fn works_in_object(f: &SmartFilter) -> bool {
 fn apply_smart_filter(f: &SmartFilter, sm: &SmartObject, cur: &Surface, canvas: Rect, extent: Rect, ctx: &JobCtx) -> Result<Surface> {
     // Equalize bypasses `apply_filter_to_surface_in` (the gate there), so check the command first.
     crate::jobs::authorize_render_command(&f.command, &f.params)?;
+    if f.command == super::UNSUPPORTED_FILTER {
+        // An opaque PSD filter contributes no pixels. Blending the input with itself could still
+        // change it (for example, a Multiply filter would darken it).
+        return Ok(cur.clone());
+    }
     let params = crate::distort_cmds::placed_puppet_params(&f.command, &f.params, sm);
     let rendered = if f.command == "image.adjustments.equalize" {
         ctx.check()?;
@@ -657,11 +662,11 @@ pub fn refresh_layer(doc: &Document, l: &mut Layer) -> Result<bool> {
 }
 
 pub(super) fn unapplied_filters(sm: &SmartObject) -> Vec<String> {
-    sm.smart_filters
-        .iter()
-        .filter(|f| sm.filters_enabled && f.visible && crate::commands::find(&f.command).is_none())
-        .map(|f| f.params.get("name").and_then(Value::as_str).unwrap_or(&f.command).to_string())
-        .collect()
+    sm.smart_filters.iter().filter_map(|f| unapplied_filter(sm, f).map(str::to_owned)).collect()
+}
+
+pub(super) fn unapplied_filter<'a>(sm: &SmartObject, f: &'a SmartFilter) -> Option<&'a str> {
+    (sm.filters_enabled && f.visible && crate::commands::find(&f.command).is_none()).then(|| f.params.get("name").and_then(Value::as_str).unwrap_or(&f.command))
 }
 
 fn refresh_layer_in(doc: &Document, l: &mut Layer, ctx: &JobCtx) -> Result<bool> {

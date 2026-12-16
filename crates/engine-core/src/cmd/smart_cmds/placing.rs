@@ -1,5 +1,5 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
-use super::rendering::{refresh_or_fail, unapplied_filters};
+use super::rendering::{refresh_or_fail, unapplied_filter};
 use super::source::{SourceImage, buffer_to_surface, cache_put, source_bytes, source_cache_key};
 use super::{
     Affine, Arc, BlendMode, Document, EngineError, Homography, Layer, LayerContent, LayerId, PLACED_KEYS, Rect, Result, Session, Size, SmartContentsId,
@@ -92,27 +92,22 @@ pub(crate) fn shift_smart(sm: &mut SmartObject, dx: i32, dy: i32) {
 /// and scaled came back with no warp at all, at its contents' own size, unrotated, and centred on
 /// the average of its four corners. The smart filters stay.
 ///
-/// The step needs the contents re-rendered from their source: a stack whose filters can't all be
-/// applied, or a source that can't be read, refuses it whole rather than recording the old (still
-/// warped) pixels under a placement that no longer describes them.
+/// The step needs the contents re-rendered from their source. Opaque PSD filters retain their
+/// settings and are skipped in that render. An unavailable source still refuses the edit.
 pub(super) fn reset_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let LayerContent::Smart(sm) = &st.doc.layer(id).ok_or(EngineError::NoLayer(id))?.content else {
         return Err(other("the layer is not a smart object"));
     };
-    // Checked before anything changes, so a filter Lantern Photo doesn't have (kept verbatim from a
-    // PSD) leaves the document as it was, as `layer.smartObjects.updateModifiedContent` insists on
-    // a re-render too.
-    let stuck = unapplied_filters(sm);
-    if let Some(name) = stuck.first() {
+    if let Some(name) = sm.smart_filters.iter().filter(|f| f.command != super::UNSUPPORTED_FILTER).find_map(|f| unapplied_filter(sm, f)) {
         return Err(other(format!("the {name} smart filter is not supported, so the smart object's transform can't be reset")));
     }
     // Already at 100 %, unrotated, unskewed, without Distort, Perspective or Warp (a whole-pixel move
     // is no transform: the reset keeps the object where it sits): the reference application leaves
     // the item enabled and changes nothing, adding no History state (#18286), so the document's
-    // changed flag stays as it was too. Checked after the refusals the step has always made (a filter
-    // it can't apply, a layer locked in place), which stay as they were.
+    // changed flag stays as it was too. A missing native filter or a layer locked in place still
+    // refuses the command.
     if sm.warp.is_none() && sm.perspective.is_none() && sm.transform.m[..4] == [1.0, 0.0, 0.0, 1.0] {
         if crate::transform_cmds::locked_for_transform(&st.doc, id) {
             let name = st.doc.layer(id).map_or("", |l| l.name.as_str());
@@ -153,8 +148,7 @@ pub(super) fn reset_transform(s: &mut Session, p: &Value) -> Result<Value> {
         // Required, not best-effort: `transform_by_map` re-renders too, but falls back to the old
         // pixels when that isn't possible. `Session::edit` runs this on a copy, so an `Err` here
         // records no step and leaves the document exactly as it was. The state is unchanged since
-        // that render, so the guarded refresh answers from the stack cache rather than placing the
-        // contents a second time.
+        // that render, so the refresh can reuse the stack cache if the first render succeeded.
         refresh_or_fail(doc, id)?;
         // `new ∘ old⁻¹ ∘ old` only lands on the reset map to within float noise, and could leave a
         // Distort placement behind as a nearly affine one: store the exact map.
