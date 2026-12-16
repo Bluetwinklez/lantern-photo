@@ -35,9 +35,11 @@ fn extendscript_ext(path: &str) -> Option<&str> {
     matches!(lower.as_str(), "js" | "jsx" | "jsxbin" | "psjs" | "ccjs").then_some(ext)
 }
 
+pub const JAVASCRIPT_UNAVAILABLE: &str = "JavaScript scripts are unavailable in this build. Choose a JSON action script or a command list.";
+
 fn reject_extendscript(cmd: &str, path: &str) -> Result<()> {
     match extendscript_ext(path) {
-        Some(_) => Err(bad(cmd, "Lantern Photo scripts are JSON or command lists (one command.id {json} per line), not Photoshop ExtendScript (.js/.jsx)")),
+        Some(_) => Err(bad(cmd, JAVASCRIPT_UNAVAILABLE)),
         None => Ok(()),
     }
 }

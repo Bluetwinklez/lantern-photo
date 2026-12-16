@@ -66,6 +66,8 @@ pub use video_cmds::render_video_with;
 
 use std::sync::Arc;
 
+pub use lantern_photo_algo::ai::AiBackend;
+
 use lantern_photo_doc::{Document, LayerId};
 use lantern_photo_ops::{History, LayerTarget};
 use serde_json::Value;
@@ -207,6 +209,8 @@ pub fn active_layer_of(s: &Session) -> std::result::Result<&lantern_photo_doc::L
 
 #[derive(Default)]
 pub struct Session {
+    local_ai_backend: Option<Arc<dyn AiBackend>>,
+    local_ai_enabled: bool,
     /// The open documents, each in a `Tracked`: views key on its revision, which every write moves.
     docs: Vec<lantern_tracked::Tracked<DocState>>,
     /// Each open document's native save cache, shared with its save workers; dropped when the document closes.
@@ -347,6 +351,30 @@ pub struct Session {
     /// Commands that left the whole document to redraw (`last_damage` None) while changing under
     /// 25 % of it ([`Session::dispatch`]). Counted in debug and test builds only; tests read it.
     pub whole_redraws: usize,
+}
+
+impl Session {
+    /// Registers an in-process provider. The session still requires explicit opt-in.
+    pub fn set_local_ai_backend(&mut self, backend: Option<Arc<dyn AiBackend>>) {
+        self.local_ai_backend = backend;
+    }
+
+    /// Local model use is off in each new session.
+    pub fn set_local_ai_enabled(&mut self, enabled: bool) {
+        self.local_ai_enabled = enabled;
+    }
+
+    pub fn local_ai_enabled(&self) -> bool {
+        self.local_ai_enabled
+    }
+
+    pub fn has_local_ai_backend(&self) -> bool {
+        self.local_ai_backend.is_some()
+    }
+
+    pub fn local_ai_backend(&self) -> Option<&Arc<dyn AiBackend>> {
+        self.local_ai_backend.as_ref().filter(|_| self.local_ai_enabled)
+    }
 }
 
 #[cfg(test)]

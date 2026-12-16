@@ -318,6 +318,7 @@ fn save_for_web_impl(s: &mut Session, p: &Value, write: &mut dyn FnMut(&str, &[u
     let limit = match st.format {
         WebFormat::Gif => lantern_photo_codecs::Format::Gif.max_dimensions(),
         WebFormat::Jpeg => lantern_photo_codecs::Format::Jpeg.max_dimensions(),
+        WebFormat::Jxl => lantern_photo_codecs::Format::Jxl.max_dimensions(),
         WebFormat::Webp if st.lossless => lantern_photo_codecs::Format::WebP.max_dimensions(),
         WebFormat::Webp => {
             let max = lantern::webp::MAX_VP8_DIMENSION;

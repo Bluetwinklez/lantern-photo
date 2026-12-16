@@ -57,6 +57,7 @@ fn sampling_margin(area: Rect) -> i32 {
 /// What a removal does, checked before any work starts.
 struct Plan {
     id: Option<LayerId>,
+    backend: Option<std::sync::Arc<dyn lantern_photo_algo::ai::AiBackend>>,
     /// One stroke (`points`), or several applied together (`strokes`).
     strokes: Vec<Stroke>,
     /// The `strokes` entries marked `"subtract": true` (#12543): their footprints come out of the
@@ -181,7 +182,8 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     // painted into, so its fill goes to a new layer above it whatever the option says (#12555).
     let smart = targets_pixels(p) && smart_object(&d.doc, id);
     let new_layer = (flag(p, "newLayer", false) || smart) && targets_pixels(p);
-    Ok(Plan { id, strokes, subtracts, window, close_loops, all_layers, new_layer, smart })
+    let backend = s.local_ai_backend().filter(|_| targets_pixels(p) && flag(p, "localAi", false)).cloned();
+    Ok(Plan { id, backend, strokes, subtracts, window, close_loops, all_layers, new_layer, smart })
 }
 
 /// The footprints of `strokes` over `win`, in `m` (the window's rows are `w` pixels wide): every
@@ -265,9 +267,15 @@ fn run_remove(doc: &mut Document, plan: &Plan, p: &Value, ctx: &crate::jobs::Job
     if !plan.all_layers && alpha_index(&fmt).is_some_and(|a| img.data.chunks_exact(img.ch).all(|px| px.get(a).is_none_or(|v| *v <= 0.0))) {
         return Ok(None);
     }
-    let (w, h) = (win.width() as usize, win.height() as usize);
+    let input = lantern_photo_algo::ai::InpaintInput {
+        width: win.width() as usize,
+        height: win.height() as usize,
+        format: fmt,
+        samples: &img.data,
+        hole: &hole,
+    };
     let mut data = ctx
-        .stage(0.0, 1.0, label, |ctl| lantern_photo_algo::remove::remove_with(w, h, img.ch, &img.data, &hole, SEED, ctl))
+        .stage(0.0, 1.0, label, |ctl| lantern_photo_algo::ai::inpaint(plan.backend.as_deref(), &input, SEED, ctl))
         .map_err(|_| EngineError::Cancelled)?;
     // The fill's seam blending can step slightly past the storable range.
     clamp_samples(&fmt, &mut data);

@@ -119,11 +119,11 @@ fn processing_is_greyed_while_the_mode_is_off() {
     assert!(disabled(&radio(&h, CLOUD)) && disabled(&radio(&h, DEVICE)), "Cloud and Device greyed while Off");
     assert!(disabled(&node(&h, PROCESSING, Role::Label)), "the heading greyed while Off");
     drop(h);
-    // A mode set through the control channel (or a later generative fill) lifts the grey.
+    // A mode set through the control channel makes Device available, while Cloud stays disabled.
     let mut on = app();
     on.ui.tool_options.remove_generative.mode = GenerativeMode::On;
     let h = opened(on, ON);
-    assert!(!disabled(&radio(&h, CLOUD)) && !disabled(&radio(&h, DEVICE)), "Cloud and Device live while On");
+    assert!(disabled(&radio(&h, CLOUD)) && !disabled(&radio(&h, DEVICE)), "only Device is available while On");
 }
 
 #[test]

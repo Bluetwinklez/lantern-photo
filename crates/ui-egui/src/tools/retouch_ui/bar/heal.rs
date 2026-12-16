@@ -101,13 +101,12 @@ pub(super) fn remove(ui: &mut egui::Ui, app: &mut LanternPhotoApp) -> Option<Ran
 #[derive(Clone, Copy, Default)]
 struct GenerativeOpen(bool);
 
-/// Why Auto and Generative AI on are greyed: no generative fill is wired through lantern-ai-integrations yet.
+/// Why Auto and Generative AI on are greyed without an enabled local provider.
 const NO_GENERATIVE_FILL: &str = "Generative fill is not available in Lantern Photo yet, so the Remove tool fills without generative AI";
 
 /// The Remove tool's Generative AI mode button and its popup (#12558): Mode (Auto, Generative AI on,
 /// Generative AI off) and Generative AI processing (Cloud, Device), the processing greyed while the mode
-/// is Off. The button shows the current mode. Auto and On are greyed with the reason, since no generative
-/// fill is available; Off keeps today's fill.
+/// is Off. The popup also holds the local model opt-in and explains fallback when a provider is missing.
 fn generative_mode(ui: &mut egui::Ui, app: &mut LanternPhotoApp) {
     use crate::state::{GenerativeMode, GenerativeProcessing};
     // Copies, written back only on a pick: a borrow of the tracked options every frame moves their revision.
@@ -118,6 +117,9 @@ fn generative_mode(ui: &mut egui::Ui, app: &mut LanternPhotoApp) {
         GenerativeMode::Off => tl!("Generative AI off"),
     };
     let off = picked.mode == GenerativeMode::Off;
+    let mut enabled = app.session.local_ai_enabled();
+    let was_enabled = enabled;
+    let configured = app.session.has_local_ai_backend();
     Row::new().show(ui, |ui, cx| {
         let open = &mut cx.memory.shown::<GenerativeOpen>(cx.id).0;
         let button = Button::new(caption.to_owned())
@@ -133,25 +135,45 @@ fn generative_mode(ui: &mut egui::Ui, app: &mut LanternPhotoApp) {
         Popover::new(tl!("Generative AI mode").to_owned(), Bind::bound(open)).opened_by(&button).show(ui, |ui, _| {
             Text::new(tl!("Mode").to_owned()).role(TypeRole::BodyStrong).show(ui);
             RadioGroup::new(tl!("Mode").to_owned(), Bind::bound(&mut picked.mode)).show(ui, |ui, _| {
+                let can_use_local = configured && enabled;
                 let why = tl!(NO_GENERATIVE_FILL).to_owned();
                 Radio::new(GenerativeMode::Auto)
                     .label(tl!("Auto").to_owned())
                     .detail(tl!("May use generative AI").to_owned())
-                    .enabled(false)
-                    .tooltip(why.clone())
+                    .enabled(can_use_local)
+                    .tooltip(if can_use_local { tl!("May use generative AI").to_owned() } else { why.clone() })
                     .show(ui);
-                Radio::new(GenerativeMode::On).label(tl!("Generative AI on").to_owned()).enabled(false).tooltip(why).show(ui);
+                Radio::new(GenerativeMode::On)
+                    .label(tl!("Generative AI on").to_owned())
+                    .enabled(can_use_local)
+                    .tooltip(if can_use_local { tl!("Device").to_owned() } else { why })
+                    .show(ui);
                 Radio::new(GenerativeMode::Off).label(tl!("Generative AI off").to_owned()).show(ui);
             });
             Divider::horizontal().show(ui);
             let shade = if off { Shade::Faint } else { Shade::Normal };
             Text::new(tl!("Generative AI processing").to_owned()).role(TypeRole::BodyStrong).shade(shade).enabled(!off).show(ui);
             RadioGroup::new(tl!("Generative AI processing").to_owned(), Bind::bound(&mut picked.processing)).enabled(!off).show(ui, |ui, _| {
-                Radio::new(GenerativeProcessing::Cloud).label(tl!("Cloud").to_owned()).enabled(!off).show(ui);
+                Radio::new(GenerativeProcessing::Cloud)
+                    .label(tl!("Cloud").to_owned())
+                    .enabled(false)
+                    .tooltip(tl!("Cloud processing is unavailable.").to_owned())
+                    .show(ui);
                 Radio::new(GenerativeProcessing::Device).label(tl!("Device").to_owned()).enabled(!off).show(ui);
             });
+            Divider::horizontal().show(ui);
+            check(ui, tl!("Use local models for this session"), Bind::bound(&mut enabled), true, None);
+            if !configured {
+                Text::new(tl!("This build has no local model provider. Photo tools use their built-in offline processing.").to_owned()).show(ui);
+            }
         });
     });
+    if enabled && configured && picked.mode != GenerativeMode::Off {
+        picked.processing = GenerativeProcessing::Device;
+    }
+    if enabled != was_enabled {
+        app.session.set_local_ai_enabled(enabled);
+    }
     if picked != app.ui.tool_options.remove_generative {
         app.ui.tool_options.remove_generative = picked;
     }

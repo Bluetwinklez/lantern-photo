@@ -60,12 +60,23 @@ fn lantern_i18n() -> String {
             Vec::new()
         }
     };
-    let mut o = String::from("/// (locale, shared catalog, Lantern Photo's catalog), one entry per locale; `\"\"` for a missing file.\n");
+    println!("cargo::rerun-if-changed=locales/en/lantern-photo.tsv");
+    let local_english = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales/en/lantern-photo.tsv");
+    let mut o = format!("const HAS_EXTERNAL_CATALOGS: bool = {};\n", !entries.is_empty());
+    o.push_str("/// (locale, shared catalog, Lantern Photo's catalog), one entry per locale; `\"\"` for a missing file.\n");
     o.push_str("pub static LANTERN_I18N: &lantern_i18n::Embedded = &[\n");
+    if !entries.iter().any(|(code, _, _)| code == "en") {
+        let _ = writeln!(o, "    (\"en\", \"\", include_str!({local_english:?})),");
+    }
     for (code, shared, app) in entries {
         // `{:?}` escapes the path (Windows backslashes) as a Rust string literal.
         let shared = shared.map_or_else(|| "\"\"".to_string(), |p| format!("include_str!({p:?})"));
-        let _ = writeln!(o, "    ({code:?}, {shared}, include_str!({app:?})),");
+        let app = if code == "en" {
+            format!("concat!(include_str!({app:?}), \"\\n\", include_str!({local_english:?}))")
+        } else {
+            format!("include_str!({app:?})")
+        };
+        let _ = writeln!(o, "    ({code:?}, {shared}, {app}),");
     }
     o.push_str("];\n");
     o

@@ -712,6 +712,38 @@ fn export_preferences_drive_quick_export() {
     s.execute("prefs.reset", json!({"path": "export"})).unwrap();
 }
 
+#[test]
+fn jpeg_xl_web_estimate_and_quick_export_write_the_same_lossless_image() {
+    use lantern_photo_codecs::{Format, detect};
+    let dir = tmp("web_jxl");
+    let mut s = session(8);
+    let params = json!({"format": "jxl", "metadata": "none"});
+    let estimate = s.execute("file.export.saveForWebLegacy", params.clone()).unwrap();
+    let path = format!("{dir}/web.jxl");
+    let mut export = params;
+    export["path"] = json!(path);
+    let saved = s.execute("file.export.saveForWebLegacy", export).unwrap();
+    let bytes = std::fs::read(path).unwrap();
+    assert_eq!(detect(&bytes), Some(Format::Jxl));
+    assert_eq!(estimate["bytes"], json!(bytes.len()));
+    assert_eq!(saved["bytes"], estimate["bytes"]);
+
+    s.execute("file.export.exportPreferences", json!({"quickExportFormat": "jxl", "quickExportLocation": "sameFolder", "metadata": "none"})).unwrap();
+    s.active_mut().unwrap().path = Some(format!("{dir}/quick.psd"));
+    let quick = s.execute("file.export.quickExport", json!({})).unwrap();
+    let path = format!("{dir}/quick.jxl");
+    assert_eq!(quick["path"], json!(path));
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+
+    // The locked writer can be enabled independently of the reader.
+    if lantern_photo_codecs::caps(Format::Jxl).read {
+        let image = lantern_photo_codecs::decode(&bytes).unwrap();
+        assert_eq!(image.dimensions(), (64, 48));
+        let rgba = image.convert(lantern_photo_codecs::ChannelLayout::Rgba, lantern_photo_codecs::SampleType::U8);
+        assert_eq!(rgba.data()[(8 * 64 + 32) * 4 + 3], 102);
+    }
+}
+
 /// #6599: with Location = Same Folder, a document opened from `photo.png` would be exported over
 /// `photo.png` itself. Without a `path` that is refused and the file is left alone; named
 /// explicitly (the save dialog's answer) it is written.

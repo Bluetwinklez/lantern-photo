@@ -69,7 +69,7 @@ fn browse_rejects_photoshop_extendscript() {
     std::fs::write(&jsx, "alert('hi');\n").unwrap();
     let mut s = crate::session();
     let err = s.execute("file.scripts.browse", json!({"path": jsx})).unwrap_err().to_string();
-    assert!(err.contains("not Photoshop ExtendScript"), "{err}");
+    assert!(err.contains(JAVASCRIPT_UNAVAILABLE), "{err}");
     assert!(err.contains("JSON"), "{err}");
     let js = format!("{dir}/hello.js");
     std::fs::write(&js, "alert('hi');\n").unwrap();

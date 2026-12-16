@@ -74,8 +74,8 @@ pub(super) fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
     let fmt = match crate::file_cmds::extension(&path).as_deref() {
         None => fmt,
         Some("jpg" | "jpeg") => "jpg".into(),
-        Some(e @ ("png" | "gif" | "webp" | "exr")) => e.into(),
-        Some(e) => return Err(bad(cmd, format!("Quick Export writes PNG, JPEG, GIF, WebP or EXR, not .{e}; use Export As"))),
+        Some(e @ ("png" | "gif" | "webp" | "exr" | "jxl")) => e.into(),
+        Some(e) => return Err(bad(cmd, format!("Quick Export does not support .{e}. Use Export As."))),
     };
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let doc = d.doc.clone();
@@ -111,8 +111,8 @@ pub(super) fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
             // application writes them; Save for Web keeps its own checkbox (#13787).
             o.insert("progressive".into(), json!(true));
         }
-        "gif" => {
-            o.insert("format".into(), json!("gif"));
+        "gif" | "jxl" => {
+            o.insert("format".into(), json!(fmt));
         }
         "webp" => {
             // WebP uses the regular exporter. Its optional quality is in the Photoshop-style
@@ -142,10 +142,10 @@ pub(super) fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
     let (wdoc, _, _) = web_document(&doc, &json!({}), &st)?;
     let mut buf = lantern_photo_compose::flatten(&wdoc);
     // Tagged documents use web_document's ICC conversion. For untagged linear RGB,
-    // PNG encodes straight channels and JPEG applies its matte before encoding.
+    // PNG and JPEG XL encode straight channels; JPEG applies its matte before encoding.
     let encode_linear_rgb =
         st.convert_to_srgb && doc.mode == lantern_photo_color::ColorMode::Rgb && doc.depth == lantern_photo_color::SampleType::F32 && doc.icc_profile.is_none();
-    if fmt == "png" && encode_linear_rgb {
+    if matches!(fmt.as_str(), "png" | "jxl") && encode_linear_rgb {
         for [r, g, b, _] in &mut buf.px {
             *r = lantern_photo_color::convert::linear_to_srgb(*r);
             *g = lantern_photo_color::convert::linear_to_srgb(*g);

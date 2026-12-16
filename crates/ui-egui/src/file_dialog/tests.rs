@@ -568,7 +568,7 @@ fn scripts_browse_extendscript_picks_report_the_error() {
     answer(&files, Picked::Contents(vec![("resize.jsx".into(), b"alert('hi');".to_vec())]));
     app.poll_file_dialog();
     assert!(app.ui.status_error);
-    assert!(app.ui.status.contains("not Photoshop ExtendScript"), "{}", app.ui.status);
+    assert!(app.ui.status.contains("Choose a JSON action script or a command list"), "{}", app.ui.status);
 }
 
 #[test]

@@ -13,6 +13,7 @@ pub enum WebFormat {
     /// WebP, lossy (our VP8 encoder) or lossless. Not in Photoshop's legacy dialog, but the
     /// format people prepare web images in now (#2415, #6391).
     Webp,
+    Jxl,
 }
 
 impl WebFormat {
@@ -24,6 +25,7 @@ impl WebFormat {
             "jpeg" | "jpg" => WebFormat::Jpeg,
             "wbmp" => WebFormat::Wbmp,
             "webp" => WebFormat::Webp,
+            "jxl" => WebFormat::Jxl,
             _ => return None,
         })
     }
@@ -34,6 +36,7 @@ impl WebFormat {
             WebFormat::Jpeg => "jpg",
             WebFormat::Wbmp => "wbmp",
             WebFormat::Webp => "webp",
+            WebFormat::Jxl => "jxl",
         }
     }
     pub fn indexed(self) -> bool {
@@ -131,7 +134,7 @@ impl WebSettings {
         }
         let s = |k: &str| p.get(k).and_then(Value::as_str);
         if let Some(f) = s("format") {
-            st.format = WebFormat::from_id(f).ok_or_else(|| bad(cmd, format!("unknown format `{f}` (gif|png8|png24|jpeg|wbmp|webp)")))?;
+            st.format = WebFormat::from_id(f).ok_or_else(|| bad(cmd, format!("unknown format `{f}` (gif|png8|png24|jpeg|wbmp|webp|jxl)")))?;
         }
         if let Some(k) = s("palette") {
             st.palette = match k {
@@ -233,6 +236,7 @@ impl WebSettings {
             WebFormat::Jpeg => "jpeg",
             WebFormat::Wbmp => "wbmp",
             WebFormat::Webp => "webp",
+            WebFormat::Jxl => "jxl",
         };
         let palette = match self.palette {
             PaletteKind::Exact => "exact",

@@ -594,6 +594,12 @@ const ADDS_LAYER_MASK: [&str; 5] = [
 /// The status line of a failed command run: the refusal in the interface language (see [`translated_refusal`], which
 /// leaves out the engine's wrapper), and any other error as the engine gave it.
 pub(crate) fn refusal_status(error: &str) -> String {
+    if let Some(extension) = error
+        .strip_prefix("invalid parameters for `file.export.quickExport`: Quick Export does not support .")
+        .and_then(|s| s.strip_suffix(". Use Export As."))
+    {
+        return crate::i18n::fmt(tl!("Quick Export does not support .{extension}. Use Export As."), &[("extension", extension)]);
+    }
     translated_refusal(error).unwrap_or_else(|| error.to_string())
 }
 
@@ -617,6 +623,7 @@ fn without_wrapper(before: &str) -> &str {
 pub(crate) fn translated_refusal(error: &str) -> Option<String> {
     use crate::shortcut_dispatch::LAYER_LOCKED;
     use lantern_photo_engine::adjust_cmds::{BRIGHTNESS_CONTRAST_EMPTY, BRIGHTNESS_CONTRAST_UNAVAILABLE};
+    use lantern_photo_engine::automate_cmds::JAVASCRIPT_UNAVAILABLE;
     use lantern_photo_engine::commands::GROUP_LOCKED;
     use lantern_photo_engine::edit_menu_cmds::{CAF_LOCKED_GROUP, CAF_LOCKED_OUTPUT};
     use lantern_photo_engine::layer_menu_cmds::GLOBAL_LIGHT_BACKGROUND_ONLY;
@@ -630,11 +637,13 @@ pub(crate) fn translated_refusal(error: &str) -> Option<String> {
         CAF_LOCKED_GROUP,
         GROUP_LOCKED,
         SMART_CONTENTS_OPEN,
+        JAVASCRIPT_UNAVAILABLE,
     ]
     .into_iter()
     .find_map(|reason| {
         let before = error.strip_suffix(reason).filter(|before| before.is_empty() || before.ends_with(": "))?;
         let text = match reason {
+            JAVASCRIPT_UNAVAILABLE => tl!("JavaScript scripts are unavailable in this build. Choose a JSON action script or a command list."),
             GLOBAL_LIGHT_BACKGROUND_ONLY => tl!("the document has only the Background layer"),
             LAYER_LOCKED => tl!("the layer is locked"),
             CAF_LOCKED_OUTPUT => tl!("the layer is locked, so Content-Aware Fill cannot fill it"),

@@ -64,6 +64,42 @@ fn cov(s: &Session, x: i32, y: i32) -> f32 {
     s.active().unwrap().doc.selection.as_ref().map_or(0.0, |m| m.sample_channel(x, y, 0))
 }
 
+#[test]
+fn select_subject_requires_opt_in_before_calling_the_local_backend() {
+    use lantern_photo_algo::ai::{AiBackend, InpaintInput};
+    use lantern_photo_raster::{Cancelled, Interrupt};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[derive(Default)]
+    struct Mock(AtomicUsize);
+
+    impl AiBackend for Mock {
+        fn subject_mask(&self, _: &dyn Sampler, _: Rect, _: &Interrupt) -> std::result::Result<Option<Region>, Cancelled> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(Some(Region { bbox: Rect::new(1, 1, 2, 2), mask: vec![255] }))
+        }
+
+        fn inpaint(&self, _: &InpaintInput<'_>, _: &Interrupt) -> std::result::Result<Option<Vec<f32>>, Cancelled> {
+            Ok(None)
+        }
+    }
+
+    let mut s = session_with(8, 8, 8, |_, _| [0.5; 3]);
+    let backend = Arc::new(Mock::default());
+    s.set_local_ai_backend(Some(backend.clone()));
+    s.execute("select.subject", json!({})).unwrap();
+    assert_eq!(backend.0.load(Ordering::Relaxed), 0);
+
+    s.set_local_ai_enabled(true);
+    if let crate::jobs::Started::Job(id) = s.start("select.subject", json!({})).unwrap() {
+        s.wait_job(id).unwrap();
+    }
+    assert_eq!(backend.0.load(Ordering::Relaxed), 1);
+    assert_eq!(cov(&s, 1, 1), 1.0);
+    assert_eq!(cov(&s, 2, 2), 0.0);
+}
+
 fn sel_iou(s: &Session, w: i32, h: i32, truth: impl Fn(i32, i32) -> bool) -> f32 {
     let (mut i, mut u) = (0, 0);
     for y in 0..h {

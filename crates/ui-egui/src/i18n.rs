@@ -9,7 +9,8 @@
 //! The catalogs live in [Bluetwinklez/lantern-i18n](https://github.com/Bluetwinklez/lantern-i18n)
 //! (`locales/<code>/common.tsv`, shared by the Lantern apps, and `lantern-photo.tsv`), not in this
 //! repository. `build.rs` embeds them from `LANTERN_I18N_DIR` (CI and releases check out the commit
-//! in `lantern-i18n.rev`); without it the build is English only. Lookup, fallback (Lantern Photo's rows
+//! in `lantern-i18n.rev`). App-owned English rows in `locales/en/lantern-photo.tsv` are also embedded.
+//! Without the external catalogs the build is English only. Lookup, fallback (Lantern Photo's rows
 //! over shared ones), plural forms (CLDR) and language names are the `lantern-i18n` crate's
 //! (lantern-libs). Which languages are offered, how the system locale picks one, reading direction
 //! and `{name}` placeholders stay here.
@@ -289,7 +290,7 @@ fn app_catalog(code: &str) -> &'static str {
 /// Whether this build embeds the lantern-i18n catalogs (`LANTERN_I18N_DIR` was set). Without them the
 /// interface is English only; tests that need a translation skip with a note.
 pub fn catalogs_embedded() -> bool {
-    !LANTERN_I18N.is_empty()
+    HAS_EXTERNAL_CATALOGS
 }
 
 /// `name` lowercased with the Latin accents that occur in language names folded away, so a

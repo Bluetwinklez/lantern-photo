@@ -766,7 +766,7 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
             app.sync_views();
             crate::file_ui::print_status(app, result);
         }
-        JobOutcome::Done(ref result) if matches!(e.command.as_str(), "select.loadSelection" | "select.loadLuminosity") => {
+        JobOutcome::Done(ref result) if matches!(e.command.as_str(), "select.loadSelection" | "select.loadLuminosity" | "select.subject") => {
             app.sync_views();
             // As for an inline selection command (#5597): a new selection shows its outline
             // even after View > Extras was hidden, if its document is still the one shown.
@@ -775,7 +775,11 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
             if shown && result.get("selected") == Some(&Value::Bool(true)) {
                 app.ui.view.extras = true;
             }
-            app.ui.status = e.label;
+            app.ui.status = if e.command == "select.subject" && result.get("changed") == Some(&Value::Bool(false)) {
+                tl!("No subject found — try Object Selection or the Lasso").into()
+            } else {
+                e.label
+            };
             app.ui.status_error = false;
         }
         JobOutcome::Done(_) if cancelled_batch => {

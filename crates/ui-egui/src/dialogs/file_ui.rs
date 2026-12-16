@@ -34,8 +34,7 @@ fn opened(id: DialogId) -> Value {
 }
 
 /// File › Scripts › Browse… lists Photoshop's script types (matching its filter, #2452) plus the
-/// JSON/text/droplet files the engine parses; selecting a Photoshop script gets the engine's
-/// "not Photoshop ExtendScript" error instead of hiding those files from the picker.
+/// JSON/text/droplet files the engine parses. Selecting a JavaScript file explains which scripts this build can run.
 const SCRIPT_EXTENSIONS: &[&str] = &["psjs", "ccjs", "jsx", "js", "jsxbin", "json", "txt", "pcdroplet"];
 
 /// Menu items fronted here (dialogs before the engine command). `None` when not ours.

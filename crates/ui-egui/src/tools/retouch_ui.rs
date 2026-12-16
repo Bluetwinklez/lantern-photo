@@ -474,7 +474,13 @@ pub(crate) fn settle_selection_brush_mode(app: &mut LanternPhotoApp) {
 /// `paint.remove` params from the options bar (without the strokes). A Smart Object is never
 /// painted into: its fill always goes to a new layer above it (#12555).
 fn remove_params(o: &crate::state::ToolOptions, composite: bool, smart_object: bool) -> Value {
-    json!({"sampleAllLayers": o.sample_all.remove, "newLayer": (o.remove_new_layer || smart_object) && composite})
+    let mut params = json!({"sampleAllLayers": o.sample_all.remove, "newLayer": (o.remove_new_layer || smart_object) && composite});
+    if composite && o.remove_generative.processing == crate::state::GenerativeProcessing::Device
+        && o.remove_generative.mode != crate::state::GenerativeMode::Off
+    {
+        params["localAi"] = json!(true);
+    }
+    params
 }
 
 /// Whether the Remove tool's stroke lands on a Smart Object layer, which keeps its own pixels while

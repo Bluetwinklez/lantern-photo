@@ -355,7 +355,8 @@ pub(super) fn translated_menu_label(lang: crate::i18n::Lang, id: &str, label: &s
     if id == "file.export.quickExportAsPng"
         && let Some(fmt) = label.strip_prefix("Quick Export as ")
     {
-        return crate::i18n::tr_id(lang, id, "Quick Export as PNG").replace("PNG", fmt);
+        let format = if fmt == "JPEG XL" { crate::i18n::tr(lang, fmt) } else { fmt };
+        return crate::i18n::tr_id(lang, id, "Quick Export as PNG").replace("PNG", format);
     }
     if id == "window.arrange.newWindowForDocument"
         && let Some(name) = label.strip_prefix("New Window for ")

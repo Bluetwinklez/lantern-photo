@@ -5,7 +5,8 @@
 //! the Background layer into a normal layer first and has no menu item.
 
 use lantern_photo_algo::matting::{self, RefineParams};
-use lantern_photo_algo::segment::{Region, Sampler, subject};
+use lantern_photo_algo::ai::{AiBackend, subject_mask};
+use lantern_photo_algo::segment::{Region, Sampler};
 use lantern_photo_doc::{Document, Layer, LayerContent, LayerId, LayerMask};
 use lantern_photo_geom::Rect;
 use lantern_photo_raster::{Cancelled, Interrupt};
@@ -66,9 +67,10 @@ fn find_subject(
     smp: &dyn Sampler,
     area: Rect,
     canvas: Rect,
+    backend: Option<&dyn AiBackend>,
     ctl: &Interrupt,
 ) -> std::result::Result<Option<(Region, bool)>, Cancelled> {
-    if let Some(region) = subject::select_subject_with(smp, area, ctl)? {
+    if let Some(region) = subject_mask(backend, smp, area, ctl)? {
         return Ok(Some((region, false)));
     }
     let opaque = match doc.layer(id) {
@@ -78,7 +80,7 @@ fn find_subject(
     if !opaque {
         return Ok(None);
     }
-    let Some(found) = subject::select_subject_with(smp, canvas, ctl)? else { return Ok(None) };
+    let Some(found) = subject_mask(backend, smp, canvas, ctl)? else { return Ok(None) };
     let near = found.bbox.intersect(&area);
     let touches = (near.y0..near.y1).any(|y| (near.x0..near.x1).any(|x| found.at(x, y) >= 0.5));
     let len = (area.width() as usize).checked_mul(area.height() as usize);
@@ -116,6 +118,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let refine = p.get("refine").and_then(Value::as_bool).unwrap_or(true);
     let canvas = doc.bounds();
     let area = subject_area(layer, canvas, sample_all);
+    let backend = s.local_ai_backend().cloned();
     let view_before = crate::channel_cmds::view_before_step(s);
     crate::jobs::edit_job_then(
         s,
@@ -123,7 +126,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         move |doc, _, ctx| {
             // Cancel reaches the min cuts inside Select Subject, so Esc doesn't wait for them.
             let found = ctx
-                .stage(0.1, 0.6, "Finding subject", |ctl| with_doc_sampler(doc, Some(id), sample_all, |smp, doc| find_subject(doc, id, smp, area, canvas, ctl)))
+                .stage(0.1, 0.6, "Finding subject", |ctl| with_doc_sampler(doc, Some(id), sample_all, |smp, doc| find_subject(doc, id, smp, area, canvas, backend.as_deref(), ctl)))
                 .map_err(|_| EngineError::Cancelled)?;
             let (region, exact) = found.ok_or_else(|| EngineError::Other("no subject found".into()))?;
             let mut surface = matting::region_surface(&region);

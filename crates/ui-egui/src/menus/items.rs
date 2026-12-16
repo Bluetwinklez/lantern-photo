@@ -289,6 +289,7 @@ pub fn base_rows(app: &LanternPhotoApp) -> Vec<Row> {
                 QuickExportFormat::Gif => "GIF",
                 QuickExportFormat::Webp => "WebP",
                 QuickExportFormat::Exr => "EXR",
+                QuickExportFormat::Jxl => "JPEG XL",
             }
         };
         item.label = format!("Quick Export as {format}");

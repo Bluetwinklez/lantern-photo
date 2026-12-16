@@ -21,9 +21,8 @@ pub enum ObjectFinderMode {
     Manual,
 }
 
-/// Remove tool › the options bar's Generative AI mode (#12558). Off, the default and what Reset Tool
-/// restores, is today's fill. Auto and On would reach a generative fill through lantern-ai-integrations;
-/// none is wired yet, so the bar offers them disabled and they fill as Off does.
+/// Remove tool › the options bar's Generative AI mode (#12558). Off uses the classic fill.
+/// Auto and On can use an enabled local provider in Device mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, PlainData)]
 pub enum GenerativeMode {
     /// Auto: may use generative AI, depending on the scene.
@@ -35,8 +34,8 @@ pub enum GenerativeMode {
     Off,
 }
 
-/// Remove tool › Generative AI mode › Generative AI processing (#12558): where a generative fill
-/// would run. Greyed while the mode is Off; not measured, so it changes nothing yet.
+/// Remove tool › Generative AI mode › Generative AI processing (#12558). Cloud is retained as a
+/// serialized choice for older settings. Only Device can use a local provider.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, PlainData)]
 pub enum GenerativeProcessing {
     /// Cloud.

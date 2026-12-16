@@ -1100,6 +1100,25 @@ fn select_subject(s: &mut Session, p: &Value) -> Result<Value> {
     // The selected layer's pixels; the composite only when no pixel layer is selected.
     let all_layers = b(p, "sampleAllLayers", false);
     let d = s.active().ok_or(EngineError::NoDocument)?;
+    // A provider can change its locally installed models independently of the document.
+    if let Some(backend) = s.local_ai_backend().cloned() {
+        let (doc, layer) = (d.doc.clone(), d.active_layer);
+        let mode = mode(p, "replace");
+        return crate::jobs::run(
+            s,
+            "Select Subject",
+            true,
+            move |ctx| {
+                ctx.stage(0.0, 1.0, "Finding subject", |ctl| {
+                    with_doc_sampler(&doc, layer, all_layers, |smp, doc| {
+                        lantern_photo_algo::ai::subject_mask(Some(backend.as_ref()), smp, doc.bounds(), ctl)
+                    })
+                })
+                .map_err(|_| EngineError::Cancelled)
+            },
+            move |s, region| apply(s, "Select Subject", region.as_ref(), mode),
+        );
+    }
     // What `with_doc_sampler` samples: the active layer's pixels, else the composite.
     let target = d.active_layer.filter(|id| !all_layers && d.doc.layer(*id).and_then(Layer::surface).is_some());
     let c = s.slot_or_default::<SubjectCache>();

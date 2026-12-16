@@ -217,7 +217,7 @@ pub(super) fn optimize_for_output(
     let mut color_table = Vec::new();
     let mut transparent_index = None;
     let mut indices = Vec::new();
-    // True colour (PNG-24, WebP): straight RGBA when transparency is on and a pixel is
+    // True colour (PNG-24, WebP, JPEG XL): straight RGBA when transparency is on and a pixel is
     // translucent, else RGB over the matte.
     let true_color = || {
         let alpha = st.transparency && region().any(|p| p[3] < 1.0);
@@ -257,6 +257,21 @@ pub(super) fn optimize_for_output(
                 ..Default::default()
             };
             (lantern_photo_codecs::encode(&img, lantern_photo_codecs::Format::Png, &opts).map_err(e)?, None)
+        }
+        WebFormat::Jxl => {
+            let (data, layout) = true_color();
+            if preview {
+                look = rgba(&data, layout);
+            }
+            let icc = icc.filter(|_| st.embed_icc);
+            let metadata = lantern_photo_codecs::Metadata { exif: exif.map(<[u8]>::to_vec), ..meta() };
+            let img = lantern_photo_codecs::Image::from_u8(ww, hh, layout, data).map_err(e)?.with_icc(icc.map(<[u8]>::to_vec)).with_meta(metadata);
+            let opts = lantern_photo_codecs::EncodeOptions {
+                embed_icc: icc.is_some(),
+                embed_metadata: exif.is_some() || xmp.is_some(),
+                ..Default::default()
+            };
+            (lantern_photo_codecs::encode(&img, lantern_photo_codecs::Format::Jxl, &opts).map_err(e)?, None)
         }
         WebFormat::Webp => {
             let (data, layout) = true_color();
