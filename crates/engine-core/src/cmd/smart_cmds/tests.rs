@@ -957,11 +957,14 @@ fn export_replace_and_linked_contents() {
     let mut s = session(8);
     paint(&mut s);
     convert(&mut s);
-    let out = dir.join("contents.pcraft");
-    let r = s.execute("layer.smartObjects.exportContents", json!({"path": out.to_str().unwrap()})).unwrap();
-    assert!(lantern_photo_format::is_pcraft(&std::fs::read(&out).unwrap()));
-    assert_eq!(r["converted"], false);
-    // Another extension exports the contents in that format.
+    let SmartSource::Embedded { bytes, .. } = active_smart(&s).source else { panic!("expected embedded contents") };
+    for ext in ["lphoto", "pcraft"] {
+        let out = dir.join(format!("contents.{ext}"));
+        let r = s.execute("layer.smartObjects.exportContents", json!({"path": out.to_str().unwrap()})).unwrap();
+        assert_eq!(r["converted"], false, "{ext}");
+        assert_eq!(std::fs::read(&out).unwrap().as_slice(), bytes.as_slice(), "{ext}");
+    }
+    // A different format converts the contents.
     for (ext, magic) in [("png", &b"\x89PNG"[..]), ("jpeg", &b"\xFF\xD8\xFF"[..]), ("psd", &b"8BPS"[..])] {
         let other = dir.join(format!("contents.{ext}"));
         let r = s.execute("layer.smartObjects.exportContents", json!({"path": other.to_str().unwrap()})).unwrap();

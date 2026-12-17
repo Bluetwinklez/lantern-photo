@@ -1306,7 +1306,7 @@ fn export_stages_with_renderer(
         return Err(IoError::Unsupported("PDN is import-only; save as .lphoto to preserve all layers and blend modes".into()));
     }
     if affinity::EXTENSIONS.contains(&ext.as_str()) {
-        return Err(IoError::Unsupported("AF files are import-only. Save a new PSD, PNG or .lphoto copy.".into()));
+        return Err(IoError::Unsupported("Affinity export is unavailable. Save a new PSD, PNG or .lphoto copy.".into()));
     }
     if kra::EXTENSIONS.contains(&ext.as_str()) {
         return Err(IoError::Unsupported("KRA and KRZ files are import-only. Save as .ora to share layers or .lphoto to preserve the editable document.".into()));

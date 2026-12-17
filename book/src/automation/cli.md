@@ -48,7 +48,7 @@ than the image. `--metadata all` is the default. The option changes nothing
 else: the ICC profile, EXIF and resolution are written as they are without
 it, where the format holds them. An Indexed Color document saved as a palette
 PNG carries no XMP, text, ICC profile or EXIF with either value, only its
-resolution. PSD, PSB and `.pcraft` saves keep the XMP.
+resolution. PSD, PSB and `.lphoto` saves keep the XMP.
 
 `--metadata scrub` also removes EXIF from flat raster exports. Pixels and
 supported ICC profiles follow the usual export rules. WebP and CMYK JPEG also

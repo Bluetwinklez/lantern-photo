@@ -632,11 +632,12 @@ fn a_curve_that_stops_short_of_the_two_ends_is_a_curve_however_straight_it_looks
 
 #[test]
 fn the_command_docs_name_the_preset_file_type() {
-    assert_eq!(EXT, "pcrv");
+    assert_eq!(EXT, "lphotocrv");
     let specs = curves::specs();
     let load = specs.iter().find(|c| c.id == "curves.presets.load").expect("the load command is installed");
-    assert!(load.params.contains(".pcrv"), "its parameter doc names the file type: {}", load.params);
+    assert!(load.params.contains(".lphotocrv"), "its parameter doc names the file type: {}", load.params);
     let save = specs.iter().find(|c| c.id == "curves.presets.save").expect("the save command is installed");
+    assert!(save.params.contains(".lphotocrv"), "its parameter doc names the file type: {}", save.params);
     assert!(save.params.contains("curves"), "the save documents its curves key: {}", save.params);
     assert!(specs.iter().any(|c| c.id == "curves.presets.list"), "the list command is there");
     assert!(specs.iter().any(|c| c.id == "curves.presets.delete"), "the delete command is there");

@@ -28,7 +28,7 @@ fn input_picture(path: &str) {
     crate::file_cmds::save_doc(&s.active().unwrap().doc, path, None).unwrap();
 }
 
-/// `dir/Rotate.pcdroplet` for one rotation step, with `extra` merged into the command params.
+/// `dir/Rotate.lphotodroplet` for one rotation step, with `extra` merged into the command params.
 fn droplet(dir: &str, extra: Value) -> String {
     let mut p = json!({"path": format!("{dir}/Rotate"), "steps": [["image.imageRotation.90cw", {}]], "shim": false});
     if let Value::Object(map) = extra {
@@ -232,9 +232,9 @@ fn destination_none_is_refused_when_no_app_is_involved() {
     let e = crate::session().execute("file.automate.runDroplet", json!({"droplet": &dp, "input": [&input]})).unwrap_err();
     assert!(e.to_string().contains("app"), "the error names the app: {e}");
     assert_eq!(std::fs::read(&input).unwrap(), before, "nothing was written");
-    let droplets_and_images =
-        std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().extension().is_some_and(|x| x == "pcdroplet" || x == "png")).count();
-    assert_eq!(droplets_and_images, 2, "only the droplet and its one input sit in the folder");
+    assert_eq!(dp, format!("{dir}/Rotate.lphotodroplet"));
+    assert!(std::path::Path::new(&dp).is_file());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "only the droplet and its one input sit in the folder");
 }
 
 /// #13711: a droplet file carrying an unknown destination is refused instead of guessed (fail

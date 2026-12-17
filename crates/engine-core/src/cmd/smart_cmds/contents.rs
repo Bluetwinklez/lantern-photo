@@ -120,8 +120,8 @@ pub fn contents_of(doc: &Document, id: LayerId) -> Result<(String, Arc<Vec<u8>>)
     source_bytes(&doc.metadata, &smart(doc, id)?.source).ok_or_else(|| other("the smart object's contents are unavailable"))
 }
 
-/// Writes the smart object's file as it is. To a path with another extension (a `.png` for
-/// `.psb` or `.lphoto` contents) the contents are opened and exported in that format instead.
+/// Writes the smart object's file as it is when the destination names the same format.
+/// A different format (a `.png` for `.psb` or `.lphoto` contents) requires decoding and exporting.
 pub(super) fn export_contents(s: &mut Session, p: &Value) -> Result<Value> {
     let path = path_param("layer.smartObjects.exportContents", p)?;
     let id = layer_param(s, p)?;
@@ -131,10 +131,12 @@ pub(super) fn export_contents(s: &mut Session, p: &Value) -> Result<Value> {
         e.map(|e| match e.as_str() {
             "jpeg" => "jpg".to_string(),
             "tiff" => "tif".to_string(),
+            lantern_photo_format::LEGACY_EXTENSION => lantern_photo_format::EXTENSION.to_string(),
             _ => e,
         })
     };
-    if ext(path).is_none() || ext(path) == ext(&name) {
+    let output_ext = ext(path);
+    if output_ext.is_none() || output_ext == ext(&name) {
         crate::file_cmds::write_file(path, &bytes)?;
         return Ok(json!({"path": path, "fileName": name, "bytes": bytes.len(), "converted": false}));
     }

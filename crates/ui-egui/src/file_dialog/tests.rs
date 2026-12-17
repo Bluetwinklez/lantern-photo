@@ -177,17 +177,18 @@ fn layered_filename_only_save_defaults_to_psd() {
 #[test]
 fn save_dialog_preserves_flat_and_existing_layered_format_defaults() {
     let ctx = egui::Context::default();
-    for (path, layered) in [
-        ("/pics/My image.JPEG", false),
-        ("/pics/My image.PSD", true),
-        ("/pics/My image.psb", true),
-        ("/pics/My image.pcraft", true),
-        ("/pics/My image.TIF", true),
-        ("/pics/My image.tiff", true),
+    for (path, layered, suggested) in [
+        ("/pics/My image.JPEG", false, "/pics/My image.JPEG"),
+        ("/pics/My image.PSD", true, "/pics/My image.PSD"),
+        ("/pics/My image.psb", true, "/pics/My image.psb"),
+        ("/pics/My image.pcraft", true, "/pics/My image.lphoto"),
+        ("/pics/My image.lphoto", true, "/pics/My image.lphoto"),
+        ("/pics/My image.TIF", true, "/pics/My image.TIF"),
+        ("/pics/My image.tiff", true, "/pics/My image.tiff"),
     ] {
         let (mut app, files, written) = jpeg_app(Some(path), layered);
         menus::invoke(&mut app, &ctx, "file.saveAs", json!({})).unwrap();
-        assert_eq!(asked_save(&files), path);
+        assert_eq!(asked_save(&files), suggested);
         cancel(&files);
         app.poll_file_dialog();
         assert!(written.borrow().is_empty());
