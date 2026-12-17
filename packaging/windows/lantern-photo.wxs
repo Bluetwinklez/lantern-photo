@@ -78,9 +78,8 @@
           <Extension Id="lphoto" ContentType="application/x-lantern-photo">
             <Verb Id="open" Command="Open" TargetFile="LanternPhotoExe" Argument="&quot;%1&quot;" />
           </Extension>
-          <Extension Id="pcraft" ContentType="application/x-photocraft">
-            <Verb Id="open" Command="Open" TargetFile="LanternPhotoExe" Argument="&quot;%1&quot;" />
-          </Extension>
+          <!-- This alias uses the open verb already registered on LanternPhoto.Document. -->
+          <Extension Id="pcraft" ContentType="application/x-photocraft" />
         </ProgId>
         <!-- PSD/PSB and images: offered under "Open with", never forced as the default. -->
         <ProgId Id="LanternPhoto.PhotoshopDocument" Description="PSD Document" Icon="LanternPhotoExe" IconIndex="0" />
