@@ -187,9 +187,36 @@ mod tests {
 
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
+    fn automatic_update_checks_are_off_by_default() {
+        assert!(!lantern_photo_engine::prefs::General::default().automatically_check_updates);
+        assert!(!app().session.prefs().general.automatically_check_updates);
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn turning_automatic_checks_on_starts_the_check_at_start() {
+        let (started, checks) = mpsc::channel();
+        let started = Mutex::new(started);
+        let source: lantern::update::updater::CheckSource = Arc::new(move || {
+            let _ = started.lock().unwrap().send(());
+            Err("offline".into())
+        });
+        let mut app = app();
+        app.updates_rt.updater = Some(lantern::update::updater::Updater::new(&crate::UPDATE_APP, lantern_photo_engine::build_info::VERSION).with_source(source));
+
+        tick(&mut app);
+        assert!(checks.recv_timeout(Duration::from_millis(100)).is_err(), "fresh preferences start no check");
+
+        app.session.edit_prefs(|p| p.general.automatically_check_updates = true);
+        tick(&mut app);
+        assert!(checks.recv_timeout(Duration::from_secs(5)).is_ok(), "the check ran once the preference was on");
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
     fn a_ui_harness_has_no_updater_even_with_automatic_checks_on() {
         let mut app = app();
-        assert!(app.session.prefs().general.automatically_check_updates);
+        app.session.edit_prefs(|p| p.general.automatically_check_updates = true);
         assert!(app.updates_rt.updater.is_none(), "a harness must not construct the desktop updater");
         tick(&mut app);
         assert!(!app.ui.updates_open);

@@ -9,9 +9,10 @@ User-facing names say **Lantern Photo**. Files, binaries and ids stay lowercase 
 
 ## In-app update checks
 
-The native desktop app checks the public GitHub latest-release endpoint in a background
-thread once at launch, with no periodic checks or automatic retries. Preferences › General › Automatically
-Check for Updates disables the startup check; Help › Check for Updates runs one manually.
+The startup check is off by default, so a fresh install makes no network request on its own.
+When Preferences › General › Automatically Check for Updates is on, the native desktop app checks
+the public GitHub latest-release endpoint in a background thread once at launch, with no periodic
+checks or automatic retries. Help › Check for Updates runs one manually whatever the preference says.
 Checks use a 15-second timeout and a 1 MiB response limit, need no GitHub token, and send
 no document or personal data. Network failures are quiet during automatic checks and visible
 in the manual check window. Concurrent requests share one check.

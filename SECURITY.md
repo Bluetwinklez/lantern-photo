@@ -47,6 +47,13 @@ Security reports may cover:
 
 General bugs without a security impact should use the project's normal issue and contribution process.
 
+## Network use
+
+Lantern Photo does not contact the network unless asked. The startup update check is off by default.
+If you enable Preferences › General › Automatically Check for Updates, each launch sends one request to
+`api.github.com` (your IP address and the app version in the User-Agent; no document or personal data).
+Help › Check for Updates sends the same request once, on demand.
+
 ## Current limitations
 
 TCP control connections require a 256-bit bearer token before method dispatch and enforce request-line, active-connection, and batch-step limits. Authentication does not provide per-client or per-tool capabilities, so an authenticated client still receives the exposed control surface. Remote filesystem methods use separately configured read and write workspace roots, and engine commands that still use ambient filesystem paths are denied at the automation boundary. Automation can change individual safe preferences, but whole-preferences updates and filesystem-bearing preference sections are refused; applying the Preferences dialog through automation is also refused. JSON-depth, render, document-memory, command-duration, client-identity, encryption, and audit controls are not yet implemented. See the [security documentation](book/src/security/overview.md) for the source-backed status and hardening roadmap.

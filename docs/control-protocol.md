@@ -410,7 +410,7 @@ no history or journal entries. Headless and web sessions without a release trans
 `supported: false`.
 
 Set `general.automaticallyCheckUpdates` with `prefs.set` to enable or disable the next
-desktop startup's single check (enabled by default). Manual checks still work when automatic checks are off.
+desktop startup's single check (disabled by default). Manual checks still work when automatic checks are off.
 `ui.inspect` includes `updates` and `updatesOpen`; `ui.set {"updatesOpen": false}` closes
 the non-modal update window.
 

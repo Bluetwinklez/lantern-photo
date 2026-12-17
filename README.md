@@ -5,6 +5,10 @@ An image editor for Windows with layers, masks and adjustment tools, which opens
 Download the installer from [Releases](https://github.com/Bluetwinklez/lantern-photo/releases) and check it against `SHA256SUMS.txt`.
 The builds are not code-signed, so Windows asks before running them.
 
+The app makes no network requests on its own. The update check is off by default; turn it on in
+Preferences › General › Automatically Check for Updates (one request to the GitHub release feed at
+launch), or run Help › Check for Updates when you want one.
+
 ## Tools
 
 <h4>🧰 71 tools</h4>
