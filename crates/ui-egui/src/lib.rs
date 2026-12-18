@@ -93,6 +93,8 @@ pub use state::{Tool, UiState};
 
 #[cfg(test)]
 mod paint_test_support;
+#[cfg(test)]
+mod banned_words_tests;
 
 mod app;
 mod input;

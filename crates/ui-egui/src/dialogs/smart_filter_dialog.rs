@@ -71,7 +71,7 @@ pub fn open(app: &mut LanternPhotoApp, layer: LayerId, index: usize) -> Result<D
     let title = Label::from(crate::i18n::fmt(tl!("Blending Options ({filter})"), &[("filter", name.as_str())]));
     let params = vec![
         blend_param("blend", tl!("Mode"), false, filter.blend),
-        Param::read_only_text("blendNote", "", tl!("Dissolve is approximated: it blends without Photoshop's dither."))
+        Param::read_only_text("blendNote", "", tl!("Dissolve is approximated: it blends without dithering."))
             .visible_when("blend", BlendMode::Dissolve.key().to_string()),
         Param::new("opacity", tl!("Opacity"), ParamKind::range(0.0, 100.0, 100.0, SliderScale::Linear)),
     ];

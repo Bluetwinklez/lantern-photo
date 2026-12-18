@@ -230,7 +230,7 @@ const KEY: &str = "layer.smartObjects.editSvg";
 /// Each choice with its id in the dialog's `editor` field and its label.
 const CHOICES: [(Editor, &str, &str); 4] = [
     (Editor::LanternVector, "lanternVector", "Lantern Vector"),
-    (Editor::Illustrator, "illustrator", "Adobe Illustrator"),
+    (Editor::Illustrator, "illustrator", "External vector editor"),
     (Editor::Program, "program", "Other application"),
     (Editor::Internal, "internal", "Lantern Photo (internal editor)"),
 ];

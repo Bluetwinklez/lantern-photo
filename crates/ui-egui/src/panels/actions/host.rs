@@ -55,7 +55,7 @@ impl ActionsHost for PhotoActions<'_> {
         } else if id == lantern_photo_engine::atn_cmds::PHOTOSHOP_STEP {
             // A step from a .atn file Lantern Photo can't play yet: its Photoshop name, marked.
             let name = params.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("?");
-            crate::i18n::fmt(tl!("{name} (Photoshop)"), &[("name", name)])
+            crate::i18n::fmt(tl!("{name} (imported action)"), &[("name", name)])
         } else {
             label_of(id)
         }

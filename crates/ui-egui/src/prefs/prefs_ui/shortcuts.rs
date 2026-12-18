@@ -184,7 +184,7 @@ pub(crate) fn queue_import(app: &mut LanternPhotoApp, text: String) {
 /// a pressed key that waits in its cell for Accept, with the instructions under the list while no
 /// cell is being edited (#14310), and a Match Case box beside Search (#14317).
 fn options() -> Options {
-    let kys = Format::new(KYS_FORMAT, "Photoshop Keyboard Shortcuts (.kys)", &["kys", "psp"]);
+    let kys = Format::new(KYS_FORMAT, "Keyboard Shortcuts (.kys)", &["kys", "psp"]);
     Options::default().with(|o| {
         o.title = Some(tl!("Keyboard Shortcuts and Menus").to_string());
         o.areas = Area::photoshop();

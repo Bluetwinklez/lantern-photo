@@ -447,7 +447,7 @@ pub fn advance_memory(app: &mut LanternPhotoApp) {
 /// family's prompt being open leaves it waiting: the next `take` pass tries again.
 fn show_memory(app: &mut LanternPhotoApp, prompt: &MemoryPrompt) {
     let shown = StandardPrompt::custom(memory_message(prompt))
-        .title(tl!("High Memory Photoshop Document"))
+        .title(tl!("High Memory Document"))
         .button(PromptChoice::Proceed, tl!("Open"))
         .button(PromptChoice::Cancel, tl!("Cancel"))
         .tag(MemoryTag { id: prompt.id });

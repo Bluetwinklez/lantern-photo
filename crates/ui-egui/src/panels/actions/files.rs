@@ -183,8 +183,8 @@ pub(super) fn save_dialog(app: &mut LanternPhotoApp, set: Option<String>) -> Res
             let note = crate::i18n::trn(
                 crate::i18n::current(),
                 skipped as u64,
-                "{n} step with no Photoshop equivalent left out",
-                "{n} steps with no Photoshop equivalent left out",
+                "{n} step with no action-file (.atn) equivalent left out",
+                "{n} steps with no action-file (.atn) equivalent left out",
             );
             let template = "{message} ({note})";
             crate::i18n::fmt(tl!(template), &[("message", &saved), ("note", &note)])

@@ -277,7 +277,7 @@ mod native {
             .rev()
             .find_map(|bundle| bundle_executable(&bundle).ok())
             .map(|(bundle, program)| Resolved { program, bundle: Some(bundle) })
-            .ok_or_else(|| format!("Illustrator was not found. Choose its application with {OTHER_APPLICATION}"))
+            .ok_or_else(|| format!("No external vector editor was found. Choose its application with {OTHER_APPLICATION}"))
     }
 
     /// Adobe installs `Adobe Illustrator <version>/Adobe Illustrator <version>.app` in
@@ -465,7 +465,7 @@ mod native {
                     .into_iter()
                     .rev()
                     .find_map(|path| validate_executable(&path).ok())
-                    .ok_or_else(|| format!("Illustrator was not found. Choose its executable with {OTHER_APPLICATION}"))
+                    .ok_or_else(|| format!("No external vector editor was found. Choose its executable with {OTHER_APPLICATION}"))
             }
         }
     }
@@ -1236,6 +1236,24 @@ mod native {
             assert!(!source.contains(concat!("Other ", "editor")), "errors must name the dialog's option");
             #[cfg(target_os = "linux")]
             assert!(resolve(ExternalSvgEditor::Illustrator).unwrap_err().contains(OTHER_APPLICATION));
+        }
+
+        #[test]
+        fn missing_editor_errors_avoid_banned_product_names() {
+            let source = include_str!("external_svg.rs");
+            for line in source.lines().filter(|line| line.contains("ok_or_else(")) {
+                let lower = line.to_ascii_lowercase();
+                for banned in [concat!("photo", "shop"), concat!("illus", "trator"), concat!("ado", "be")] {
+                    assert!(!lower.contains(banned), "error line `{line}` contains `{banned}`");
+                }
+            }
+            #[cfg(unix)]
+            {
+                let err = newest_illustrator(Path::new("/nonexistent/lantern-missing-applications")).unwrap_err();
+                let lower = err.to_ascii_lowercase();
+                assert!(!lower.contains(concat!("illus", "trator")), "{err}");
+                assert!(!lower.contains(concat!("ado", "be")), "{err}");
+            }
         }
 
         const EMPTY_SAVE: &str = "The edited SVG must contain between 1 byte and 16 MiB";
