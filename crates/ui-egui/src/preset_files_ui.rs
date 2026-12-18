@@ -52,7 +52,7 @@ pub fn import_brush_image(app: &mut LanternPhotoApp, name: &str, bytes: &[u8]) -
     let r = app.run("brush.presets.importImage", p)?;
     let preset = r.get("name").and_then(Value::as_str).unwrap_or_default();
     app.ui.status_error = false;
-    app.ui.status = format!("Imported brush {preset} from {file}");
+    app.ui.status = crate::i18n::fmt(tl!("Imported brush {preset} from {file}"), &[("preset", preset), ("file", &file)]);
     // Show it: Brush Settings › Brushes tab.
     let _ = show_panel(app, "brushes", Some(true));
     Ok(r)

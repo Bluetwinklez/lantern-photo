@@ -105,7 +105,7 @@ pub(crate) fn active_filter_target(app: &LanternPhotoApp) -> Result<(LayerId, Su
             && lantern_photo_engine::mask_view_cmds::current(st).is_none()
             && st.active_layer.and_then(|id| st.doc.layer(id)).is_some_and(|l| matches!(l.content, LayerContent::Smart(_)))
         {
-            return Err("Rasterize the layer before editing its colour channels".into());
+            return Err(tl!("Rasterize the layer before editing its colour channels").into());
         }
         let (layer, surface, _) = active_pixels(app)?;
         return Ok((layer, surface, Value::Null));
@@ -116,7 +116,7 @@ pub(crate) fn active_filter_target(app: &LanternPhotoApp) -> Result<(LayerId, Su
     if lantern_photo_engine::color_channels::explicit(&params, lantern_photo_engine::channel_cmds::color_count(&st.doc)).map_err(|e| e.to_string())?.is_some()
         && !matches!(st.doc.layer(layer).map(|l| &l.content), Some(LayerContent::Raster(_)))
     {
-        return Err("Rasterize the layer before editing its colour channels".into());
+        return Err(tl!("Rasterize the layer before editing its colour channels").into());
     }
     let surface = lantern_photo_engine::channel_cmds::read_target_surface(&st.doc, Some(layer), &params).map_err(|e| e.to_string())?.clone();
     Ok((layer, surface, target))

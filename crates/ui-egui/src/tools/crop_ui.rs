@@ -80,7 +80,7 @@ pub(crate) fn content_aware_unavailable(app: &LanternPhotoApp) -> Option<String>
         return Some(format!("Content-Aware Fill is unavailable with {} {kind} layer active", layer.content.article()));
     }
     (st.doc.is_background(layer.id) && st.doc.layer_count() > 1)
-        .then(|| "Content-Aware Fill is unavailable with the Background active while the document has other layers".to_string())
+        .then(|| tl!("Content-Aware Fill is unavailable with the Background active while the document has other layers").to_string())
 }
 
 /// The active document has no Background layer: Fill's first entry reads Transparent also with Delete Cropped Pixels

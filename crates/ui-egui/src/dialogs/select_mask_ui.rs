@@ -312,16 +312,16 @@ pub(crate) fn source(app: &LanternPhotoApp) -> Option<&PcSelectMaskSource> {
 pub fn open(app: &mut LanternPhotoApp) -> Result<DialogId, String> {
     // Opening again would drop the open workspace's work: edit it with `ui`, or cancel it.
     if app.framework.dialogs.is_open::<Hosted>() {
-        return Err("Select and Mask is already open".into());
+        return Err(tl!("Select and Mask is already open").into());
     }
     if let Some(Err(why)) = lantern_photo_engine::commands::find(CMD).map(|c| (c.enabled)(&app.session)) {
-        return Err(format!("Select and Mask needs a selection or a layer mask ({why})"));
+        return Err(crate::i18n::fmt(tl!("Select and Mask needs a selection or a layer mask ({why})"), &[("why", &why)]));
     }
     // A targeted layer mask is what is refined (Photoshop opens on it from the mask's thumbnail).
     let target_mask = app.layer_mask_targeted();
     let st = app.session.active().ok_or("no document")?;
     let document = st.doc.id;
-    let layer = st.active_layer.filter(|id| st.doc.layer(*id).is_some()).ok_or("Select and Mask needs an active layer")?;
+    let layer = st.active_layer.filter(|id| st.doc.layer(*id).is_some()).ok_or_else(|| tl!("Select and Mask needs an active layer").to_string())?;
     let size = [st.doc.size.width, st.doc.size.height];
     let subject = st.doc.name.clone();
     let mask_only = st.doc.selection.is_none() && st.doc.layer(layer).is_some_and(|l| l.mask.is_some());

@@ -114,13 +114,13 @@ pub(super) enum Entry {
 
 fn begin_with(app: &mut LanternPhotoApp, ctx: &egui::Context, entry: Entry) -> Result<(), String> {
     if app.transform_preparing.is_some() {
-        return Err("Free Transform is still preparing the layer".into());
+        return Err(tl!("Free Transform is still preparing the layer").into());
     }
     if let Some((params, path)) = crate::vector_ui::free_transform_path(app) {
         return begin_path(app, params, path);
     }
     if crate::canvas::multiple_color_target(app) {
-        return Err("Move and transforms on several colour channels are not implemented yet".into());
+        return Err(tl!("Move and transforms on several colour channels are not implemented yet").into());
     }
     if app.session.active().is_some_and(|st| lantern_photo_engine::float_cmds::floating(st).is_some()) {
         app.run("select.drop", json!({}))?;
@@ -151,12 +151,12 @@ fn begin_with(app: &mut LanternPhotoApp, ctx: &egui::Context, entry: Entry) -> R
         return Err(LOCKED.into());
     }
     if matches!(layer.content, LayerContent::Adjustment(_)) && layer.mask.is_none() {
-        return Err("Adjustment layers have nothing to transform".into());
+        return Err(tl!("Adjustment layers have nothing to transform").into());
     }
     // With a selection the box is the selection's (#5297).
     let b = lantern_photo_engine::transform_cmds::transform_frame(&doc, layer);
     if b.is_empty() {
-        return Err("Could not transform: the layer is empty".into());
+        return Err(tl!("Could not transform: the layer is empty").into());
     }
     if !frame_only {
         warn_smart_filters(app, ctx, &doc, &[id]);
@@ -202,10 +202,10 @@ fn begin_with(app: &mut LanternPhotoApp, ctx: &egui::Context, entry: Entry) -> R
     let selected = selected_now(app);
     let finish = move |app: &mut LanternPhotoApp, prepared: Prepared| -> Result<(), String> {
         let Some(revision) = app.session.active().filter(|st| Arc::ptr_eq(&st.doc, &doc) && st.active_layer == Some(id)).map(|st| st.revision) else {
-            return Err("Free Transform: the document changed while it was preparing".into());
+            return Err(tl!("Free Transform: the document changed while it was preparing").into());
         };
         if selected_now(app) != selected {
-            return Err("Free Transform: the layer selection changed while it was preparing".into());
+            return Err(tl!("Free Transform: the layer selection changed while it was preparing").into());
         }
         prepared.install(app, session, revision, selected);
         app.ui.transform = Some(transform);
@@ -240,7 +240,7 @@ fn begin_with(app: &mut LanternPhotoApp, ctx: &egui::Context, entry: Entry) -> R
         }
         // Ran inline after all (a session without workers).
         lantern_photo_engine::jobs::Started::Done(_) => {
-            let prepared = out.lock().ok().and_then(|mut o| o.take()).ok_or("Free Transform: nothing was prepared")?;
+            let prepared = out.lock().ok().and_then(|mut o| o.take()).ok_or_else(|| tl!("Free Transform: nothing was prepared").to_string())?;
             finish(app, prepared)
         }
     }
@@ -323,7 +323,7 @@ fn begin_several(app: &mut LanternPhotoApp, ctx: &egui::Context, doc: Arc<Docume
     let b = tc::transform_frame_of(&doc, &ids);
     let top = *ids.last().ok_or("no layer")?;
     if b.is_empty() {
-        return Err("Could not transform: the layers are empty".into());
+        return Err(tl!("Could not transform: the layers are empty").into());
     }
     warn_smart_filters(app, ctx, &doc, &ids);
     crate::type_tool::commit(app);
@@ -469,9 +469,9 @@ pub(crate) fn begin_content_aware(
     let (doc, revision) = (st.doc.clone(), st.revision);
     let id = st.active_layer.ok_or("no active layer")?;
     let layer = doc.layer(id).ok_or("no layer")?;
-    let surf = layer.surface().ok_or("Content-Aware Scale needs a pixel layer")?;
+    let surf = layer.surface().ok_or_else(|| tl!("Content-Aware Scale needs a pixel layer").to_string())?;
     if region.is_empty() {
-        return Err("Could not scale: the layer is empty".into());
+        return Err(tl!("Could not scale: the layer is empty").into());
     }
     crate::type_tool::commit(app);
     let rect = [region.x0 as f64, region.y0 as f64, region.x1 as f64, region.y1 as f64];

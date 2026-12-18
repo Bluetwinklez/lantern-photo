@@ -448,7 +448,10 @@ pub fn start_save(
     let st = app.session.active().ok_or("no document")?;
     if let Some(j) = app.session.job_on(st.doc.id) {
         // The engine's wording for a command refused while a job runs.
-        return Err(format!("“{}” is still running on this document; wait for it to finish or cancel it (Esc)", j.label));
+        return Err(crate::i18n::fmt(
+            tl!("“{label}” is still running on this document; wait for it to finish or cancel it (Esc)"),
+            &[("label", &j.label)],
+        ));
     }
     crate::app::ensure_memory_to_save(&st.doc, &path)?;
     let name = crate::file_open::display_name(&path);

@@ -114,10 +114,9 @@ fn save_failed(app: &mut LanternPhotoApp, error: &str) {
     if crate::notices::shown_titled(app, SAVE_FAILED_TITLE) {
         return;
     }
-    let template = "Couldn't save preferences: {error}. Retrying…";
-    app.ui.status = crate::i18n::fmt(tl!(template), &[("error", error)]);
+    app.ui.status = crate::i18n::fmt(tl!("Couldn't save preferences: {error}. Retrying…"), &[("error", error)]);
     app.ui.status_error = true;
-    let lines = vec![error.to_string(), "Lantern Photo keeps retrying; until a save succeeds, preference changes are lost when it closes.".into()];
+    let lines = vec![error.to_string(), tl!("Lantern Photo keeps retrying; until a save succeeds, preference changes are lost when it closes.").into()];
     crate::notices::post(app, SAVE_FAILED_TITLE, lines, lantern::theme::variant::Tone::Bad, None);
 }
 
@@ -127,8 +126,7 @@ fn saved(app: &mut LanternPhotoApp) {
         return;
     }
     crate::notices::remove_titled(app, SAVE_FAILED_TITLE);
-    let message = "Preferences saved";
-    app.ui.status = tl!(message).into();
+    app.ui.status = tl!("Preferences saved").into();
     app.ui.status_error = false;
 }
 

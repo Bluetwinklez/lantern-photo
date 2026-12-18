@@ -463,8 +463,7 @@ fn invoke_file_commands(app: &mut LanternPhotoApp, ctx: &egui::Context, id: &str
             #[cfg(target_arch = "wasm32")]
             {
                 let _ = app;
-                let message = "Open Recent is unavailable on the web";
-                Err(tl!(message).to_string())
+                Err(tl!("Open Recent is unavailable on the web").to_string())
             }
         }
         "file.saveAs" => {

@@ -10,12 +10,8 @@ use super::{
     preset_for_command, swap_mode_texels,
 };
 
-/// Undo and Redo while the commit runs in the background (Free Transform, or Warp).
-const STILL_APPLYING: &str = "Free Transform is still being applied";
-
-const STILL_WARPING: &str = "Warp is still being applied";
-
 /// A smart object's box that no longer maps its source anywhere.
+#[allow(dead_code)]
 pub(super) const DEGENERATE_BOX: &str = "The transform box is degenerate";
 
 /// Whether `layer` is a type layer with no Warp Text stored.
@@ -85,11 +81,11 @@ pub fn commit(app: &mut LanternPhotoApp) {
                 [at.x, at.y]
             });
             if mapped.iter().flatten().any(|v| !v.is_finite()) {
-                return keep_open(app, t, preview, DEGENERATE_BOX.into());
+                return keep_open(app, t, preview, tl!("The transform box is degenerate").into());
             }
             ([b.x0, b.y0, b.x1, b.y1], mapped)
         }
-        (Some(_), None) if warp.is_none() => return keep_open(app, t, preview, DEGENERATE_BOX.into()),
+        (Some(_), None) if warp.is_none() => return keep_open(app, t, preview, tl!("The transform box is degenerate").into()),
         _ => (rect, quad),
     };
     if t.selection {
@@ -550,18 +546,18 @@ fn box_command(id: &str) -> bool {
 pub fn intercept(app: &mut LanternPhotoApp, id: &str) -> Option<Result<serde_json::Value, String>> {
     let warping = app.ui.transform.as_ref()?.session.warp().is_some();
     if committing(app).is_some() {
-        return box_command(id).then(|| Err(if warping { STILL_WARPING } else { STILL_APPLYING }.into()));
+        return box_command(id).then(|| Err(if warping { tl!("Warp is still being applied") } else { tl!("Free Transform is still being applied") }.into()));
     }
     match id {
         "edit.undo" => Some(Ok(step(app, false))),
         "edit.redo" => Some(Ok(step(app, true))),
         "edit.toggleLastState" | "history.selectState" | "edit.contentAwareScale" | "edit.puppetWarp" | SAVE_FOR_WEB | COPY_CSS | SHARE_MENU | SHARE => {
-            Some(Err("Commit or cancel the transform first".into()))
+            Some(Err(tl!("Commit or cancel the transform first").into()))
         }
         _ => {
             let preset = preset_for_command(id)?;
             if warping {
-                return Some(Err("Commit or cancel the transform first".into()));
+                return Some(Err(tl!("Commit or cancel the transform first").into()));
             }
             let now = app.nudge_bundle.now;
             if let Some(t) = app.ui.transform.as_mut() {

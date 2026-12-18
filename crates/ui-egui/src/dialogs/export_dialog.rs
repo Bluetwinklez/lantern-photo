@@ -436,10 +436,10 @@ fn write_quick_pngs(app: &mut LanternPhotoApp, docs: &[Document], paths: impl In
             app.services.write.as_mut().ok_or("no writer configured")?
         };
         write(&path, &bytes)?;
-        crate::notices::io_warnings(app, &format!("Exported {}", crate::file_open::display_name(&path)), &warnings);
+        crate::notices::io_warnings(app, &crate::i18n::fmt(tl!("Exported {name}"), &[("name", &crate::file_open::display_name(&path))]), &warnings);
         exported.push(json!({"path": path, "bytes": bytes.len(), "warnings": warnings}));
     }
-    app.ui.status = format!("Exported {} PNG files", exported.len());
+    app.ui.status = crate::i18n::trn(crate::i18n::current(), exported.len() as u64, "Exported {n} PNG file", "Exported {n} PNG files");
     app.ui.status_error = false;
     Ok(json!({"files": exported}))
 }
@@ -1408,7 +1408,7 @@ pub fn share_supported() -> bool {
 pub fn share(app: &mut LanternPhotoApp) -> Result<Value, String> {
     // Checked first, so no file is written and no "Exported" shows where no window opens.
     if !share_supported() {
-        return Err("Share is only available on Windows for now".into());
+        return Err(tl!("Share is only available on Windows for now").into());
     }
     let name = app.session.active().ok_or("no document")?.doc.name.to_string();
     let stem = name.rsplit_once('.').map_or(name.as_str(), |(a, _)| a);

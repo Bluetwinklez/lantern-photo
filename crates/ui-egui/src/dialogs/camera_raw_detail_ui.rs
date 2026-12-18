@@ -307,7 +307,7 @@ impl DetailPreview {
         let whole = retones || lantern_photo_algo::camera_raw::region_needs_frame(&rest);
         let read = develop_read(self.area, rect, &rest, &DevelopInputs { pixel_scale: 1.0, ..*inputs });
         if pixels(read) > MAX_DEVELOP_PIXELS || (whole && pixels(self.area) > MAX_DEVELOP_PIXELS) {
-            self.error = Some("Full-resolution RAW Develop preview is limited to 64 megapixels; the proxy remains available".into());
+            self.error = Some(tl!("Full-resolution RAW Develop preview is limited to 64 megapixels; the proxy remains available").into());
             return;
         }
         let source = self.source.clone();
@@ -341,7 +341,7 @@ impl DetailPreview {
             let result = match result {
                 Ok(Some(tile)) => Ok((revision, tile)),
                 Ok(None) => return,
-                Err(_) => Err("RAW Develop detail preview failed; the proxy remains available".into()),
+                Err(_) => Err(tl!("RAW Develop detail preview failed; the proxy remains available").into()),
             };
             if !stale() {
                 let _ = tx.send(result);
@@ -359,7 +359,7 @@ impl DetailPreview {
             }) {
                 Ok(_) => self.pending = Some((revision, rect, rx, stop)),
                 Err(e) => {
-                    self.error = Some(format!("Cannot start RAW Develop preview: {e}"));
+                    self.error = Some(crate::i18n::fmt(tl!("Cannot start RAW Develop preview: {error}"), &[("error", &e.to_string())]));
                     self.failed_revision = Some(revision);
                 }
             }
@@ -370,7 +370,7 @@ impl DetailPreview {
             // instead of blocking its UI with the full-image engine pipeline.
             drop(work);
             drop(rx);
-            self.error = Some("Full-resolution filtered preview requires a native RAW Develop worker; the web preview keeps the proxy".into());
+            self.error = Some(tl!("Full-resolution filtered preview requires a native RAW Develop worker; the web preview keeps the proxy").into());
             self.failed_revision = Some(revision);
         }
     }

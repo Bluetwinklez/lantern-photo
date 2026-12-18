@@ -471,3 +471,102 @@ fn language_cache_separates_catalogs_and_keys() {
     with_language(second, || assert_eq!(cache.get_or_build(1, || t("All").to_owned()), "second"));
     with_language(first, || assert_eq!(cache.get_or_build(1, || "unexpected rebuild".to_owned()), "first"));
 }
+
+fn strip_cfg_test_modules(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut rest = source;
+    while let Some(at) = rest.find("#[cfg(test)]") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + "#[cfg(test)]".len()..];
+        if let Some(brace) = after.find('{') {
+            let semi = after.find(';');
+            if semi.is_some_and(|s| s < brace) {
+                rest = &after[semi.map_or(0, |s| s + 1)..];
+                continue;
+            }
+            let mut depth = 0usize;
+            let mut end = brace;
+            for (offset, ch) in after[brace..].char_indices() {
+                match ch {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            end = brace + offset + 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            rest = &after[end..];
+        } else {
+            rest = "";
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn raw_status_assignments(source: &str) -> Vec<(usize, String)> {
+    let code = strip_cfg_test_modules(source);
+    let mut hits = Vec::new();
+    for (idx, line) in code.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        let mut search = line;
+        while let Some(pos) = search.find("ui.status =") {
+            let rhs = search[pos + "ui.status =".len()..].trim_start();
+            if rhs.starts_with('"') || rhs.starts_with("format!(") {
+                hits.push((idx + 1, trimmed.to_owned()));
+            }
+            search = &search[pos + "ui.status =".len()..];
+        }
+    }
+    hits
+}
+
+fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) != Some("tests") {
+                collect_rs_files(&path, out);
+            }
+        } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+            let stem = path.file_stem().and_then(|n| n.to_str()).unwrap_or_default();
+            if stem != "tests" && !stem.ends_with("_tests") {
+                out.push(path);
+            }
+        }
+    }
+}
+
+#[test]
+fn status_lint_rejects_raw_literals() {
+    assert!(!raw_status_assignments("app.ui.status = \"hello\";").is_empty());
+    assert!(!raw_status_assignments("app.ui.status = \"hello\".into();").is_empty());
+    assert!(!raw_status_assignments("app.ui.status = format!(\"Exported {}\", n);").is_empty());
+    assert!(raw_status_assignments("app.ui.status = tl!(\"hello\").into();").is_empty());
+    assert!(raw_status_assignments("app.ui.status = crate::i18n::fmt(tl!(\"Saved {name}\"), &[(\"name\", p)]);").is_empty());
+}
+
+#[test]
+fn no_raw_ui_status_literals_in_ui_egui() {
+    let src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    collect_rs_files(&src_dir, &mut files);
+    files.sort();
+    assert!(!files.is_empty(), "expected Rust source files in {}", src_dir.display());
+    let mut violations = Vec::new();
+    for path in files {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        for (line, snippet) in raw_status_assignments(&text) {
+            violations.push(format!("{}:{line}: {snippet}", path.display()));
+        }
+    }
+    assert!(violations.is_empty(), "raw ui.status literals must be wrapped in tl!/trn/fmt:\n{}", violations.join("\n"));
+}

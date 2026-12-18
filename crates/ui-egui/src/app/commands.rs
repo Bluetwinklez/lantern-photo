@@ -223,8 +223,7 @@ impl LanternPhotoApp {
                     return Ok(serde_json::json!({"pasted": false}));
                 }
                 // Enabled on the strength of the OS clipboard, which held no image: a quiet no-op.
-                let message = "Nothing to paste: the clipboard holds no image";
-                self.ui.status = tl!(message).into();
+                self.ui.status = tl!("Nothing to paste: the clipboard holds no image").into();
                 self.ui.status_error = false;
                 return Ok(serde_json::json!({"pasted": false}));
             }

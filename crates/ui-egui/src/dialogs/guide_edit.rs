@@ -103,7 +103,7 @@ pub(crate) fn retryable(app: &LanternPhotoApp) -> bool {
 /// Validate changed parameters on a COW document, retaining the last valid preview on error.
 fn prepare(app: &LanternPhotoApp, draft: &mut Draft, values: &NewGuideValues) -> Result<(), String> {
     if stale(app, draft) {
-        return Err("The document or guide changed. Reopen Edit Selected Guides.".into());
+        return Err(tl!("The document or guide changed. Reopen Edit Selected Guides.").into());
     }
     let params = crate::new_guide_ui::params(values, Some(&draft.target));
     if draft.params.as_ref() == Some(&params) {

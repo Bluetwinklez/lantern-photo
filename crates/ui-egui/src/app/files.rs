@@ -223,7 +223,7 @@ impl LanternPhotoApp {
     /// which writes whichever file the action is played on, not as a Save As to a fixed path.
     pub(crate) fn save_dialog_flow(&mut self, path: Option<String>, choices: FormatChoices, plain_save: bool) -> Result<Value, String> {
         if self.smart_svg.modal_open() {
-            return Err("Answer Edit SVG Contents before starting a save".into());
+            return Err(tl!("Answer Edit SVG Contents before starting a save").into());
         }
         if self.save_options_open() {
             return Err(SAVE_OPTIONS_OPEN.into());
@@ -292,7 +292,7 @@ impl LanternPhotoApp {
     /// [`Self::save_as_with`] once the path is known.
     pub(crate) fn save_to(&mut self, path: String, choices: FormatChoices) -> Result<Value, String> {
         if self.smart_svg.modal_open() {
-            return Err("Answer Edit SVG Contents before starting a save".into());
+            return Err(tl!("Answer Edit SVG Contents before starting a save").into());
         }
         // An RGB Targa asks for its bits per pixel, a DDS texture for its compression, and a JPEG
         // for its quality and format, unless the caller chose them; the save continues from the
@@ -434,7 +434,7 @@ impl LanternPhotoApp {
         let (Some(folder), Some(ext)) =
             (params.get("folder").and_then(Value::as_str), params.get("extension").and_then(Value::as_str).filter(|e| !e.is_empty()))
         else {
-            return Err("Save As needs a `path`, or a `folder` and an `extension`".into());
+            return Err(tl!("Save As needs a `path`, or a `folder` and an `extension`").into());
         };
         let stem = self.own_file_stem().ok_or("no document")?;
         let name = format!("{stem}.{ext}");
@@ -508,9 +508,9 @@ impl LanternPhotoApp {
                         lantern_photo_formats::from_extension(&e).is_some_and(|f| f.capabilities().write == lantern_photo_formats::Availability::Available)
                     })
             };
-            let path = st.path.clone().filter(|p| lantern_photo_engine::file_cmds::holds_at(&st.doc, p) || flat_own(p)).ok_or(
-                "Save writes back only to the document's own PSD, PSB, Lantern Photo bundle or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image",
-            )?;
+            let path = st.path.clone().filter(|p| lantern_photo_engine::file_cmds::holds_at(&st.doc, p) || flat_own(p)).ok_or_else(|| {
+                tl!("Save writes back only to the document's own PSD, PSB, Lantern Photo bundle or OpenRaster file (OpenRaster only when it holds everything), or to its own flat file while the document is a single plain layer and the file held only that image").to_string()
+            })?;
             return self.save_in_place(path, choices);
         }
         if id == crate::export_dialog::COMMAND {
@@ -519,7 +519,7 @@ impl LanternPhotoApp {
         }
         let choices = FormatChoices::from_step(params, id)?;
         if id == "file.saveACopy" {
-            let path = params.get("path").and_then(Value::as_str).filter(|p| !p.is_empty()).ok_or("Save a Copy needs a `path`")?;
+            let path = params.get("path").and_then(Value::as_str).filter(|p| !p.is_empty()).ok_or_else(|| tl!("Save a Copy needs a `path`").to_string())?;
             // A copy: the document keeps its own file and unsaved state, as when recorded (#4373).
             let doc = self.session.active().ok_or("no document")?.doc.clone();
             return crate::view_cmds::write_copy(self, &doc, path, choices);
@@ -710,7 +710,7 @@ impl LanternPhotoApp {
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .map(|e| format!("{}: {}", e["asset"].as_str().unwrap_or("an asset"), e["error"].as_str().unwrap_or("the export failed")))
+                        .map(|e| format!("{}: {}", e["asset"].as_str().unwrap_or_else(|| tl!("an asset")), e["error"].as_str().unwrap_or_else(|| tl!("the export failed"))))
                         .collect();
                     let template = if asset_errors.is_empty() {
                         "Saved {path}; image assets: {n} in {dir}"
