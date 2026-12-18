@@ -1674,7 +1674,7 @@ fn save_types(suggested: &str) -> Vec<(String, Vec<String>)> {
 #[test]
 fn save_as_offers_only_writable_formats_including_ico() {
     // Layered formats, and PDF, are written by `lantern-photo-io`, not a codec.
-    let layered = ["psd", "psb", "lphoto", "ora", "pdf"];
+    let layered = ["psd", "psb", "lphoto", "pcraft", "ora", "pdf"];
     for (name, exts) in filters::SAVE_FILTERS {
         for ext in exts.iter().filter(|e| !layered.contains(e)) {
             let format = lantern_photo_codecs::from_extension(ext).unwrap_or_else(|| panic!("{name}: .{ext} is no known format"));
@@ -1693,7 +1693,7 @@ fn save_as_offers_only_writable_formats_including_ico() {
     assert_eq!(named("scans/image.pgm").as_deref(), Some("image.pnm"));
     assert_eq!(named("image.PFM").as_deref(), Some("image.pnm"));
     assert_eq!(named("scans/image.PCRAFT").as_deref(), Some("image.lphoto"));
-    assert_eq!(save_types("scans/image.PCRAFT")[0], ("Lantern Photo".into(), vec!["lphoto".into()]));
+    assert_eq!(save_types("scans/image.PCRAFT")[0], ("Lantern Photo".into(), vec!["lphoto".into(), "pcraft".into()]));
     assert_eq!(named("image.png").as_deref(), Some("image.png"));
     assert_eq!(named("Untitled-1").as_deref(), Some("Untitled-1"));
     assert_eq!(save_request("document", "scans/image.pgm", None).directory.as_deref(), Some(Path::new("scans")));
@@ -1734,6 +1734,12 @@ fn save_as_offers_only_writable_formats_including_ico() {
     assert!(hdr.bytes.starts_with(b"#?RADIANCE"), "a Radiance header");
     let err = lantern_photo_io::export(&doc(300), "icon.ico", &opts).map(|_| ()).unwrap_err().to_string();
     assert!(err.contains("256"), "{err}");
+}
+
+#[test]
+fn lantern_photo_save_type_lists_both_native_extensions() {
+    let request = save_request("document", "Untitled-1.psd", None);
+    assert!(request.filters.contains(&FileFilter::new("Lantern Photo", &["lphoto", "pcraft"])));
 }
 
 /// #4357's sibling: `.psb` is its own Save type. As an extension of the PSD type it was hidden, and

@@ -16,11 +16,12 @@ pub const COMMAND: &str = "edit.customizeSaveFormats";
 /// filter matching the suggested name's extension comes first, so a .lphoto document saves as
 /// .lphoto by default and everything else keeps defaulting to PSD. The PSD type takes `.psb` too:
 /// Windows adds the selected type's extension to a name whose extension isn't one of the type's,
-/// so `art.psb` typed under the PSD type would come back as `art.psb.psd`.
+/// so `art.psb` typed under the PSD type would come back as `art.psb.psd`. The Lantern Photo type
+/// likewise accepts a typed `.pcraft` extension and keeps `.lphoto` first for new names.
 pub const SAVE_FILTERS: &[(&str, &[&str])] = &[
     ("PSD Document", &["psd", "psb"]),
     ("PSB Large Document", &["psb"]),
-    ("Lantern Photo", &[EXTENSION]),
+    ("Lantern Photo", &[EXTENSION, LEGACY_EXTENSION]),
     ("Amiga IFF", &["iff"]),
     ("BMP", &["bmp", "dib"]),
     ("Cineon", &["cin"]),
