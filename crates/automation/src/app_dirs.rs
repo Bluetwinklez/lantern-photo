@@ -1,12 +1,11 @@
 // Modified from upstream by Bluetwinklez (renamed for Lantern); see NOTICE.
-//! Where Lantern Photo keeps its per-user data, resolved the same way by the desktop app and
-//! `lantern-photo-cli` (which finds the app's agent connection file there, see [`crate::agent_link`]).
+//! Where Lantern Photo and `lantern-photo-cli` keep settings and agent connection files.
 //!
 //! In order:
 //! 1. `LANTERN_PHOTO_CONFIG_DIR`, when set (tests, agents, custom setups).
 //! 2. **Portable mode** (#228): a marker file ([`PORTABLE_MARKERS`]) beside the executable puts
-//!    everything in `<exe dir>/LanternPhotoData`, so a portable copy on a USB stick leaves nothing in
-//!    `%APPDATA%`. The Windows portable zip ships with `portable.txt`; the MSI doesn't. If that
+//!    settings in `<exe dir>/LanternPhotoData`. Agent credentials stay in the user profile.
+//!    The Windows portable zip ships with `portable.txt`; the MSI doesn't. If that
 //!    folder can't be written (read-only medium, Program Files), the platform folder is used and
 //!    [`DataDir::warning`] says why.
 //! 3. The platform convention: macOS `~/Library/Application Support/Lantern Photo`, Windows
@@ -16,6 +15,8 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+
+use crate::{AutomationError, security};
 
 /// Files beside the executable that switch on portable mode (either one; contents are ignored).
 pub const PORTABLE_MARKERS: [&str; 2] = ["portable.txt", "Lantern Photo.portable"];
@@ -114,6 +115,60 @@ pub fn ensure_writable(dir: &Path) -> std::io::Result<()> {
 pub fn from_env() -> DataDir {
     let exe = std::env::current_exe().ok();
     resolve(|k| std::env::var_os(k), exe.as_deref().and_then(Path::parent))
+}
+
+/// The directory for the agent connection and token. Keep a separate pair for each settings
+/// directory so an installed and a portable copy can listen independently.
+pub fn agent_connection_dir(settings: &Path) -> Result<PathBuf, AutomationError> {
+    resolve_agent_connection_dir(settings, |key| std::env::var_os(key))
+}
+
+fn resolve_agent_connection_dir(settings: &Path, env: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, AutomationError> {
+    let missing_profile = || AutomationError::Io("cannot locate the local user profile for the agent connection".into());
+    let absolute_env = |key| env(key).map(PathBuf::from).filter(|p| p.is_absolute());
+    let profile = absolute_env(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok_or_else(missing_profile)?;
+    let data = if cfg!(windows) {
+        absolute_env("LOCALAPPDATA").ok_or_else(missing_profile)?.join("Lantern Photo")
+    } else {
+        platform_dir(&|key| if key == "XDG_CONFIG_HOME" { None } else { env(key) }).ok_or_else(missing_profile)?
+    };
+    let settings = security::canonical_location(settings).map_err(|e| AutomationError::Io(format!("{}: {e}", settings.display())))?;
+    // FNV-1a gives both executables the same directory name across builds. It identifies a
+    // settings directory within this user's profile and is independent of the authentication token.
+    let id = settings.as_os_str().as_encoded_bytes().iter().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
+    let dir = data.join("AgentConnections").join(format!("{id:016x}"));
+    let token = dir.join(lantern::automation::agents::TOKEN_FILE);
+    security::require_profile_location(&token, &profile)?;
+    security::validate_token_path(&token)?;
+    Ok(dir)
+}
+
+#[cfg(test)]
+#[test]
+fn portable_mode_resolves_the_token_path_under_the_user_profile() {
+    let fixture = std::env::temp_dir().join(format!("lantern-photo-portable-agent-{}", std::process::id()));
+    let profile = fixture.join("profile");
+    let exe = fixture.join("portable");
+    std::fs::create_dir_all(&profile).unwrap();
+    std::fs::create_dir_all(&exe).unwrap();
+    std::fs::write(exe.join(PORTABLE_MARKERS[0]), "").unwrap();
+    let env = |key: &str| match key {
+        "HOME" | "USERPROFILE" => Some(profile.clone().into_os_string()),
+        "LOCALAPPDATA" => Some(profile.join("AppData/Local").into_os_string()),
+        _ => None,
+    };
+    let data = resolve(env, Some(&exe));
+    assert_eq!(data.mode, Mode::Portable);
+    let portable_dir = data.dir.unwrap();
+    let token = resolve_agent_connection_dir(&portable_dir, env).unwrap().join(lantern::automation::agents::TOKEN_FILE);
+    assert!(token.starts_with(&profile));
+    assert!(!token.starts_with(&portable_dir));
+    assert!(security::require_profile_location(&portable_dir.join(lantern::automation::agents::TOKEN_FILE), &profile).is_err());
+    let other = resolve_agent_connection_dir(&fixture.join("other-settings"), env).unwrap();
+    assert_ne!(token.parent(), Some(other.as_path()));
+    std::fs::remove_dir_all(fixture).unwrap();
 }
 
 #[cfg(all(test, not(windows), not(target_os = "macos")))]

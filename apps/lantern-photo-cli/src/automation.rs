@@ -123,7 +123,8 @@ fn live_config(a: &McpArgs) -> Result<lantern_photo_automation::live::LiveConfig
     let dir = lantern_photo_automation::app_dirs::from_env()
         .dir
         .ok_or_else(|| other("can't find Lantern Photo's settings folder (no home folder; set LANTERN_PHOTO_CONFIG_DIR)"))?;
-    let mut config = lantern_photo_automation::live::LiveConfig::new(dir);
+    let connection_dir = lantern_photo_automation::app_dirs::agent_connection_dir(&dir)?;
+    let mut config = lantern_photo_automation::live::LiveConfig::new(dir, connection_dir);
     config.when_closed = a.when_closed;
     // As a headless `mcp` always did: folders that can't be opened stop the start, before the
     // server answers anything, rather than at the first call that would fall back to them.

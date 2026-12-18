@@ -845,7 +845,16 @@ fn main() -> eframe::Result {
                     lantern::automation::agents::AgentLink::from_launch(server)
                 } else {
                     app.services.agent_automation = Some(Box::new(services::agent_automation));
-                    lantern::automation::agents::AgentLink::new(services::config_dir(), lantern_photo_engine::build_info::long_version())
+                    let connection_dir = services::config_dir().and_then(|dir| {
+                        match lantern_photo_automation::app_dirs::agent_connection_dir(&dir) {
+                            Ok(dir) => Some(dir),
+                            Err(e) => {
+                                log::warn!("couldn't locate the agent connection directory: {e}");
+                                None
+                            }
+                        }
+                    });
+                    lantern::automation::agents::AgentLink::new(connection_dir, lantern_photo_engine::build_info::long_version())
                 };
                 app.services.agent_link = Some(link);
             }

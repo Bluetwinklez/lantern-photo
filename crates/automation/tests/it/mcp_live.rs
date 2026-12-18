@@ -145,7 +145,7 @@ fn quit(app: FakeApp) {
 }
 
 fn live(dir: &Path, when_closed: Option<WhenAppClosed>) -> LiveConfig {
-    let mut c = LiveConfig::new(dir.to_path_buf());
+    let mut c = LiveConfig::new(dir.to_path_buf(), dir.to_path_buf());
     c.when_closed = when_closed;
     c.launch_timeout = Duration::from_secs(10);
     // The machine's own Lantern and feature flags stay out of the tests: agents are
@@ -208,10 +208,14 @@ async fn agent_folders_names_the_open_windows_folders() {
     let default = dir.join("Agents").join("Lantern Photo");
     let own = dir.join("in");
     prefs(&dir, json!({"connectAgents": true, "whenAppClosed": "error", "readRoot": own.to_string_lossy()}));
-    let app = fake_app(&dir, "window");
+    let connection_dir = dir.join("agent-connection");
+    let app = fake_app(&connection_dir, "window");
     let mut config = live(&dir, None);
+    config.connection_dir = connection_dir;
     config.default_folder = Some(default.clone());
     let client = connect(LanternPhotoMcp::live(config)).await;
+    let window = answer(&call(&client, "ui_inspect", json!({})).await);
+    assert_eq!(window["app"], "window");
     let a = answer(&call(&client, "agent_folders", json!({})).await);
     assert_eq!(a, json!({"read_folder": shown(&own), "write_folder": shown(&default)}));
     client.cancel().await.unwrap();

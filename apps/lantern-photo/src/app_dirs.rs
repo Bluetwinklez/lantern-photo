@@ -6,8 +6,8 @@
 //! In order:
 //! 1. `LANTERN_PHOTO_CONFIG_DIR`, when set (tests, agents, custom setups).
 //! 2. **Portable mode** (#228): a marker file ([`PORTABLE_MARKERS`]) beside the executable puts
-//!    everything in `<exe dir>/LanternPhotoData`, so a portable copy on a USB stick leaves nothing in
-//!    `%APPDATA%`. The Windows portable zip ships with `portable.txt`; the MSI doesn't. If that
+//!    settings in `<exe dir>/LanternPhotoData`. Agent credentials stay in the user profile.
+//!    The Windows portable zip ships with `portable.txt`; the MSI doesn't. If that
 //!    folder can't be written (read-only medium, Program Files), the app warns and falls back.
 //! 3. The platform convention: macOS `~/Library/Application Support/Lantern Photo`, Windows
 //!    `%APPDATA%\Lantern Photo`, Linux `$XDG_CONFIG_HOME/lantern-photo` or `~/.config/lantern-photo`.

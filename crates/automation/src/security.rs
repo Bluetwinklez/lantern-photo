@@ -3,7 +3,7 @@
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -122,7 +122,96 @@ pub fn token_matches(expected: &str, supplied: &str) -> bool {
     expected.bytes().zip(supplied.bytes()).fold(0u8, |different, (a, b)| different | (a.to_ascii_lowercase() ^ b.to_ascii_lowercase())) == 0
 }
 
+/// Canonicalize a path that may not have been created yet. Resolve existing ancestors first,
+/// including junctions and symlinks, so a missing leaf cannot hide a redirect to a shared folder.
+pub(crate) fn canonical_location(path: &Path) -> std::io::Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    let mut existing = absolute.as_path();
+    loop {
+        match existing.canonicalize() {
+            Ok(mut canonical) => {
+                let suffix = absolute.strip_prefix(existing).map_err(std::io::Error::other)?;
+                if suffix.components().any(|part| part == std::path::Component::ParentDir) {
+                    return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "parent traversal through a missing directory"));
+                }
+                if !suffix.as_os_str().is_empty() {
+                    canonical.push(suffix);
+                }
+                return Ok(canonical);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // A dangling link is an existing entry and must not be treated as a missing path.
+                match std::fs::symlink_metadata(existing) {
+                    Err(meta) if meta.kind() == std::io::ErrorKind::NotFound => {}
+                    _ => return Err(e),
+                }
+                existing = existing.parent().ok_or(e)?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+pub(crate) fn require_profile_location(path: &Path, profile: &Path) -> Result<(), AutomationError> {
+    let canonical = canonical_location(path).map_err(|e| token_path_error(path, e))?;
+    let profile = profile.canonicalize().map_err(|e| token_path_error(profile, e))?;
+    #[cfg(windows)]
+    if !matches!(
+        profile.components().next(),
+        Some(std::path::Component::Prefix(p)) if matches!(p.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_))
+    ) {
+        return Err(token_path_error(path, "control token requires a local user profile"));
+    }
+    if !canonical.starts_with(&profile) {
+        return Err(token_path_error(path, "control token must be inside the local user profile"));
+    }
+    Ok(())
+}
+
+fn token_path_error(path: &Path, reason: impl std::fmt::Display) -> AutomationError {
+    AutomationError::Io(format!("{}: {reason}", path.display()))
+}
+
+fn validate_token_location(path: &Path) -> Result<(), AutomationError> {
+    #[cfg(windows)]
+    {
+        // Use the profile boundary because std cannot inspect Windows ACLs.
+        let profile = std::env::var_os("USERPROFILE").map(PathBuf::from).filter(|p| p.is_absolute());
+        let profile = profile.ok_or_else(|| token_path_error(path, "cannot locate the local user profile"))?;
+        require_profile_location(path, &profile)?;
+    }
+    validate_token_path(path)
+}
+
+pub(crate) fn validate_token_path(path: &Path) -> Result<(), AutomationError> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() => return Err(token_path_error(path, "control token path is not a regular file")),
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(token_path_error(path, e)),
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let canonical = canonical_location(path).map_err(|e| token_path_error(path, e))?;
+        for (depth, dir) in canonical.ancestors().skip(1).enumerate() {
+            let meta = match std::fs::metadata(dir) {
+                Ok(meta) => meta,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(token_path_error(dir, e)),
+            };
+            // A sticky ancestor such as /tmp protects an existing private child from replacement.
+            // The token itself must still be in a directory without group or other write access.
+            if meta.mode() & 0o022 != 0 && (depth == 0 || meta.mode() & 0o1000 == 0) {
+                return Err(token_path_error(dir, "control token directory is writable by group or others"));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn read_token_file(path: &Path) -> Result<String, AutomationError> {
+    validate_token_location(path)?;
     // Validate what we actually opened, not just the name: an existing control-token file must be
     // a regular file that no other local principal can read. A freshly created one is 0600
     // (`create_token_file`); an operator-supplied one is checked here so a group- or world-readable
@@ -150,9 +239,11 @@ fn read_token_file(path: &Path) -> Result<String, AutomationError> {
 }
 
 fn create_token_file(path: &Path, token: &str) -> Result<(), AutomationError> {
+    validate_token_location(path)?;
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| AutomationError::Io(format!("{}: {e}", parent.display())))?;
     }
+    validate_token_location(path)?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -165,9 +256,8 @@ fn create_token_file(path: &Path, token: &str) -> Result<(), AutomationError> {
 }
 
 /// Write a fresh token to `path`, replacing any earlier one (user-only on Unix), and return it.
-/// The desktop app rotates the agent-connection token this way each time it starts listening, so
-/// a token sent to a port another program took over after a crash stops working.
 pub fn replace_token_file(path: &Path) -> Result<String, AutomationError> {
+    validate_token_location(path)?;
     let token = generate_token()?;
     match std::fs::remove_file(path) {
         Ok(()) => {}
@@ -484,11 +574,12 @@ mod tests {
     /// #6425: the same for a token file whose contents are uppercase.
     #[test]
     fn an_uppercase_token_file_authenticates_its_exact_contents() {
-        let path = std::env::temp_dir().join(format!("lantern-photo-control-token-upper-{}-{}.txt", std::process::id(), generate_token().unwrap()));
+        let dir = std::env::temp_dir().join(format!("lantern-photo-control-token-upper-{}-{}", std::process::id(), generate_token().unwrap()));
+        let path = dir.join("token.txt");
         let contents = generate_token().unwrap().to_ascii_uppercase();
         create_token_file(&path, &contents).unwrap();
         let expected = server_token(None, Some(&path));
-        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
         let (reply, authenticated) = authentication_reply(&auth_line(&contents), &expected.unwrap());
         assert!(authenticated, "{reply}");
     }
@@ -510,12 +601,32 @@ mod tests {
 
     #[test]
     fn token_file_round_trips_between_server_and_client() {
-        let path = std::env::temp_dir().join(format!("lantern-photo-control-token-{}-{}.txt", std::process::id(), generate_token().unwrap()));
+        let dir = std::env::temp_dir().join(format!("lantern-photo-control-token-{}-{}", std::process::id(), generate_token().unwrap()));
+        let path = dir.join("token.txt");
         let server = server_token(None, Some(&path)).unwrap();
         let client = client_token(None, Some(&path)).unwrap();
         assert_eq!(server, client);
         assert!(token_matches(&server, &client));
-        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shared_token_directories_are_refused_before_reading_or_writing() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("lantern-photo-shared-token-{}", generate_token().unwrap()));
+        let path = dir.join("token.txt");
+        let token = generate_token().unwrap();
+        create_token_file(&path, &token).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(client_token(None, Some(&path)).is_err());
+        assert!(server_token(None, Some(&path)).is_err());
+        assert!(replace_token_file(&path).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap().trim(), token);
+        let missing = dir.join("missing.token");
+        assert!(server_token(None, Some(&missing)).is_err());
+        assert!(!missing.exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// A connected loopback pair: the accepted (server) end and the client end.

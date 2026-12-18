@@ -37,8 +37,10 @@ const APP_NAME: &str = "Lantern Photo";
 const APP_EXE: &str = "lantern-photo";
 
 pub struct LiveConfig {
-    /// The app's settings folder: connection file, token and preferences.
+    /// The app's settings folder, where preferences are read.
     pub config_dir: PathBuf,
+    /// Where the app publishes its agent connection and token.
+    pub connection_dir: PathBuf,
     /// Overrides the app's preference (`--when-closed`).
     pub when_closed: Option<WhenAppClosed>,
     /// The folders a headless session may use (`--automation-read-root`, repeatable, and
@@ -59,9 +61,10 @@ pub struct LiveConfig {
 }
 
 impl LiveConfig {
-    pub fn new(config_dir: PathBuf) -> Self {
+    pub fn new(config_dir: PathBuf, connection_dir: PathBuf) -> Self {
         LiveConfig {
             config_dir,
+            connection_dir,
             when_closed: None,
             read_roots: Vec::new(),
             write_root: None,
@@ -101,9 +104,21 @@ pub struct Live {
 
 impl Live {
     pub fn new(cfg: LiveConfig) -> Self {
-        let LiveConfig { config_dir, when_closed, read_roots, write_root, launch, launch_timeout, allowed, prepare_headless, default_folder } = cfg;
-        let consent = move |dir: &Path| {
-            let integrations = agent_link::read_integrations(dir);
+        let LiveConfig {
+            config_dir,
+            connection_dir,
+            when_closed,
+            read_roots,
+            write_root,
+            launch,
+            launch_timeout,
+            allowed,
+            prepare_headless,
+            default_folder,
+        } = cfg;
+        let settings_dir = config_dir.clone();
+        let consent = move |_: &Path| {
+            let integrations = agent_link::read_integrations(&settings_dir);
             Consent::new(allowed(&integrations), integrations.agents)
         };
         let connect = |w: &Window| BridgeClient::new(w.addr(), w.token.clone()).map(Arc::new).map_err(|e| e.to_string());
@@ -116,7 +131,7 @@ impl Live {
             }
             Ok(Arc::new(Mutex::new(session)))
         };
-        let mut shared = agents::LiveConfig::new(APP_NAME, config_dir.clone(), consent, connect, headless);
+        let mut shared = agents::LiveConfig::new(APP_NAME, connection_dir, consent, connect, headless);
         shared.when_closed = when_closed;
         shared.read_roots = read_roots;
         shared.write_root = write_root;
