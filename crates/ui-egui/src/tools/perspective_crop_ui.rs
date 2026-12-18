@@ -307,8 +307,7 @@ pub fn apply(app: &mut LanternPhotoApp) {
             if let Some(message) = error_alert(&err) {
                 refuse(app, message);
             }
-            app.ui.status = err.to_string();
-            app.ui.status_error = true;
+            app.report_command_failure(&err);
         }
     }
 }

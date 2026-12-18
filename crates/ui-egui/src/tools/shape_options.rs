@@ -339,8 +339,7 @@ fn line_size_fields(app: &mut LanternPhotoApp, ui: &mut egui::Ui, tool: Tool, ta
             }
             let key = crate::history_keys::coalesce(&format!("line-size-{doc:?}-{}-{axis}", layer.0), event);
             if let Err(e) = app.run("shape.edit", json!({"layer": layer.0, "transform": m.m, "coalesce": key})) {
-                app.ui.status = e;
-                app.ui.status_error = true;
+                app.report_command_failure(&e);
             }
             // The first value applied changes the line: later events of this pass would scale from stale sizes.
             return alert;
@@ -475,8 +474,7 @@ pub(crate) fn options_bar(app: &mut LanternPhotoApp, ui: &mut egui::Ui, tool: To
             let key = crate::history_keys::coalesce(&format!("shape-options-{:?}-{}-{}", s.doc, s.layer.0, field_of(change)), event);
             p["coalesce"] = json!(key);
             if let Err(e) = app.run("shape.edit", p) {
-                app.ui.status = e;
-                app.ui.status_error = true;
+                app.report_command_failure(&e);
                 applied = false;
             }
         }

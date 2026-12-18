@@ -336,7 +336,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         (st.doc.mode, st.doc.depth)
     };
     if mode == ColorMode::Indexed {
-        return Err(EngineError::Other(INDEXED_ALERT.into()));
+        return Err(EngineError::message("error.adjustment_brush_indexed", INDEXED_ALERT));
     }
     let kind = kind_param(p)?;
     if MISSING.contains(&kind) {

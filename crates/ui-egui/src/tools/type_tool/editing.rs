@@ -173,8 +173,7 @@ fn set_style(app: &mut LanternPhotoApp, ed: &TextEdit, range: (usize, usize), mu
     p["range"] = json!([range.0, range.1]);
     p["coalesce"] = json!(if own_step { session_step_key(app, &ed.session) } else { ed.session.clone() });
     if let Err(e) = app.run("type.setStyle", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

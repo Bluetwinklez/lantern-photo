@@ -177,7 +177,7 @@ fn plan(s: &Session, p: &Value) -> Result<Plan> {
     };
     let (dx, dy) = offset(CMD, p)?;
     let id = target_layer(s, p)?;
-    let d = s.active().ok_or(EngineError::Other("no document open".into()))?;
+    let d = s.active().ok_or(EngineError::message("error.no_document_open", "no document open"))?;
     let canvas = d.doc.bounds();
     let sel = d.doc.selection.as_ref().ok_or_else(|| bad(CMD, "select the area to patch first"))?;
     let area = selection_area(sel, canvas);
@@ -298,7 +298,7 @@ pub fn preview(s: &Session, p: &Value, max_cells: u64, min_step: u32) -> Result<
     let captured = crate::channel_cmds::inject_target(s, CMD, p.clone());
     let p = &captured;
     let plan = plan(s, p)?;
-    let d = s.active().ok_or(EngineError::Other("no document open".into()))?;
+    let d = s.active().ok_or(EngineError::message("error.no_document_open", "no document open"))?;
     let pixels = u64::from(plan.area.width() + 4) * u64::from(plan.area.height() + 4);
     // Smallest step whose grid fits `max_cells`: step² · cells ≥ pixels.
     let need = (pixels as f64 / max_cells.max(1) as f64).sqrt().ceil() as usize;

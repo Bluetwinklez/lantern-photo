@@ -195,7 +195,11 @@ pub(crate) fn place_copy(doc: &mut Document, id: LayerId) -> Result<(i32, i32)> 
     }
     let fits = x.checked_add(w).is_some_and(|x1| x1 <= i64::from(i32::MAX));
     let dx = i32::try_from(x - i64::from(r.x0)).ok().filter(|_| fits).ok_or_else(|| {
-        EngineError::Other(format!("no room for a copy of artboard \"{name}\" right of it; duplicate it in place (\"inPlace\": true) and move it"))
+        EngineError::message_with(
+            "error.core.artboard_cmds.no_room_for_a_copy_of_artboard_name_right",
+            "no room for a copy of artboard \"{name}\" right of it; duplicate it in place (\"inPlace\": true) and move it",
+            [("name", name.to_string())],
+        )
     })?;
     // Grow the canvas first, so shapes on the board re-render uncut where they land.
     let x1 = i64::from(doc.size.width).max(x + w);
@@ -560,7 +564,10 @@ fn artboard_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let (gid, rect, shift) = s.edit("New Artboard From Layers", |doc, active| {
         let ids = crate::layer_multi_cmds::top_level(doc, &sel);
         if ids.is_empty() || ids.iter().any(|id| doc.artboard_of(*id).is_some()) {
-            return Err(EngineError::Other("select layers that are not in an artboard".into()));
+            return Err(EngineError::message(
+                "error.core.artboard_cmds.select_layers_that_are_not_in_an_artboard",
+                "select layers that are not in an artboard",
+            ));
         }
         let mut children = Vec::with_capacity(ids.len());
         for id in &ids {
@@ -759,7 +766,7 @@ fn add_beside(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn clear_artboard_guides(s: &mut Session) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let id = active_artboard(s).ok_or(EngineError::Other("no artboard selected".into()))?;
+    let id = active_artboard(s).ok_or(EngineError::message("error.core.artboard_cmds.no_artboard_selected", "no artboard selected"))?;
     let r = d.doc.layer(id).and_then(Layer::artboard).map(|a| a.rect).ok_or(EngineError::NoLayer(id))?;
     let inside_x = |x: &f64| *x > f64::from(r.x0) && *x < f64::from(r.x1);
     let inside_y = |y: &f64| *y > f64::from(r.y0) && *y < f64::from(r.y1);
@@ -1333,7 +1340,11 @@ fn jpeg_page_masked(one: &Document, quality: Option<f64>, zip: bool, masked: boo
         // Lossless (#13651): the exact 8-bit RGB samples, alpha dropped, Flate-compressed.
         let rgb: Vec<u8> = surf.to_interleaved(one.bounds()).as_chunks::<4>().0.iter().flat_map(|&[r, g, b, _]| [r, g, b]).collect();
         let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-        let data = std::io::Write::write_all(&mut z, &rgb).and_then(|()| z.finish()).map_err(|e| EngineError::Other(format!("compressing a PDF page: {e}")))?;
+        let data = std::io::Write::write_all(&mut z, &rgb).and_then(|()| z.finish()).map_err(|e| EngineError::message_with(
+            "error.core.artboard_cmds.compressing_a_pdf_page_e",
+            "compressing a PDF page: {e}",
+            [("e", e.to_string())],
+        ))?;
         return Ok((data, mask));
     }
     flat.layers.push(Layer::new("Background", LayerContent::Raster(surf)));
@@ -1450,7 +1461,11 @@ fn soft_mask(px: &[[f32; 4]]) -> Result<Option<Vec<u8>>> {
     if alpha.iter().all(|a| *a == 255) {
         return Ok(None);
     }
-    let failed = |e: std::io::Error| EngineError::Other(format!("Artboards to PDF: soft mask: {e}"));
+    let failed = |e: std::io::Error| EngineError::message_with(
+        "error.core.artboard_cmds.artboards_to_pdf_soft_mask_e",
+        "Artboards to PDF: soft mask: {e}",
+        [("e", e.to_string())],
+    );
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
     std::io::Write::write_all(&mut z, &alpha).map_err(failed)?;
     Ok(Some(z.finish().map_err(failed)?))

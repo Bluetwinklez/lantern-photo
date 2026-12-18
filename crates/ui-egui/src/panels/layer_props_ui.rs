@@ -100,8 +100,7 @@ fn box_size(row: &TransformRow) -> (f64, f64) {
 /// Runs a command; a refusal goes to the status line.
 fn run(app: &mut LanternPhotoApp, id: &str, params: Value) {
     if let Err(e) = app.run(id, params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

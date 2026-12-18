@@ -92,14 +92,14 @@ pub(super) fn reverse(s: &mut Session) -> Result<Value> {
         let background = crate::background_cmds::background_id(doc);
         let ids = top_level(doc, &sel);
         if ids.len() < 2 {
-            return Err(EngineError::Other("select two or more layers to reverse".into()));
+            return Err(EngineError::message("error.core.structure.select_two_or_more_layers_to_reverse", "select two or more layers to reverse"));
         }
         let paths: Vec<Vec<usize>> = ids.iter().map(|id| doc.path_of(*id).ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
         let layers: Vec<Layer> = ids.iter().map(|id| doc.layer(*id).cloned().ok_or(EngineError::NoLayer(*id))).collect::<Result<_>>()?;
         // Slots are disjoint (no layer is nested in another), so writing whole layers back to the
         // same paths never shifts another slot.
         for (path, l) in paths.iter().zip(layers.into_iter().rev()) {
-            *doc.layer_at_mut(path).ok_or_else(|| EngineError::Other("layer tree changed".into()))? = l;
+            *doc.layer_at_mut(path).ok_or_else(|| EngineError::message("error.core.structure.layer_tree_changed", "layer tree changed"))? = l;
         }
         crate::background_cmds::keep_background_at_bottom(background, doc)
     })?;
@@ -153,7 +153,7 @@ pub(super) fn group_from_layers(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     if ids.iter().any(|id| doc.is_background(*id)) {
-        return Err(EngineError::Other("the Background layer can't go into a group".into()));
+        return Err(EngineError::message("error.core.structure.the_background_layer_cant_go_into_a_group", "the Background layer can't go into a group"));
     }
     group_layers_with(s, p, &ids, true)
 }
@@ -172,7 +172,7 @@ pub fn group_layers(s: &mut Session, p: &Value) -> Result<Value> {
 /// options in the same history step.
 fn group_layers_with(s: &mut Session, p: &Value, ids: &[LayerId], from_layers: bool) -> Result<Value> {
     if ids.is_empty() {
-        return Err(EngineError::Other("no layer selected".into()));
+        return Err(EngineError::message("error.no_layer_selected", "no layer selected"));
     }
     let opts = crate::group_options::GroupOptions::parse("layer.groupLayers", p)?;
     // Both commands open the group when it holds one layer or group (#18492).
@@ -195,7 +195,7 @@ fn group_layers_with(s: &mut Session, p: &Value, ids: &[LayerId], from_layers: b
             .collect();
         // Artboards stay at the top level: inside a group they would stop being boards.
         if ids.iter().any(|id| doc.layer(*id).is_some_and(|l| l.artboard().is_some())) {
-            return Err(EngineError::Other("artboards can't go into a group".into()));
+            return Err(EngineError::message("error.core.structure.artboards_cant_go_into_a_group", "artboards can't go into a group"));
         }
         let top = *ids.last().ok_or(EngineError::NoLayer(LayerId(0)))?;
         let mut carried_locks = HashMap::new();
@@ -263,13 +263,16 @@ pub(super) fn merge_layers(s: &mut Session) -> Result<Value> {
     }
     let mid = s.edit("Merge Layers", |doc, active| {
         let ids = top_level(doc, &sel);
-        let lowest_id = *ids.first().ok_or_else(|| EngineError::Other("Merge Layers needs two or more layers".into()))?;
+        let lowest_id = *ids.first().ok_or_else(|| EngineError::message(
+            "error.merge_layers_needs_two_or_more_layers",
+            "Merge Layers needs two or more layers",
+        ))?;
         let is_background = doc.is_background(lowest_id);
 
         let mut solo = doc.clone();
         solo.layers = ids.iter().filter_map(|id| doc.layer(*id)).filter(|l| l.visible).cloned().collect();
         if solo.layers.is_empty() {
-            return Err(EngineError::Other("the selected layers are all hidden".into()));
+            return Err(EngineError::message("error.the_selected_layers_are_all_hidden", "the selected layers are all hidden"));
         }
 
         if is_background {
@@ -289,7 +292,10 @@ pub(super) fn merge_layers(s: &mut Session) -> Result<Value> {
             *active = Some(lowest_id);
             Ok(lowest_id)
         } else {
-            let top_id = *ids.last().ok_or_else(|| EngineError::Other("Merge Layers needs two or more layers".into()))?;
+            let top_id = *ids.last().ok_or_else(|| EngineError::message(
+                "error.merge_layers_needs_two_or_more_layers",
+                "Merge Layers needs two or more layers",
+            ))?;
             let top = doc.layer(top_id).ok_or(EngineError::NoLayer(top_id))?.clone();
             let fmt = doc.pixel_format();
             let fmt = PixelFormat::new(fmt.mode, fmt.sample, true);
@@ -421,7 +427,7 @@ pub fn delete_selected(s: &mut Session) -> Result<Value> {
         }
         crate::clip_group::settle(doc, &[], &before, false);
         if doc.layers.is_empty() {
-            return Err(EngineError::Other("a document must keep at least one layer".into()));
+            return Err(EngineError::message("error.a_document_must_keep_at_least_one_layer", "a document must keep at least one layer"));
         }
         *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());
         Ok(())
@@ -554,7 +560,10 @@ fn relink_copy_set(doc: &mut Document, copies: &[LayerId]) -> Result<()> {
         let members: Vec<LayerId> = linked.iter().filter(|(_, g)| *g == group).map(|(id, _)| *id).collect();
         // The id is picked after the previous group's copies took theirs, so no two share one.
         let fresh =
-            if members.len() < 2 { None } else { Some(doc.unused_link_group().ok_or_else(|| EngineError::Other("no free link group id is left".into()))?) };
+            if members.len() < 2 { None } else { Some(doc.unused_link_group().ok_or_else(|| EngineError::message(
+                "error.core.structure.no_free_link_group_id_is_left",
+                "no free link group id is left",
+            ))?) };
         for id in members {
             if let Some(l) = doc.layer_mut(id) {
                 l.link_group = fresh;

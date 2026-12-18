@@ -46,7 +46,7 @@ fn bake_one(s: &mut Session, id: LayerId, key: &str) -> Result<bool> {
     let r = s.edit("Rasterize Layer Style", |doc, _| {
         let l = doc.layer(id).cloned().ok_or(EngineError::NoLayer(id))?;
         if !matches!(l.content, LayerContent::Raster(_)) {
-            return Err(EngineError::Other("the layer could not be rasterized".into()));
+            return Err(EngineError::message("error.vector.rasterize_style_cmds.the_layer_could_not_be_rasterized", "the layer could not be rasterized"));
         }
         let canvas = doc.bounds();
         let fmt = doc.pixel_format();

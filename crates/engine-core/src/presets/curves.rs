@@ -129,7 +129,11 @@ fn normalized(curves: &Value) -> Result<Value> {
 /// The preset as file bytes.
 pub fn to_bytes(preset: &CurvePreset) -> Result<Vec<u8>> {
     let file = File { version: VERSION, name: Some(preset.name.clone()), curves: preset.curves.clone() };
-    serde_json::to_vec_pretty(&file).map_err(|e| EngineError::Other(format!("cannot write the curve preset: {e}")))
+    serde_json::to_vec_pretty(&file).map_err(|e| EngineError::message_with(
+        "error.core.curves.cannot_write_the_curve_preset_e",
+        "cannot write the curve preset: {e}",
+        [("e", e.to_string())],
+    ))
 }
 
 /// How far apart two inputs may be and still be the same end of a curve's range. These are numbers

@@ -28,8 +28,9 @@ pub(crate) fn background_id(doc: &Document) -> Option<LayerId> {
 /// `Err` leaves the document and history untouched.
 pub(crate) fn keep_background_at_bottom(bg: Option<LayerId>, doc: &Document) -> Result<()> {
     match bg {
-        Some(id) if doc.layers.first().map(|l| l.id) != Some(id) => Err(EngineError::Other(
-            "the Background layer stays at the bottom of the stack (Layer › New › Layer from Background makes it a normal layer)".into(),
+        Some(id) if doc.layers.first().map(|l| l.id) != Some(id) => Err(EngineError::message(
+            "error.core.background_cmds.the_background_layer_stays_at_the_bottom_of_the",
+            "the Background layer stays at the bottom of the stack (Layer › New › Layer from Background makes it a normal layer)",
         )),
         _ => Ok(()),
     }
@@ -126,7 +127,10 @@ fn background_from_layer(s: &mut Session, p: &Value) -> Result<Value> {
     // The reference names the state "Convert to Background" however the command runs (#17305).
     s.edit("Convert to Background", |doc, active| {
         if background_id(doc).is_some() {
-            return Err(EngineError::Other("the document already has a Background layer".into()));
+            return Err(EngineError::message(
+                "error.core.background_cmds.the_document_already_has_a_background_layer",
+                "the document already has a Background layer",
+            ));
         }
         let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
         convertible(l).map_err(EngineError::Other)?;

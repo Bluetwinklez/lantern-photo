@@ -369,7 +369,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
     if st.doc.mode == ColorMode::Bitmap {
-        return Err(EngineError::Other(BITMAP_REFUSAL.into()));
+        return Err(EngineError::message("error.selection_brush_bitmap", BITMAP_REFUSAL));
     }
     let canvas = st.doc.bounds();
     let pts = points(p)?;

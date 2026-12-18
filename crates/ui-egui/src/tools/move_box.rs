@@ -77,8 +77,7 @@ pub(crate) fn release(app: &mut LanternPhotoApp, p: [f64; 2]) -> bool {
         "moveAutoSelect": b.move_auto_select, "clearOnEmpty": b.clear_on_empty,
     });
     if let Err(e) = app.run("layer.selectInRect", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     true
 }

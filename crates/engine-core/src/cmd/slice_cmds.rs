@@ -24,7 +24,7 @@ fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
 }
 
 fn exhausted_id() -> EngineError {
-    EngineError::Other("slice id space exhausted".into())
+    EngineError::message("error.core.slice_cmds.slice_id_space_exhausted", "slice id space exhausted")
 }
 
 // ---------- predicates ----------
@@ -314,7 +314,10 @@ fn from_guides(s: &mut Session) -> Result<Value> {
     xs.extend(d.doc.guides.vertical.iter().map(|g| g.round() as i32).filter(|x| *x > b.x0 && *x < b.x1));
     ys.extend(d.doc.guides.horizontal.iter().map(|g| g.round() as i32).filter(|y| *y > b.y0 && *y < b.y1));
     if xs.len() == 2 && ys.len() == 2 {
-        return Err(EngineError::Other("the document has no guides inside the canvas".into()));
+        return Err(EngineError::message(
+            "error.core.slice_cmds.the_document_has_no_guides_inside_the_canvas",
+            "the document has no guides inside the canvas",
+        ));
     }
     xs.sort_unstable();
     xs.dedup();
@@ -549,7 +552,10 @@ fn layer_based(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let rect = layer_bounds(l);
     if rect.is_empty() {
-        return Err(EngineError::Other("Could not create a layer based slice because the layer is empty".into()));
+        return Err(EngineError::message(
+            "error.core.slice_cmds.could_not_create_a_layer_based_slice_because_the",
+            "Could not create a layer based slice because the layer is empty",
+        ));
     }
     let id = s.edit("New Layer Based Slice", |doc, _| {
         let id = doc.slices.next_id().ok_or_else(exhausted_id)?;

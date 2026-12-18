@@ -260,7 +260,7 @@ pub(crate) fn admit_quick_mask(s: &Session, id: &str, p: &Value) -> Result<()> {
         && p.get("on").and_then(Value::as_bool).unwrap_or(true)
         && s.active().is_some_and(|st| st.doc.mode == ColorMode::Bitmap && st.doc.quick_mask.is_none())
     {
-        return Err(EngineError::Other(BITMAP_QUICK_MASK_REFUSAL.into()));
+        return Err(EngineError::message("error.quick_mask_no_channels", BITMAP_QUICK_MASK_REFUSAL));
     }
     Ok(())
 }

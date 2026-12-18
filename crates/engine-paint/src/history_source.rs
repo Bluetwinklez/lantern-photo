@@ -40,7 +40,10 @@ pub enum SourceRefusal {
 /// that is gone are errors, the two refusals the tools word themselves are the inner `Err`.
 pub fn checked_source(st: &DocState, p: &Value, cmd: &str) -> Result<std::result::Result<Arc<Document>, SourceRefusal>> {
     let doc = match history_source_cmds::parse(st, p, cmd)? {
-        Some(src) => history_source_cmds::source_of(st, src).ok_or_else(|| EngineError::Other("that history state or snapshot is gone".into()))?,
+        Some(src) => history_source_cmds::source_of(st, src).ok_or_else(|| EngineError::message(
+            "error.paint.history_source.that_history_state_or_snapshot_is_gone",
+            "that history state or snapshot is gone",
+        ))?,
         None => match history_source_cmds::source(st).and_then(|src| history_source_cmds::source_of(st, src)) {
             Some(doc) => doc,
             None => return Ok(Err(SourceRefusal::NoSource)),
@@ -82,10 +85,16 @@ pub fn refuse_other_format(st: &DocState, source: &Document) -> Result<()> {
     let rgb_to_gray = source.mode == ColorMode::Rgb && st.doc.mode == ColorMode::Grayscale && !depth_differs;
     let into_indexed_or_bitmap = mode_differs && matches!(st.doc.mode, ColorMode::Indexed | ColorMode::Bitmap);
     if rgb_to_gray || into_indexed_or_bitmap {
-        return Err(EngineError::Other("Could not use the history brush because the current color mode does not match that of the history state.".into()));
+        return Err(EngineError::message(
+            "error.paint.history_source.could_not_use_the_history_brush_because_the_current",
+            "Could not use the history brush because the current color mode does not match that of the history state.",
+        ));
     }
     if depth_differs && !mode_differs {
-        return Err(EngineError::Other("Could not use the history brush because the current bit depth does not match that of the history state.".into()));
+        return Err(EngineError::message(
+            "error.paint.history_source.could_not_use_the_history_brush_because_the_current_2",
+            "Could not use the history brush because the current bit depth does not match that of the history state.",
+        ));
     }
     Ok(())
 }

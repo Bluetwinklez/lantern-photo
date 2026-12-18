@@ -38,7 +38,7 @@ pub(super) fn vector_mask_add(s: &mut Session, p: &Value, from_path: bool) -> Re
             let name = p.get("name").and_then(Value::as_str);
             // Never fall back to the layer's own path here.
             if is_work(name) {
-                s.active().and_then(|d| d.doc.work_path.clone()).ok_or_else(|| EngineError::Other("no work path".into()))?
+                s.active().and_then(|d| d.doc.work_path.clone()).ok_or_else(|| EngineError::message("error.no_work_path", "no work path"))?
             } else {
                 resolve_path(s, name)?
             }
@@ -52,7 +52,10 @@ pub(super) fn vector_mask_add(s: &mut Session, p: &Value, from_path: bool) -> Re
         let locked = doc.effective_locks(id).all;
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         if matches!(l.content, LayerContent::Shape(_)) {
-            return Err(EngineError::Other("a shape layer's path is already its vector mask".into()));
+            return Err(EngineError::message(
+                "error.core.vector_mask.a_shape_layers_path_is_already_its_vector_mask",
+                "a shape layer's path is already its vector mask",
+            ));
         }
         if locked {
             return Err(EngineError::Other(format!("layer \"{}\" is locked", l.name)));
@@ -114,7 +117,7 @@ fn edit_vector_mask(s: &mut Session, p: &Value, label: &str) -> Result<Value> {
     }
     s.edit(label, |doc, _| {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        let vm = l.vector_mask.as_mut().ok_or_else(|| EngineError::Other("layer has no vector mask".into()))?;
+        let vm = l.vector_mask.as_mut().ok_or_else(|| EngineError::message("error.layer_has_no_vector_mask", "layer has no vector mask"))?;
         if let Some(pth) = path {
             vm.path = pth;
         }
@@ -205,7 +208,7 @@ pub(super) fn vector_mask_delete(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_id(s, p)?;
     s.edit("Delete Vector Mask", |doc, _| {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        l.vector_mask.take().map(|_| ()).ok_or_else(|| EngineError::Other("layer has no vector mask".into()))
+        l.vector_mask.take().map(|_| ()).ok_or_else(|| EngineError::message("error.layer_has_no_vector_mask", "layer has no vector mask"))
     })?;
     Ok(Value::Null)
 }
@@ -224,7 +227,7 @@ pub(super) fn vector_mask_rasterize(s: &mut Session, p: &Value) -> Result<Value>
             && (l.vector_mask.as_ref().is_some_and(|v| feather_sigma(v.feather) > 0.0)
                 || l.mask.as_ref().is_some_and(|m| m.enabled && (feather_sigma(m.feather) > 0.0 || m.density < 1.0)));
         let shown = if soft { combined_mask(l, area) } else { None };
-        let vm = l.vector_mask.take().ok_or_else(|| EngineError::Other("layer has no vector mask".into()))?;
+        let vm = l.vector_mask.take().ok_or_else(|| EngineError::message("error.layer_has_no_vector_mask", "layer has no vector mask"))?;
         let mut mask = l.mask.take().unwrap_or_else(|| {
             let mut m = lantern_photo_doc::LayerMask::reveal_all();
             m.surface =
@@ -267,7 +270,10 @@ pub(super) fn toggle_vector_mask(s: &mut Session, p: &Value, key: &str) -> Resul
     let id = layer_id(s, p)?;
     let cur = {
         let d = s.active().ok_or(EngineError::NoDocument)?;
-        let vm = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?.vector_mask.as_ref().ok_or_else(|| EngineError::Other("layer has no vector mask".into()))?;
+        let vm = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?.vector_mask.as_ref().ok_or_else(|| EngineError::message(
+            "error.layer_has_no_vector_mask",
+            "layer has no vector mask",
+        ))?;
         if key == "enabled" { vm.enabled } else { vm.linked }
     };
     // A call that says the direction (the Layers panel's ⇧-click and chain) is named by it, as in Photoshop

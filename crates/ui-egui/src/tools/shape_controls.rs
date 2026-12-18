@@ -462,8 +462,7 @@ fn run_or_report(app: &mut LanternPhotoApp, command: &str, params: serde_json::V
     match app.run(command, params) {
         Ok(_) => true,
         Err(e) => {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
             false
         }
     }

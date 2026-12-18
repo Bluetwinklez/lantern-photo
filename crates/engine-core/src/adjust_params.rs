@@ -1133,7 +1133,10 @@ fn white_balance(doc: &lantern_photo_doc::Document, layer: lantern_photo_doc::La
         return Err(bad(EYEDROPPER, "sample components must be finite and in 0..1"));
     }
     let (temperature, tint) = lantern_photo_compose::adjust::temperature_tint::white_balance(sample, vibrance, saturation, use_legacy, Some(doc.depth))
-        .ok_or_else(|| EngineError::Other("the Temperature and Tint responses are unavailable".into()))?;
+        .ok_or_else(|| EngineError::message(
+            "error.core.adjust_params.the_temperature_and_tint_responses_are_unavailable",
+            "the Temperature and Tint responses are unavailable",
+        ))?;
     Ok(Adjustment::Vibrance { vibrance, saturation, temperature: temperature as f32, tint: tint as f32, use_legacy })
 }
 

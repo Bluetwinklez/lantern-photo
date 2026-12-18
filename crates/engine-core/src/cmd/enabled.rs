@@ -47,9 +47,9 @@ pub fn paint_surface<'a>(doc: &'a mut Document, id: LayerId, p: &Value) -> Resul
     }
     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     if is_mask_target(p) {
-        l.mask.as_mut().map(|m| &mut m.surface).ok_or_else(|| EngineError::Other("layer has no mask".into()))
+        l.mask.as_mut().map(|m| &mut m.surface).ok_or_else(|| EngineError::message("error.layer_has_no_mask", "layer has no mask"))
     } else {
-        l.surface_mut().ok_or_else(|| EngineError::Other("not a pixel layer".into()))
+        l.surface_mut().ok_or_else(|| EngineError::message("error.not_a_pixel_layer", "not a pixel layer"))
     }
 }
 

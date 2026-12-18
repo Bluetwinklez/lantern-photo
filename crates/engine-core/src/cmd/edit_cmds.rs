@@ -54,13 +54,19 @@ fn scratch_doc(doc: &Document) -> Document {
 fn copy_linked_sources(source: &Document, copies: &mut Document) -> Result<()> {
     fn collect<'a>(layers: &'a [Layer], depth: usize, paths: &mut std::collections::HashSet<&'a str>) -> Result<()> {
         if depth > lantern_photo_doc::MAX_GROUP_DEPTH {
-            return Err(EngineError::Other("can't copy linked smart objects from layers nested too deeply".into()));
+            return Err(EngineError::message(
+                "error.core.edit_cmds.cant_copy_linked_smart_objects_from_layers_nested_too",
+                "can't copy linked smart objects from layers nested too deeply",
+            ));
         }
         for layer in layers {
             if let LayerContent::Smart(sm) = &layer.content
                 && let lantern_photo_doc::SmartSource::Linked { path } = &sm.source
             {
-                paths.try_reserve(1).map_err(|_| EngineError::Other("not enough memory to copy smart-object source IDs".into()))?;
+                paths.try_reserve(1).map_err(|_| EngineError::message(
+                    "error.core.edit_cmds.not_enough_memory_to_copy_smart_object_source_ids",
+                    "not enough memory to copy smart-object source IDs",
+                ))?;
                 paths.insert(path);
             }
             if let Some(children) = layer.children().filter(|children| !children.is_empty()) {
@@ -79,10 +85,17 @@ fn copy_linked_sources(source: &Document, copies: &mut Document) -> Result<()> {
             continue;
         }
         let selected = lantern_photo_io::linked::select_items(data, &|uuid, _| paths.contains(uuid))
-            .map_err(|e| EngineError::Other(format!("Could not copy smart-object contents: {e}; the clipboard was not changed")))?;
+            .map_err(|e| EngineError::message_with(
+                "error.core.edit_cmds.could_not_copy_smart_object_contents_e_the_clipboard",
+                "Could not copy smart-object contents: {e}; the clipboard was not changed",
+                [("e", e.to_string())],
+            ))?;
         let selected = selected.map(std::sync::Arc::new).unwrap_or_else(|| data.clone());
         if !selected.is_empty() {
-            copies.metadata.psd_global_blocks.try_reserve(1).map_err(|_| EngineError::Other("not enough memory to copy smart-object source records".into()))?;
+            copies.metadata.psd_global_blocks.try_reserve(1).map_err(|_| EngineError::message(
+                "error.core.edit_cmds.not_enough_memory_to_copy_smart_object_source_records",
+                "not enough memory to copy smart-object source records",
+            ))?;
             copies.metadata.psd_global_blocks.push((*signature, *key, selected));
         }
     }
@@ -214,7 +227,7 @@ fn has_clip(s: &Session) -> std::result::Result<(), String> {
 }
 
 fn active_id(s: &Session) -> Result<LayerId> {
-    s.active().and_then(|d| d.active_layer).ok_or(EngineError::Other("no active layer".into()))
+    s.active().and_then(|d| d.active_layer).ok_or(EngineError::message("error.no_active_layer", "no active layer"))
 }
 
 /// The pixels of `src` inside the selection (or all of them), as a straight-alpha surface.
@@ -284,7 +297,11 @@ fn lift_checked(src: &Surface, sel: Option<&Surface>, canvas: Rect, check: &dyn 
         let lifted: Vec<Result<Vec<f32>>> = rects.iter().map(|tr| lift_region(src, sel, *tr, n)).collect();
         for (tr, px) in rects.iter().zip(lifted) {
             out.try_write_region(*tr, &px?)
-                .map_err(|e| EngineError::Other(format!("not enough memory while copying pixels ({e}); the document was not changed")))?;
+                .map_err(|e| EngineError::message_with(
+                    "error.core.edit_cmds.not_enough_memory_while_copying_pixels_e_the_document",
+                    "not enough memory while copying pixels ({e}); the document was not changed",
+                    [("e", e.to_string())],
+                ))?;
         }
     }
     out.put_tiles(shared);
@@ -306,7 +323,10 @@ fn lift_region(src: &Surface, sel: Option<&Surface>, r: Rect, n: usize) -> Resul
             .len()
             .checked_div(k.max(1))
             .and_then(|pixels| pixels.checked_mul(n))
-            .ok_or_else(|| EngineError::Other("not enough memory for copying pixels (requested size overflowed); the document was not changed".into()))?;
+            .ok_or_else(|| EngineError::message(
+                "error.core.edit_cmds.not_enough_memory_for_copying_pixels_requested_size_overflowed",
+                "not enough memory for copying pixels (requested size overflowed); the document was not changed",
+            ))?;
         let mut v = crate::allocation::filled(len, 0.0, "copying pixels")?;
         let mut at = 0;
         for p in opaque.chunks_exact(k.max(1)) {
@@ -429,7 +449,7 @@ fn plan_copy(s: &Session, merged: bool) -> Result<(impl CopyWork, u64)> {
         let boards = d.doc.artboards().into_iter().map(|(id, _, b)| (id, b.rect)).collect();
         (CopySource::Merged(d.doc.clone()), None, BoardPick::Under(boards))
     } else {
-        let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
+        let id = d.active_layer.ok_or(EngineError::message("error.no_active_layer", "no active layer"))?;
         let several = multi_copy_ids(d);
         let mut layers = if several.is_empty() { whole_layer(d, id) } else { whole_layers(d, &several) };
         if let Some(copies) = &mut layers {
@@ -448,7 +468,7 @@ fn plan_copy(s: &Session, merged: bool) -> Result<(impl CopyWork, u64)> {
                 }
                 CopySource::Shown(shown)
             }
-            (None, None) => return Err(EngineError::Other("the active layer has no pixels".into())),
+            (None, None) => return Err(EngineError::message("error.the_active_layer_has_no_pixels", "the active layer has no pixels")),
         };
         (source, layers, BoardPick::Known(source_board(d, false, Rect::EMPTY)))
     };
@@ -474,7 +494,7 @@ fn plan_copy(s: &Session, merged: bool) -> Result<(impl CopyWork, u64)> {
             }
         };
         if clip.bounds.is_empty() {
-            return Err(EngineError::Other("Could not copy: the selected area is empty".into()));
+            return Err(EngineError::message("error.could_not_copy_the_selected_area_is_empty", "Could not copy: the selected area is empty"));
         }
         let board = match pick {
             BoardPick::Known(board) => board,
@@ -582,14 +602,14 @@ fn join_board(doc: &mut Document, id: LayerId, board: LayerId, clipped: bool) {
 fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
-    let id = d.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let id = d.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
     let layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let mask = crate::mask_view_cmds::viewed_mask(layer, filter)
         .ok_or_else(|| EngineError::Other(if filter { "the active layer has no filter mask" } else { "the active layer has no layer mask" }.into()))?;
     let sel = d.doc.selection.as_ref();
     let area = sel.map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     if area.is_empty() {
-        return Err(EngineError::Other("Could not copy: the selected area is empty".into()));
+        return Err(EngineError::message("error.could_not_copy_the_selected_area_is_empty", "Could not copy: the selected area is empty"));
     }
     let n = mask.surface.format().channels().max(1);
     let values = crate::allocation::read_region(&mask.surface, area, "copying the mask")?;
@@ -597,7 +617,10 @@ fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
         .len()
         .checked_div(n)
         .and_then(|pixels| pixels.checked_mul(2))
-        .ok_or_else(|| EngineError::Other("not enough memory for copying the mask (requested size overflowed); the document was not changed".into()))?;
+        .ok_or_else(|| EngineError::message(
+            "error.core.edit_cmds.not_enough_memory_for_copying_the_mask_requested_size",
+            "not enough memory for copying the mask (requested size overflowed); the document was not changed",
+        ))?;
     let cover = sel.map(|m| (m.read_region(area), m.format().channels().max(1)));
     let mut px = crate::allocation::filled(len, 0.0, "copying the mask")?;
     for (i, p) in values.chunks_exact(n).enumerate() {
@@ -608,11 +631,15 @@ fn copy_mask(s: &mut Session, filter: bool) -> Result<Value> {
     let mut surface = Surface::new(fmt);
     surface
         .try_write_region(area, &px)
-        .map_err(|e| EngineError::Other(format!("not enough memory while copying the mask ({e}); the document was not changed")))?;
+        .map_err(|e| EngineError::message_with(
+            "error.core.edit_cmds.not_enough_memory_while_copying_the_mask_e_the",
+            "not enough memory while copying the mask ({e}); the document was not changed",
+            [("e", e.to_string())],
+        ))?;
     surface.prune();
     let bounds = surface.content_bounds();
     if bounds.is_empty() {
-        return Err(EngineError::Other("Could not copy: the selected area is empty".into()));
+        return Err(EngineError::message("error.could_not_copy_the_selected_area_is_empty", "Could not copy: the selected area is empty"));
     }
     let b = bounds;
     let (resolution, source) = (Some(d.doc.resolution_dpi), Some(d.doc.id));
@@ -667,7 +694,7 @@ fn paste(s: &mut Session, p: &Value, in_place: bool) -> Result<Value> {
         super::vector_clipboard::layer_target(s)?;
     }
     crate::allocation::checkpoint("pasting pixels")?;
-    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::Other("the clipboard is empty".into()))?;
+    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::message("error.the_clipboard_is_empty", "the clipboard is empty"))?;
     let Some(d) = s.active() else {
         // Retain the existing Paste in Place path. Ordinary Paste requires a document.
         return new_from_clipboard(s);
@@ -744,10 +771,17 @@ fn paste_layers(s: &mut Session, layers: &Document, dx: i32, dy: i32, board: Opt
         let missing = lantern_photo_io::linked::select_items(data, &|_, raw| {
             !d.doc.metadata.psd_global_blocks.iter().any(|(_, dk, dd)| dk == key && lantern_photo_io::linked::contains_item(dd, raw))
         })
-        .map_err(|e| EngineError::Other(format!("Could not paste smart-object contents: {e}; the document was not changed")))?;
+        .map_err(|e| EngineError::message_with(
+            "error.core.edit_cmds.could_not_paste_smart_object_contents_e_the_document",
+            "Could not paste smart-object contents: {e}; the document was not changed",
+            [("e", e.to_string())],
+        ))?;
         let missing = missing.map(std::sync::Arc::new).unwrap_or_else(|| data.clone());
         if !missing.is_empty() {
-            linked.try_reserve(1).map_err(|_| EngineError::Other("not enough memory to paste smart-object source records".into()))?;
+            linked.try_reserve(1).map_err(|_| EngineError::message(
+                "error.core.edit_cmds.not_enough_memory_to_paste_smart_object_source_records",
+                "not enough memory to paste smart-object source records",
+            ))?;
             linked.push((*signature, *key, missing));
         }
     }
@@ -774,7 +808,7 @@ fn paste_layers(s: &mut Session, layers: &Document, dx: i32, dy: i32, board: Opt
         }
         crate::cmd::layer_multi_cmds::check_group_depth(doc, "Paste")?;
         doc.selection = None;
-        let id = active.ok_or(EngineError::Other("nothing to paste".into()))?;
+        let id = active.ok_or(EngineError::message("error.core.edit_cmds.nothing_to_paste", "nothing to paste"))?;
         Ok((id, pasted))
     })?;
     if pasted.len() > 1 {
@@ -833,7 +867,7 @@ pub(crate) fn shifted(surface: &Surface, dx: i32, dy: i32) -> Surface {
 /// through. One history step.
 pub(crate) fn paste_to_target(s: &mut Session, p: &Value, in_place: bool, limit: Option<&Surface>, label: &str) -> Result<Value> {
     crate::allocation::checkpoint("pasting pixels")?;
-    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::Other("the clipboard is empty".into()))?;
+    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::message("error.the_clipboard_is_empty", "the clipboard is empty"))?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
     let layer = d.active_layer;
@@ -867,14 +901,17 @@ pub(crate) fn paste_to_target(s: &mut Session, p: &Value, in_place: bool, limit:
 /// A new document the size of the clipboard image, holding it as its one layer, in the pixel
 /// format it was copied in (#368).
 fn new_from_clipboard(s: &mut Session) -> Result<Value> {
-    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::Other("the clipboard is empty".into()))?;
+    let clip = s.clipboard.as_ref().cloned().ok_or(EngineError::message("error.the_clipboard_is_empty", "the clipboard is empty"))?;
     let b = clip.bounds;
     let (w, h) = (b.width(), b.height());
     if w == 0 || h == 0 {
-        return Err(EngineError::Other("the clipboard image has no size".into()));
+        return Err(EngineError::message("error.core.edit_cmds.the_clipboard_image_has_no_size", "the clipboard image has no size"));
     }
     let (Some(dx), Some(dy)) = (b.x0.checked_neg(), b.y0.checked_neg()) else {
-        return Err(EngineError::Other("the clipboard origin is outside the coordinate range for a new document".into()));
+        return Err(EngineError::message(
+            "error.core.edit_cmds.the_clipboard_origin_is_outside_the_coordinate_range_for",
+            "the clipboard origin is outside the coordinate range for a new document",
+        ));
     };
     let fmt = clip.surface.format();
     let target = PixelFormat::new(fmt.mode, fmt.sample, true);
@@ -918,10 +955,16 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
         })?;
         return Ok(json!({"layer": nid.0}));
     }
-    let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
+    let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::message(
+        "error.the_active_layer_has_no_pixels",
+        "the active layer has no pixels",
+    ))?;
     let clip = lift(surf, d.doc.selection.as_ref(), d.doc.bounds())?;
     if clip.bounds.is_empty() {
-        return Err(EngineError::Other("Could not complete the command: the selected area is empty".into()));
+        return Err(EngineError::message(
+            "error.core.edit_cmds.could_not_complete_the_command_the_selected_area_is",
+            "Could not complete the command: the selected area is empty",
+        ));
     }
     let bg = s.tools.background;
     let label = if cut { "Layer Via Cut" } else { "Layer Via Copy" };
@@ -944,7 +987,10 @@ fn merge_visible(s: &mut Session) -> Result<Value> {
     s.edit("Merge Visible", |doc, active| {
         let visible: Vec<usize> = doc.layers.iter().enumerate().filter(|(_, l)| l.visible).map(|(i, _)| i).collect();
         if visible.len() < 2 && !visible.iter().any(|i| doc.layers[*i].is_group()) {
-            return Err(EngineError::Other("there are not enough visible layers to merge".into()));
+            return Err(EngineError::message(
+                "error.core.edit_cmds.there_are_not_enough_visible_layers_to_merge",
+                "there are not enough visible layers to merge",
+            ));
         }
         let lowest = visible[0];
         let base = doc.layers[lowest].clone();
@@ -1032,7 +1078,10 @@ fn median(h: &[u64; 256]) -> f32 {
 fn auto_adjust(s: &mut Session, kind: &str) -> Result<Value> {
     let id = active_id(s)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
+    let surf = d.doc.layer(id).and_then(Layer::surface).ok_or(EngineError::message(
+        "error.the_active_layer_has_no_pixels",
+        "the active layer has no pixels",
+    ))?;
     let area = d.doc.selection.as_ref().map_or(d.doc.bounds(), |m| m.content_bounds()).intersect(&d.doc.bounds());
     let h = histograms(surf, area);
     let clip = 0.001;
@@ -1132,7 +1181,7 @@ fn last_transform(s: &Session) -> Result<&Value> {
         .rev()
         .find(|(id, _)| id == "edit.transform")
         .map(|(_, params)| params)
-        .ok_or_else(|| EngineError::Other("there is no transform to repeat".into()))
+        .ok_or_else(|| EngineError::message("error.core.edit_cmds.there_is_no_transform_to_repeat", "there is no transform to repeat"))
 }
 
 fn can_transform_again(s: &Session) -> std::result::Result<(), String> {
@@ -1161,13 +1210,13 @@ fn transform_again_homography(rect: &Value, quad: &Value) -> Result<lantern_phot
     let r = coordinates(rect);
     let q: Vec<Vec<f64>> = quad.as_array().map(|rows| rows.iter().map(coordinates).collect()).unwrap_or_default();
     if r.len() != 4 || q.len() != 4 || q.iter().any(|row| row.len() < 2) {
-        return Err(EngineError::Other("the last transform can't be repeated".into()));
+        return Err(EngineError::message("error.the_last_transform_cant_be_repeated", "the last transform can't be repeated"));
     }
     lantern_photo_algo::transform::Homography::rect_to_quad(
         [r[0], r[1], r[2], r[3]],
         [[q[0][0], q[0][1]], [q[1][0], q[1][1]], [q[2][0], q[2][1]], [q[3][0], q[3][1]]],
     )
-    .ok_or_else(|| EngineError::Other("the last transform can't be repeated".into()))
+    .ok_or_else(|| EngineError::message("error.the_last_transform_cant_be_repeated", "the last transform can't be repeated"))
 }
 
 /// The `edit.transform` params that repeat the last transform on the layers `ids` (their frame
@@ -1180,10 +1229,10 @@ fn transform_again_params(s: &Session, ids: &[LayerId]) -> Result<Value> {
         (Some(r), Some(q), _) => {
             let h = transform_again_homography(r, q)?;
             let d = s.active().ok_or(EngineError::NoDocument)?;
-            d.doc.layer(active_id(s)?).ok_or(EngineError::Other("no active layer".into()))?;
+            d.doc.layer(active_id(s)?).ok_or(EngineError::message("error.no_active_layer", "no active layer"))?;
             let b = crate::transform_cmds::transform_bounds_of(&d.doc, ids);
             if b.is_empty() {
-                return Err(EngineError::Other("nothing to transform".into()));
+                return Err(EngineError::message("error.nothing_to_transform", "nothing to transform"));
             }
             let nr = [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64];
             let corners = [(nr[0], nr[1]), (nr[2], nr[1]), (nr[2], nr[3]), (nr[0], nr[3])].map(|(x, y)| {
@@ -1194,7 +1243,7 @@ fn transform_again_params(s: &Session, ids: &[LayerId]) -> Result<Value> {
             p["quad"] = json!(corners);
         }
         (_, _, Some(m)) => p["matrix"] = m,
-        _ => return Err(EngineError::Other("the last transform can't be repeated".into())),
+        _ => return Err(EngineError::message("error.the_last_transform_cant_be_repeated", "the last transform can't be repeated")),
     }
     Ok(p)
 }
@@ -1218,15 +1267,24 @@ fn guide_position(s: &Session, p: &Value, vertical: bool) -> Result<Option<f64>>
             // A length, or arithmetic on lengths as Photoshop's field takes ("100% / 3", #10440).
             let to_px = |n: f64, unit: crate::prefs::Unit| unit.to_px(n, doc.resolution_dpi as f64, extent as f64, per_inch);
             crate::prefs::Unit::eval_length(text, crate::prefs::Unit::Pixels, to_px).ok_or_else(|| {
-                EngineError::Other(format!(
-                    "`position` {text:?} is not a length: give a number of pixels, a number with px, in, cm, mm, pt, pc or %, or arithmetic on them (+ - * /)"
-                ))
+                EngineError::message_with(
+                    "error.core.edit_cmds.position_text_is_not_a_length_give_a_number",
+                    "`position` {text} is not a length: give a number of pixels, a number with px, in, cm, mm, pt, pc or %, or arithmetic on them (+ - * /)",
+                    [("text", format!("{text:?}"))],
+                )
             })?
         }
-        _ => return Err(EngineError::Other("`position` must be a number of pixels or text with a unit".into())),
+        _ => return Err(EngineError::message(
+            "error.core.edit_cmds.position_must_be_a_number_of_pixels_or_text",
+            "`position` must be a number of pixels or text with a unit",
+        )),
     };
     if !px.is_finite() || px.abs() > MAX_GUIDE_PX {
-        return Err(EngineError::Other(format!("`position` is out of range (at most {MAX_GUIDE_PX} px from the canvas origin)")));
+        return Err(EngineError::message_with(
+            "error.core.edit_cmds.position_is_out_of_range_at_most_max_guide",
+            "`position` is out of range (at most {MAX_GUIDE_PX} px from the canvas origin)",
+            [("MAX_GUIDE_PX", MAX_GUIDE_PX.to_string())],
+        ));
     }
     Ok(Some(px))
 }
@@ -1251,7 +1309,10 @@ pub const GUIDE_COLORS: [(&str, [u8; 3]); 9] = [
 /// (the guide uses Preferences › Guides, Grid & Slices › Guide colour).
 fn guide_color(p: &Value) -> Result<Option<[u8; 3]>> {
     let Some(v) = p.get("color") else { return Ok(None) };
-    let text = v.as_str().ok_or(EngineError::Other("`color` must be a colour name or \"#rrggbb\"".into()))?;
+    let text = v.as_str().ok_or(EngineError::message(
+        "error.core.edit_cmds.color_must_be_a_colour_name_or_rrggbb",
+        "`color` must be a colour name or \"#rrggbb\"",
+    ))?;
     GUIDE_COLORS.iter().find(|(name, ..)| name.eq_ignore_ascii_case(text)).map(|(.., rgb)| *rgb).or_else(|| crate::prefs::parse_hex(text)).map(Some).ok_or_else(
         || EngineError::Other(format!("`color` {text:?} is not a guide colour: use \"#rrggbb\" or one of {}", GUIDE_COLORS.map(|c| c.0).join(", "))),
     )
@@ -1265,17 +1326,21 @@ fn edit_guide(s: &mut Session, p: &Value) -> Result<Value> {
         None => Ok(None),
         Some(Some("horizontal")) => Ok(Some(false)),
         Some(Some("vertical")) => Ok(Some(true)),
-        Some(_) => Err(EngineError::Other(format!("`{key}` must be \"horizontal\" or \"vertical\""))),
+        Some(_) => Err(EngineError::message_with(
+            "error.core.edit_cmds.key_must_be_horizontal_or_vertical",
+            "`{key}` must be \"horizontal\" or \"vertical\"",
+            [("key", key.to_string())],
+        )),
     };
     let from = orientation("orientation")?.unwrap_or(false);
     let to = orientation("newOrientation")?.unwrap_or(from);
-    let index = p.get("index").and_then(Value::as_u64).ok_or(EngineError::Other("missing `index`".into()))?;
+    let index = p.get("index").and_then(Value::as_u64).ok_or(EngineError::message("error.core.edit_cmds.missing_index", "missing `index`"))?;
     let pos = guide_position(s, p, to)?;
     let color = guide_color(p)?;
     s.edit("Edit Selected Guides", |doc, _| {
         let guides = &mut doc.guides;
         let list = if from { &guides.vertical } else { &guides.horizontal };
-        let i = usize::try_from(index).ok().filter(|i| *i < list.len()).ok_or(EngineError::Other("no such guide".into()))?;
+        let i = usize::try_from(index).ok().filter(|i| *i < list.len()).ok_or(EngineError::message("error.no_such_guide", "no such guide"))?;
         let old = list[i];
         let at = pos.unwrap_or(old);
         let rgb = color.or_else(|| guides.color(from, old));
@@ -1303,10 +1368,16 @@ fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         None => vertical,
         Some(Some("vertical")) => true,
         Some(Some("horizontal")) => false,
-        Some(_) => return Err(EngineError::Other("`toOrientation` must be \"horizontal\" or \"vertical\"".into())),
+        Some(_) => return Err(EngineError::message(
+            "error.core.edit_cmds.toorientation_must_be_horizontal_or_vertical",
+            "`toOrientation` must be \"horizontal\" or \"vertical\"",
+        )),
     };
     if to_vertical != vertical && op != "move" {
-        return Err(EngineError::Other("`toOrientation` applies to view.moveGuide only".into()));
+        return Err(EngineError::message(
+            "error.core.edit_cmds.toorientation_applies_to_view_moveguide_only",
+            "`toOrientation` applies to view.moveGuide only",
+        ));
     }
     // A % position is of the axis the guide ends up on.
     let pos = guide_position(s, p, to_vertical)?;
@@ -1323,15 +1394,15 @@ fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         let g = if vertical { &mut guides.vertical } else { &mut guides.horizontal };
         match op {
             "new" => {
-                let at = pos.ok_or(EngineError::Other("missing `position`".into()))?;
+                let at = pos.ok_or(EngineError::message("error.missing_position", "missing `position`"))?;
                 g.push(at);
                 if color.is_some() {
                     guides.set_color(vertical, at, color);
                 }
             }
             "move" => {
-                let i = index.filter(|i| *i < g.len()).ok_or(EngineError::Other("no such guide".into()))?;
-                let to = pos.ok_or(EngineError::Other("missing `position`".into()))?;
+                let i = index.filter(|i| *i < g.len()).ok_or(EngineError::message("error.no_such_guide", "no such guide"))?;
+                let to = pos.ok_or(EngineError::message("error.missing_position", "missing `position`"))?;
                 let from = if to_vertical == vertical {
                     std::mem::replace(&mut g[i], to)
                 } else {
@@ -1350,7 +1421,7 @@ fn guide_cmd(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                 guides.prune_colors();
             }
             "delete" => {
-                let i = index.filter(|i| *i < g.len()).ok_or(EngineError::Other("no such guide".into()))?;
+                let i = index.filter(|i| *i < g.len()).ok_or(EngineError::message("error.no_such_guide", "no such guide"))?;
                 g.remove(i);
                 guides.prune_colors();
             }
@@ -1379,7 +1450,11 @@ fn ruler_origin_cmd(s: &mut Session, p: Option<&Value>) -> Result<Value> {
                 p.get(k)
                     .and_then(Value::as_f64)
                     .filter(|v| v.is_finite() && v.abs() <= MAX_RULER_ORIGIN)
-                    .ok_or_else(|| EngineError::Other(format!("`{k}` must be a number of pixels within ±{MAX_RULER_ORIGIN}")))
+                    .ok_or_else(|| EngineError::message_with(
+                        "error.core.edit_cmds.k_must_be_a_number_of_pixels_within_max",
+                        "`{k}` must be a number of pixels within ±{MAX_RULER_ORIGIN}",
+                        [("k", k.to_string()), ("MAX_RULER_ORIGIN", MAX_RULER_ORIGIN.to_string())],
+                    ))
             };
             [axis("x")?, axis("y")?]
         }

@@ -75,7 +75,7 @@ pub(super) fn quick_export(s: &mut Session, p: &Value) -> Result<Value> {
         None => fmt,
         Some("jpg" | "jpeg") => "jpg".into(),
         Some(e @ ("png" | "gif" | "webp" | "exr" | "jxl")) => e.into(),
-        Some(e) => return Err(bad(cmd, format!("Quick Export does not support .{e}. Use Export As."))),
+        Some(e) => return Err(EngineError::QuickExportFormat { extension: e.to_owned() }),
     };
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let doc = d.doc.clone();

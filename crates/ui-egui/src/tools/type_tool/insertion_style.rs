@@ -177,8 +177,7 @@ pub(super) fn replace(app: &mut LanternPhotoApp, start: usize, end: usize, text:
         params["runs"] = json!([run]);
     }
     if let Err(e) = app.run("type.edit", params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
         return false;
     }
     if let Some(ed) = app.ui.text_edit.as_mut() {

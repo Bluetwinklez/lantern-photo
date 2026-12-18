@@ -285,12 +285,18 @@ fn warp_layer(
                 warp_layer(None, locks, c, w, rect, (interp, outline), frames, ctl)?;
             }
         }
-        LayerContent::Text(_) => return Err(EngineError::Other("Warp needs rasterized type (or use Type › Warp Text)".into())),
+        LayerContent::Text(_) => return Err(EngineError::message(
+            "error.core.warp_cmds.warp_needs_rasterized_type_or_use_type_warp_text",
+            "Warp needs rasterized type (or use Type › Warp Text)",
+        )),
         // The path is warped and the shape stays a shape (#3009).
         LayerContent::Shape(sh) => crate::vector_cmds::map_shape(sh, None, Some(w))?,
         LayerContent::Smart(sm) => {
             // Store in source space: undo the placement (affine, or Distort / Perspective) around the warp.
-            let inv = crate::smart_cmds::placement(sm).inverse().ok_or_else(|| EngineError::Other("the smart object's transform is degenerate".into()))?;
+            let inv = crate::smart_cmds::placement(sm).inverse().ok_or_else(|| EngineError::message(
+                "error.core.warp_cmds.the_smart_objects_transform_is_degenerate",
+                "the smart object's transform is degenerate",
+            ))?;
             let corners =
                 [[w.bounds[0], w.bounds[1]], [w.bounds[2], w.bounds[1]], [w.bounds[2], w.bounds[3]], [w.bounds[0], w.bounds[3]]].map(|p| hom_apply(&inv, p));
             let sb = corners.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
@@ -505,7 +511,7 @@ fn warp_type_layer(s: &mut Session, cmd: &str, id: LayerId, w: &Warp, label: &st
         if locks.position || locks.all {
             return Err(EngineError::Other(format!("layer \"{}\" is locked", l.name)));
         }
-        let LayerContent::Text(t) = &mut l.content else { return Err(EngineError::Other("not a type layer".into())) };
+        let LayerContent::Text(t) = &mut l.content else { return Err(EngineError::message("error.not_a_type_layer", "not a type layer")) };
         t.warp = tw.clone();
         crate::type_cmds::refresh_at(dpi, format, t);
         Ok(())
@@ -733,7 +739,7 @@ fn split(s: &mut Session, p: &Value, cmd: &str, how: Split) -> Result<Value> {
     }
     // The active smart object's stored warp.
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let id = st.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
+    let id = st.active_layer.ok_or(EngineError::message("error.no_active_layer", "no active layer"))?;
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Smart(sm) = &layer.content else {
         return Err(bad(cmd, "pass the warp being edited (`warp`), or select a warped smart object"));
@@ -796,7 +802,7 @@ fn grid(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"warp": resize_warp(&w, n)}));
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let id = st.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
+    let id = st.active_layer.ok_or(EngineError::message("error.no_active_layer", "no active layer"))?;
     let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Smart(sm) = &layer.content else {
         return Err(bad(CMD, "pass the warp being edited (`warp`), or select a smart object"));

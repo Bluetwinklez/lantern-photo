@@ -125,7 +125,10 @@ pub(super) fn close_others(s: &mut Session, p: &Value) -> Result<Value> {
 /// File › Revert: reload the saved file as one history step (undoable, like Photoshop's
 /// "Revert" history state); the document is clean afterwards.
 pub(super) fn revert(s: &mut Session) -> Result<Value> {
-    let path = s.active().and_then(|d| d.path.clone()).ok_or(EngineError::Other("the document has never been saved".into()))?;
+    let path = s.active().and_then(|d| d.path.clone()).ok_or(EngineError::message(
+        "error.core.open.the_document_has_never_been_saved",
+        "the document has never been saved",
+    ))?;
     let bytes = read_file(&path)?;
     let fresh = import_opened(s, &file_name(&path), &bytes)?;
     s.edit("Revert", |doc, active| {
@@ -240,7 +243,11 @@ pub fn open_bytes_as_with_options(
         (r, None)
     };
     if (s.batch_open.is_some() || s.batch_open_notices.is_some()) && r.preview_only {
-        return Err(EngineError::Other(format!("{name}: only an embedded preview could be read; Batch cannot process it as the source")));
+        return Err(EngineError::message_with(
+            "error.core.open.name_only_an_embedded_preview_could_be_read_batch",
+            "{name}: only an embedded preview could be read; Batch cannot process it as the source",
+            [("name", name.to_string())],
+        ));
     }
     let mut doc = r.document;
     tag_exr_colorspace(s, &decode_name, &mut doc);
@@ -256,7 +263,11 @@ pub fn open_bytes_as_with_options(
         }
     };
     if raw_settings.is_some() && s.color().open_question(&doc).is_some() {
-        return Err(EngineError::Other(format!("{name}: a color profile question requires interactive opening or suppressWarnings")));
+        return Err(EngineError::message_with(
+            "error.core.open.name_a_color_profile_question_requires_interactive_opening_or",
+            "{name}: a color profile question requires interactive opening or suppressWarnings",
+            [("name", name.to_string())],
+        ));
     }
     // Color Settings policies (preserve / convert / discard the embedded profile).
     let (i, color) = s.open_document(doc, path.filter(|_| !r.source_read_only));
@@ -513,7 +524,10 @@ impl PlaceInput {
         let mut params = p.clone();
         let frame_id = match p.get("frame") {
             Some(Value::Bool(false)) => None,
-            Some(v) if !v.is_null() => Some(LayerId(v.as_u64().ok_or_else(|| EngineError::Other("frame must be a frame id or false".into()))?)),
+            Some(v) if !v.is_null() => Some(LayerId(v.as_u64().ok_or_else(|| EngineError::message(
+                "error.core.open.frame_must_be_a_frame_id_or_false",
+                "frame must be a frame id or false",
+            ))?)),
             _ => d.active_layer.and_then(|id| {
                 // Import Image uses implicit Place Embedded. With Lock All on the selected
                 // frame, place beside it at the canvas centre so the place transform can open.
@@ -535,7 +549,7 @@ impl PlaceInput {
                     .layer(id)
                     .and_then(|l| l.frame.as_deref().cloned())
                     .map(|f| (id, f))
-                    .ok_or_else(|| EngineError::Other("the destination frame is unavailable".into()))
+                    .ok_or_else(|| EngineError::message("error.core.open.the_destination_frame_is_unavailable", "the destination frame is unavailable"))
             })
             .transpose()?;
         let canvas = frame.as_ref().map_or((d.doc.size.width as f64, d.doc.size.height as f64), |(_, f)| {

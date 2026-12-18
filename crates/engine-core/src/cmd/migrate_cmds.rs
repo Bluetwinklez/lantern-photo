@@ -30,8 +30,16 @@ fn migrate(s: &mut Session, p: &Value) -> Result<Value> {
         .get("path")
         .and_then(Value::as_str)
         .ok_or_else(|| EngineError::BadParams { cmd: "edit.presets.migratePresets".into(), msg: "need `path` to a presets or preferences file".into() })?;
-    let text = std::fs::read_to_string(path).map_err(|e| EngineError::Other(format!("read `{path}`: {e}")))?;
-    let root: Value = serde_json::from_str(&text).map_err(|e| EngineError::Other(format!("`{path}` is not JSON: {e}")))?;
+    let text = std::fs::read_to_string(path).map_err(|e| EngineError::message_with(
+        "error.core.migrate_cmds.read_path_e",
+        "read `{path}`: {e}",
+        [("path", path.to_string()), ("e", e.to_string())],
+    ))?;
+    let root: Value = serde_json::from_str(&text).map_err(|e| EngineError::message_with(
+        "error.core.migrate_cmds.path_is_not_json_e",
+        "`{path}` is not JSON: {e}",
+        [("path", path.to_string()), ("e", e.to_string())],
+    ))?;
     // Accept a full preferences file (has a `presets` section) or a bare presets object.
     let v = root.get("presets").cloned().unwrap_or(root);
 

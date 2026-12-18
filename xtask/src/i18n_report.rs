@@ -33,7 +33,7 @@ pub fn run(root: &Path) -> Result<(), String> {
     if english_keys.is_empty() {
         return Err("no source-derived English UI translation keys were found".into());
     }
-    let embedded = embedded(&PathBuf::from(dir).join("locales"))?;
+    let embedded = embedded(&PathBuf::from(dir).join("locales"), &root.join("crates/ui-egui/locales"))?;
     let codes: Vec<&str> = languages.iter().map(|l| l.code.as_str()).collect();
     let (i18n, mut problems) = lantern_i18n::I18n::new(embedded, &codes);
     problems.extend(i18n.check_all());
@@ -61,13 +61,14 @@ pub fn run(root: &Path) -> Result<(), String> {
 fn translation<'a>(i18n: &'a lantern_i18n::I18n, lang: lantern_i18n::Lang, key: &'a Key) -> Option<&'a str> {
     match key.context.as_str() {
         "" | "@plural" => i18n.get(lang, &key.context, &key.source),
+        context if context.starts_with("@id ") => i18n.get(lang, "@id", &context[4..]).or_else(|| i18n.get(lang, "", &key.source)),
         context => i18n.get(lang, context, &key.source).or_else(|| i18n.get(lang, "", &key.source)),
     }
 }
 
 /// The catalogs of every locale under `dir` with a `lantern-photo.tsv`, as the app's build.rs embeds
 /// them: (locale, shared `common.tsv` or "", `lantern-photo.tsv`). Read once per run, so leaked.
-fn embedded(dir: &Path) -> Result<&'static lantern_i18n::Embedded, String> {
+fn embedded(dir: &Path, local: &Path) -> Result<&'static lantern_i18n::Embedded, String> {
     let list = fs::read_dir(dir).map_err(|e| format!("{} is not a lantern-i18n checkout ({e})", dir.display()))?;
     let mut out: Vec<(&'static str, &'static str, &'static str)> = Vec::new();
     for entry in list {
@@ -76,7 +77,11 @@ fn embedded(dir: &Path) -> Result<&'static lantern_i18n::Embedded, String> {
         let Some(code) = path.file_name().and_then(|n| n.to_str()).map(str::to_string) else { continue };
         // A locale without the file is skipped (or reads without a shared catalog); a file that is
         // there but can't be read is an error, not a gap in the coverage.
-        let Some(app) = read_optional(&path.join("lantern-photo.tsv"))? else { continue };
+        let Some(mut app) = read_optional(&path.join("lantern-photo.tsv"))? else { continue };
+        if let Some(overlay) = read_optional(&local.join(&code).join("lantern-photo.tsv"))? {
+            app.push('\n');
+            app.push_str(&overlay);
+        }
         let shared = read_optional(&path.join("common.tsv"))?.unwrap_or_default();
         out.push((Box::leak(code.into_boxed_str()), Box::leak(shared.into_boxed_str()), Box::leak(app.into_boxed_str())));
     }
@@ -112,7 +117,28 @@ fn source_keys(root: &Path) -> Result<BTreeSet<Key>, String> {
     let ui_commands = ui_sources.iter().find(|(path, _)| path.ends_with("menus.rs")).ok_or_else(|| "could not find crates/ui-egui/src/menus.rs".to_string())?;
     keys.extend(ui_command_keys(&ui_commands.1));
     keys.extend(engine_command_labels(&engine_sources));
+    keys.extend(engine_error_keys(&engine_sources));
     Ok(keys)
+}
+
+/// Both diagnostic constructors take a stable id and an English template before the arguments.
+fn engine_error_keys(sources: &[(PathBuf, String)]) -> BTreeSet<Key> {
+    let mut keys = BTreeSet::new();
+    for (_, source) in sources {
+        let code = without_test_modules(source);
+        for constructor in ["EngineError::message(", "EngineError::message_with(", "Self::message_with("] {
+            for call in code.split(constructor).skip(1) {
+                let Some(end) = call_end(call) else { continue };
+                let args = split_arguments(&call[..end]);
+                let (Some(id), Some(template)) = (args.first(), args.get(1)) else { continue };
+                let (Some(id), Some(template)) = (quoted_strings(id).into_iter().next(), quoted_strings(template).into_iter().next()) else { continue };
+                if id.starts_with("error.") {
+                    keys.insert(Key { context: format!("@id {id}"), source: template });
+                }
+            }
+        }
+    }
+    keys
 }
 
 fn format_report(

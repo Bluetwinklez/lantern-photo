@@ -221,7 +221,10 @@ fn load_path(path: &str) -> Result<Plugin> {
 
 #[cfg(target_arch = "wasm32")]
 fn load_path(_: &str) -> Result<Plugin> {
-    Err(EngineError::Other("installing from a path is not available on the web; pass the module as base64 `data`".into()))
+    Err(EngineError::message(
+        "error.core.plugin_cmds.installing_from_a_path_is_not_available_on_the",
+        "installing from a path is not available on the web; pass the module as base64 `data`",
+    ))
 }
 
 /// The plug-in folder last loaded from the preferences, and what happened.

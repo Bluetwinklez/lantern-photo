@@ -205,13 +205,17 @@ pub(crate) fn open_failure_id(app: &mut LanternPhotoApp) -> lantern::ui::dialog:
 /// (the result is then `{"job": id, "pending": true}` and the edit lands when [`tick`] applies
 /// it), else synchronously like [`lantern_photo_engine::Session::execute`].
 pub fn run(app: &mut LanternPhotoApp, id: &str, params: Value) -> Result<Value, String> {
+    run_typed(app, id, params).map_err(|error| error.to_string())
+}
+
+pub(crate) fn run_typed(app: &mut LanternPhotoApp, id: &str, params: Value) -> lantern_photo_engine::Result<Value> {
     // A place is also a job where there are no threads (the web build): the session steps it a
     // slice per frame, and every other command stays synchronous there.
     let place = matches!(id, "file.placeEmbedded" | "file.placeLinked") && place_in_background(app);
     if !app.background_jobs && !place {
-        return app.session.execute(id, params).map_err(|e| e.to_string());
+        return app.session.execute(id, params);
     }
-    match app.session.start(id, params).map_err(|e| e.to_string())? {
+    match app.session.start(id, params)? {
         Started::Done(v) => Ok(v),
         Started::Job(job) => {
             app.jobs.last_started = Some(job);
@@ -220,6 +224,15 @@ pub fn run(app: &mut LanternPhotoApp, id: &str, params: Value) -> Result<Value, 
             app.ui.status_error = false;
             Ok(json!({"job": job.0, "pending": true}))
         }
+    }
+}
+
+/// Display a typed job failure when the engine supplied one. Panics and host failures
+/// can carry just a string.
+fn display_failure(error: Option<&lantern_photo_engine::EngineError>, reply: String) -> String {
+    match error {
+        Some(error) => crate::panels::status_bar::engine_error_text(error, &reply),
+        None => reply,
     }
 }
 
@@ -269,7 +282,7 @@ pub(crate) fn track_place(app: &mut LanternPhotoApp, name: &str, started: &Value
 
 /// A background place ended: start Free Transform on the layer it made, or report why not, then
 /// go on with the files dropped meanwhile.
-fn finish_place(app: &mut LanternPhotoApp, ctx: &egui::Context, place: PlaceJob, outcome: JobOutcome) {
+fn finish_place(app: &mut LanternPhotoApp, ctx: &egui::Context, place: PlaceJob, outcome: JobOutcome, error: Option<&lantern_photo_engine::EngineError>) {
     app.sync_views();
     match outcome {
         JobOutcome::Done(result) => {
@@ -284,7 +297,7 @@ fn finish_place(app: &mut LanternPhotoApp, ctx: &egui::Context, place: PlaceJob,
                 app.ui.status = e;
             }
         }
-        JobOutcome::Failed(err) => app.place_failed(&place.name, &err),
+        JobOutcome::Failed(reply) => app.place_failed(&place.name, &display_failure(error, reply)),
         JobOutcome::Cancelled if app.session.documents().iter().any(|st| st.doc.id == place.doc) => {
             app.ui.status = crate::i18n::fmt(tl!("Cancelled placing {name}"), &[("name", &place.name)]);
             app.ui.status_error = false;
@@ -497,7 +510,14 @@ fn warnings_of(v: &Value) -> Vec<String> {
 
 /// A background save ended: record it, or report why not. The close prompt waiting on it moves
 /// on, or asks again.
-fn finish_save(app: &mut LanternPhotoApp, ctx: &egui::Context, save: SaveJob, label: &str, outcome: JobOutcome) {
+fn finish_save(
+    app: &mut LanternPhotoApp,
+    ctx: &egui::Context,
+    save: SaveJob,
+    label: &str,
+    outcome: JobOutcome,
+    error: Option<&lantern_photo_engine::EngineError>,
+) {
     match outcome {
         JobOutcome::Done(v) => {
             if save.automation {
@@ -509,9 +529,10 @@ fn finish_save(app: &mut LanternPhotoApp, ctx: &egui::Context, save: SaveJob, la
                 crate::discard_ui::saved_document(app, ctx, save.doc);
             }
         }
-        JobOutcome::Failed(err) => {
+        JobOutcome::Failed(reply) => {
             // Don't close the window over the error.
             app.jobs.close_after_saves = false;
+            let err = display_failure(error, reply);
             notices::error(app, crate::i18n::fmt(tl!("Save failed: {error}"), &[("error", &err)]));
         }
         JobOutcome::Cancelled => {
@@ -694,7 +715,7 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
     if app.jobs.place.as_ref().is_some_and(|p| p.job == e.id)
         && let Some(place) = app.jobs.place.take()
     {
-        finish_place(app, ctx, place, e.outcome);
+        finish_place(app, ctx, place, e.outcome, e.error.as_ref());
         return;
     }
     if e.command == SAVE_JOB
@@ -707,7 +728,7 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
             app.jobs.saves[i].ended = true;
             app.jobs.saves[i].clone()
         };
-        finish_save(app, ctx, save, &e.label, e.outcome);
+        finish_save(app, ctx, save, &e.label, e.outcome, e.error.as_ref());
         return;
     }
     if e.command == OPEN_JOB || app.jobs.opens.iter().any(|o| o.job == e.id) {
@@ -725,7 +746,8 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
                     app.open_failed(source, &err);
                 }
             }
-            JobOutcome::Failed(err) => {
+            JobOutcome::Failed(reply) => {
+                let err = display_failure(e.error.as_ref(), reply);
                 // A template's worker name is Untitled-N, while its alert names the read source.
                 let reason =
                     if tab.name != crate::file_open::display_name(source) { err.strip_prefix(&format!("{}: ", tab.name)).unwrap_or(&err) } else { &err };
@@ -797,12 +819,13 @@ fn on_event(app: &mut LanternPhotoApp, ctx: &egui::Context, e: JobEvent) {
             app.ui.status = e.label;
             app.ui.status_error = false;
         }
-        JobOutcome::Failed(err) => {
+        JobOutcome::Failed(reply) => {
             if matches!(e.command.as_str(), "file.print" | "file.printOneCopy") {
                 app.jobs.close_after_saves = false;
             }
             app.sync_views();
-            notices::error(app, format!("{}: {err}", e.label));
+            let err = display_failure(e.error.as_ref(), reply);
+            notices::error(app, crate::i18n::fmt(tl!("{label}: {error}"), &[("label", &e.label), ("error", &err)]));
         }
         JobOutcome::Cancelled => {
             app.ui.status = crate::i18n::fmt(tl!("Canceled {label}"), &[("label", &e.label)]);

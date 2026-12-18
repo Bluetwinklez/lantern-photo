@@ -131,8 +131,7 @@ pub(crate) fn show(app: &mut LanternPhotoApp, ui: &mut Ui, at: Rect) -> Option<(
     match events.ended() {
         Some(event @ (EditEvent::Commit { after, .. } | EditEvent::Set { after, .. })) => {
             if let Err(error) = app.run(cmds::SET, set_params(layer.id, after, gesture(event, out.picked, clicked))) {
-                app.ui.status = error;
-                app.ui.status_error = true;
+                app.report_command_failure(&error);
             }
             None
         }

@@ -18,7 +18,7 @@ use crate::{EngineError, Result};
 pub fn content_aware(surf: &Surface, sel: &Surface, canvas: Rect, options: &FillOptions) -> Result<Source<'static>> {
     let hole_bounds = sel.content_bounds().intersect(&canvas);
     if hole_bounds.is_empty() {
-        return Err(EngineError::Other("the selection is outside the canvas".into()));
+        return Err(EngineError::message("error.core.content_sampling.the_selection_is_outside_the_canvas", "the selection is outside the canvas"));
     }
     let is_hole = |x: i32, y: i32| sel.sample_channel(x, y, 0) > 0.0;
     let (window, filled) = content_aware_native_with_options(surf, hole_bounds, canvas, options, is_hole, |_, _| true)?;
@@ -63,7 +63,10 @@ fn content_aware_native_with_options(
     let n = surf.format().channels();
     let (w, h) = window_size(window)?;
     let img = crate::allocation::read_region(surf, window, "Content-Aware fill samples")?;
-    let len = w.checked_mul(h).ok_or_else(|| EngineError::Other("the area is too large for Content-Aware fill".into()))?;
+    let len = w.checked_mul(h).ok_or_else(|| EngineError::message(
+        "error.core.content_sampling.the_area_is_too_large_for_content_aware_fill",
+        "the area is too large for Content-Aware fill",
+    ))?;
     let mut hole = crate::allocation::filled(len, false, "Content-Aware fill")?;
     let mut source = crate::allocation::filled(len, false, "Content-Aware fill")?;
     for (i, (hv, sv)) in hole.iter_mut().zip(source.iter_mut()).enumerate() {
@@ -72,10 +75,13 @@ fn content_aware_native_with_options(
         *sv = !*hv && usable(x, y);
     }
     if !source.iter().any(|s| *s) {
-        return Err(EngineError::Other("Content-Aware fill needs pixels outside the area to fill to sample from".into()));
+        return Err(EngineError::message(
+            "error.core.content_sampling.content_aware_fill_needs_pixels_outside_the_area_to",
+            "Content-Aware fill needs pixels outside the area to fill to sample from",
+        ));
     }
     if img.len() != len * n {
-        return Err(EngineError::Other("could not read the layer pixels".into()));
+        return Err(EngineError::message("error.core.content_sampling.could_not_read_the_layer_pixels", "could not read the layer pixels"));
     }
     Ok((window, fill(w, h, n, &img, &hole, &source, options)))
 }
@@ -94,7 +100,10 @@ pub fn sampling_window(hole: Rect, canvas: Rect) -> Rect {
 pub fn window_size(window: Rect) -> Result<(usize, usize)> {
     let (w, h) = (window.width(), window.height());
     if u64::from(w) * u64::from(h) > 400_000_000 {
-        return Err(EngineError::Other("the selection is too large for Content-Aware fill".into()));
+        return Err(EngineError::message(
+            "error.core.content_sampling.the_selection_is_too_large_for_content_aware_fill",
+            "the selection is too large for Content-Aware fill",
+        ));
     }
     Ok((w as usize, h as usize))
 }

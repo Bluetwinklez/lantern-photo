@@ -124,8 +124,7 @@ pub(crate) fn answered(app: &mut LanternPhotoApp, result: DialogResult<ColorPick
     }
     let hex = color_picker_ui::hex(answer.picked.color.to_rgb_array());
     if let Err(error) = app.run(t.kind.command(), json!({"id": t.id, "attrs": {"color": hex}})) {
-        app.ui.status = error;
-        app.ui.status_error = true;
+        app.report_command_failure(&error);
     }
 }
 

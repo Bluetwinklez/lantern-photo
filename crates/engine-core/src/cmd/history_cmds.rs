@@ -77,7 +77,7 @@ fn delete_state(s: &mut Session, p: &Value) -> Result<Value> {
         // Step back to the state before `i`; the steps from `i` on are then redo states.
         for _ in i..=current {
             if !s.undo() {
-                return Err(EngineError::Other("the history can't step back right now".into()));
+                return Err(EngineError::message("error.the_history_cant_step_back_right_now", "the history can't step back right now"));
             }
         }
         s.active_mut().ok_or(EngineError::NoDocument)?.history.clear_redo();
@@ -178,7 +178,10 @@ fn select_snapshot(s: &mut Session, p: &Value) -> Result<Value> {
     let i = snapshot_index(s, CMD, p)?;
     // A background job is computing from the current state: it must not move under it.
     if s.active_job().is_some() {
-        return Err(EngineError::Other("the document is busy with a background job".into()));
+        return Err(EngineError::message(
+            "error.core.history_cmds.the_document_is_busy_with_a_background_job",
+            "the document is busy with a background job",
+        ));
     }
     let snap = s.active().and_then(|st| st.snapshots().get(i).cloned()).ok_or(EngineError::NoDocument)?;
     s.edit(&snap.name, |doc, active| {

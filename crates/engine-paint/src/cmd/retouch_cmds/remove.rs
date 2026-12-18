@@ -290,7 +290,10 @@ fn fill_to_new_layer(doc: &mut Document, id: Option<LayerId>, out: &Region, hole
     let n = fmt.channels();
     let colours = n.saturating_sub(1);
     if out.ch != n && out.ch != colours {
-        return Err(EngineError::Other("internal error: the fill's channels don't match the document".into()));
+        return Err(EngineError::message(
+            "error.paint.remove.internal_error_the_fills_channels_dont_match_the_document",
+            "internal error: the fill's channels don't match the document",
+        ));
     }
     let mut data = vec![0.0f32; hole.len().saturating_mul(n)];
     for ((dst, src), m) in data.chunks_exact_mut(n).zip(out.data.chunks_exact(out.ch)).zip(hole) {

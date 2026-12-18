@@ -159,7 +159,11 @@ pub fn display_lut_with(c: &ColorState, doc: &Document, size: usize, include_hdr
     if kind == ProofKind::Profile && hdr.is_none() {
         return Ok(None);
     }
-    let err = |e: lantern_cms::CmsError| EngineError::Other(format!("colour management: {e}"));
+    let err = |e: lantern_cms::CmsError| EngineError::message_with(
+        "error.core.proof_sim.colour_management_e",
+        "colour management: {e}",
+        [("e", e.to_string())],
+    );
     let src = c.canvas_display_for(doc, display)?.source.clone();
     let mon = c.monitor_for(display);
     let srgb = Builtin::Srgb.profile();
@@ -177,7 +181,10 @@ pub fn display_lut_with(c: &ColorState, doc: &Document, size: usize, include_hdr
         }
         ProofKind::Plate(_) | ProofKind::CmyPlate => {
             if setup.profile.channels() != 4 {
-                return Err(EngineError::Other("plate previews need a CMYK proof profile".into()));
+                return Err(EngineError::message(
+                    "error.core.proof_sim.plate_previews_need_a_cmyk_proof_profile",
+                    "plate previews need a CMYK proof profile",
+                ));
             }
             let sep = Transform::new(&src, &setup.profile, setup.intent, setup.bpc).map_err(err)?;
             let print = Transform::new(&setup.profile, &mon, Intent::RelativeColorimetric, true).map_err(err)?;

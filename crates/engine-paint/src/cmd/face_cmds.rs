@@ -20,9 +20,9 @@ const UNAVAILABLE: &str = "face detection isn't available in the browser version
 /// The faces in `px` (`w × h` straight RGBA), as [`faces::detect`] finds them.
 pub fn detect(px: &[[f32; 4]], w: usize, h: usize, min_score: f32) -> Result<Vec<Face>> {
     if !faces::AVAILABLE {
-        return Err(EngineError::Other(UNAVAILABLE.into()));
+        return Err(EngineError::message("error.face_detection_unavailable", UNAVAILABLE));
     }
-    faces::detect(px, w, h, min_score).ok_or_else(|| EngineError::Other("face detection failed".into()))
+    faces::detect(px, w, h, min_score).ok_or_else(|| EngineError::message("error.paint.face_cmds.face_detection_failed", "face detection failed"))
 }
 
 /// The faces in `doc`, best first: in the composite, or in the active layer's pixels when

@@ -185,7 +185,7 @@ fn writable_surface(doc: &mut Document, id: LayerId) -> Result<&mut Surface> {
     if locks.all || locks.pixels {
         return Err(EngineError::Other(format!("Could not complete your request because the layer \"{}\" is locked", l.name)));
     }
-    l.surface_mut().ok_or_else(|| EngineError::Other("not a pixel layer".into()))
+    l.surface_mut().ok_or_else(|| EngineError::message("error.not_a_pixel_layer", "not a pixel layer"))
 }
 
 fn surface_of(doc: &Document, target: FadeTarget) -> Option<&Surface> {

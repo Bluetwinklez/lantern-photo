@@ -55,7 +55,10 @@ enum Step {
 fn navigate(s: &mut Session, step: Step, add: bool) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let rows = panel_rows(&st.doc);
-    let last = rows.len().checked_sub(1).ok_or_else(|| EngineError::Other("the document has no layers".into()))?;
+    let last = rows.len().checked_sub(1).ok_or_else(|| EngineError::message(
+        "error.core.layer_nav_cmds.the_document_has_no_layers",
+        "the document has no layers",
+    ))?;
     let current = st.active_layer.and_then(|a| row_of(&st.doc, &rows, a));
     let target = match (step, current) {
         (Step::Top, _) | (Step::Above, None) => 0,
@@ -65,7 +68,7 @@ fn navigate(s: &mut Session, step: Step, add: bool) -> Result<Value> {
         (Step::Above, Some(i)) => i.saturating_sub(1),
         (Step::Below, Some(i)) => (i + 1).min(last),
     };
-    let id = rows.get(target).copied().ok_or_else(|| EngineError::Other("no layer there".into()))?;
+    let id = rows.get(target).copied().ok_or_else(|| EngineError::message("error.core.layer_nav_cmds.no_layer_there", "no layer there"))?;
     if add {
         let mut sel = st.selected_layers().to_vec();
         if !sel.contains(&id) {

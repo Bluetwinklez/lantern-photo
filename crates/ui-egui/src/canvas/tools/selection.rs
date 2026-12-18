@@ -802,8 +802,7 @@ fn run(app: &mut LanternPhotoApp, command: &str, params: Value) -> bool {
     match app.run(command, params) {
         Ok(_) => true,
         Err(e) => {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
             false
         }
     }

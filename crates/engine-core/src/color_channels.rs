@@ -20,18 +20,30 @@ pub use crate::state::Restriction;
 pub fn explicit(p: &Value, count: usize) -> Result<Option<ColorChannels>> {
     let Some(t) = p.get("target") else { return Ok(None) };
     if (t.get("colors").is_some() || t.get("color").is_some()) && t.as_object().is_none_or(|o| o.len() != 1) {
-        return Err(EngineError::Other("a colour target must contain exactly one of color or colors".into()));
+        return Err(EngineError::message(
+            "error.core.color_channels.a_colour_target_must_contain_exactly_one_of_color",
+            "a colour target must contain exactly one of color or colors",
+        ));
     }
     if let Some(v) = t.get("colors") {
-        let a = v.as_array().filter(|a| a.len() <= 64).ok_or_else(|| EngineError::Other("target.colors must be an array of colour indices".into()))?;
+        let a = v.as_array().filter(|a| a.len() <= 64).ok_or_else(|| EngineError::message(
+            "error.core.color_channels.target_colors_must_be_an_array_of_colour_indices",
+            "target.colors must be an array of colour indices",
+        ))?;
         let indices = a
             .iter()
-            .map(|v| v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| EngineError::Other("colour indices must be nonnegative integers".into())))
+            .map(|v| v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| EngineError::message(
+                "error.core.color_channels.colour_indices_must_be_nonnegative_integers",
+                "colour indices must be nonnegative integers",
+            )))
             .collect::<Result<Vec<_>>>()?;
         return ColorChannels::from_indices(indices, count).map(Some);
     }
     if let Some(v) = t.get("color") {
-        let i = v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| EngineError::Other("colour index must be a nonnegative integer".into()))?;
+        let i = v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| EngineError::message(
+            "error.core.color_channels.colour_index_must_be_a_nonnegative_integer",
+            "colour index must be a nonnegative integer",
+        ))?;
         return ColorChannels::from_indices([i], count).map(Some);
     }
     Ok(None)
@@ -131,9 +143,15 @@ fn restrict_surface_impl(before: &Surface, after: &mut Surface, colors: ColorCha
             });
             let mut coords: BTreeSet<_> = before.tiles().map(|(c, _)| *c).chain(after.tiles().map(|(c, _)| *c)).collect();
             if changed_default {
-                let area = extent.ok_or_else(|| EngineError::Other("a changed channel default needs a bounded writeback extent".into()))?;
+                let area = extent.ok_or_else(|| EngineError::message(
+                    "error.core.color_channels.a_changed_channel_default_needs_a_bounded_writeback_extent",
+                    "a changed channel default needs a bounded writeback extent",
+                ))?;
                 if u64::from(area.width()) * u64::from(area.height()) > 268_435_456 {
-                    return Err(EngineError::Other("colour-channel writeback exceeds the materialization limit".into()));
+                    return Err(EngineError::message(
+                        "error.core.color_channels.colour_channel_writeback_exceeds_the_materialization_limit",
+                        "colour-channel writeback exceeds the materialization limit",
+                    ));
                 }
                 coords.extend(area.tiles());
             }
@@ -145,7 +163,7 @@ fn restrict_surface_impl(before: &Surface, after: &mut Surface, colors: ColorCha
                 let rect = coord.rect();
                 let width = rect.width() as usize;
                 if width == 0 {
-                    return Err(EngineError::Other("invalid colour-channel tile bounds".into()));
+                    return Err(EngineError::message("error.core.color_channels.invalid_colour_channel_tile_bounds", "invalid colour-channel tile bounds"));
                 }
                 for (i, pixel) in dest.bytes_mut().chunks_exact_mut(original.bytes_per_pixel()).enumerate() {
                     if extent.is_some_and(|area| !area.contains(rect.x0.saturating_add((i % width) as i32), rect.y0.saturating_add((i / width) as i32))) {
@@ -157,8 +175,14 @@ fn restrict_surface_impl(before: &Surface, after: &mut Surface, colors: ColorCha
                     for channel in colors.indices() {
                         let offset = channel.saturating_mul(bytes);
                         let range = offset..offset.saturating_add(bytes);
-                        let input = input.get(range.clone()).ok_or_else(|| EngineError::Other("invalid warped colour channel".into()))?;
-                        let output = pixel.get_mut(range).ok_or_else(|| EngineError::Other("invalid destination colour channel".into()))?;
+                        let input = input.get(range.clone()).ok_or_else(|| EngineError::message(
+                            "error.core.color_channels.invalid_warped_colour_channel",
+                            "invalid warped colour channel",
+                        ))?;
+                        let output = pixel.get_mut(range).ok_or_else(|| EngineError::message(
+                            "error.core.color_channels.invalid_destination_colour_channel",
+                            "invalid destination colour channel",
+                        ))?;
                         output.copy_from_slice(input);
                     }
                 }
@@ -167,7 +191,10 @@ fn restrict_surface_impl(before: &Surface, after: &mut Surface, colors: ColorCha
             *after = merged;
             return Ok(());
         }
-        return Err(EngineError::Other("a colour-channel edit cannot change the pixel format".into()));
+        return Err(EngineError::message(
+            "error.a_colour_channel_edit_cannot_change_the_pixel_format",
+            "a colour-channel edit cannot change the pixel format",
+        ));
     }
     let coords: BTreeSet<_> = after
         .tiles()
@@ -183,7 +210,10 @@ fn restrict_surface_impl(before: &Surface, after: &mut Surface, colors: ColorCha
 /// Live painting restores only the just-damaged tiles, rather than revisiting the whole stroke.
 pub fn restrict_region(before: &Surface, after: &mut Surface, colors: ColorChannels, damage: lantern_photo_geom::Rect) -> Result<()> {
     if before.format() != after.format() {
-        return Err(EngineError::Other("a colour-channel edit cannot change the pixel format".into()));
+        return Err(EngineError::message(
+            "error.a_colour_channel_edit_cannot_change_the_pixel_format",
+            "a colour-channel edit cannot change the pixel format",
+        ));
     }
     let coords = damage
         .tiles()
@@ -206,13 +236,16 @@ fn restrict_coords(
     area: Option<lantern_photo_geom::Rect>,
 ) -> Result<()> {
     if before.default_bytes() != after.default_bytes() {
-        return Err(EngineError::Other("a colour-channel edit cannot change unstored pixels".into()));
+        return Err(EngineError::message(
+            "error.core.color_channels.a_colour_channel_edit_cannot_change_unstored_pixels",
+            "a colour-channel edit cannot change unstored pixels",
+        ));
     }
     let fmt = after.format();
     let bytes = fmt.sample.bytes();
     let stride = fmt.bytes_per_pixel();
     if stride == 0 {
-        return Err(EngineError::Other("invalid pixel format".into()));
+        return Err(EngineError::message("error.core.color_channels.invalid_pixel_format", "invalid pixel format"));
     }
     let row = (lantern_photo_geom::TILE_SIZE as usize).saturating_mul(stride);
     for c in coords {
@@ -261,7 +294,7 @@ pub(crate) fn extract_region(surface: &Surface, component: usize, region: Option
     use lantern_photo_color::{ColorMode, PixelFormat, read_sample};
     let fmt = surface.format();
     if component >= fmt.mode.color_channels() {
-        return Err(EngineError::Other("invalid colour component".into()));
+        return Err(EngineError::message("error.invalid_colour_component", "invalid colour component"));
     }
     let tone = |v: f32| if fmt.mode == ColorMode::Cmyk { 1.0 - v } else { v };
     let default = read_sample(surface.default_bytes(), fmt.sample, component);
@@ -298,11 +331,14 @@ pub(crate) fn scatter_selected(
     use lantern_photo_color::{ColorMode, read_sample, write_sample};
     let fmt = surface.format();
     if component >= fmt.mode.color_channels() {
-        return Err(EngineError::Other("invalid colour component".into()));
+        return Err(EngineError::message("error.invalid_colour_component", "invalid colour component"));
     }
     let plane_format = plane.format();
     if plane_format.mode != ColorMode::Grayscale || plane_format.sample != fmt.sample || plane_format.alpha {
-        return Err(EngineError::Other("a colour plane must be grayscale without alpha at the destination depth".into()));
+        return Err(EngineError::message(
+            "error.core.color_channels.a_colour_plane_must_be_grayscale_without_alpha_at",
+            "a colour plane must be grayscale without alpha at the destination depth",
+        ));
     }
     let transparent = fmt.alpha && surface.default_pixel().last().is_some_and(|a| *a == 0.0);
     let mut coords: BTreeSet<_> = surface.tiles().map(|(c, _)| *c).chain(plane.tiles().map(|(c, _)| *c)).collect();
@@ -310,7 +346,10 @@ pub(crate) fn scatter_selected(
     let old_tone = if fmt.mode == ColorMode::Cmyk { 1.0 - old_default } else { old_default };
     if !transparent && plane.default_pixel().first().is_some_and(|v| *v != old_tone) {
         if u64::from(bounds.width()) * u64::from(bounds.height()) > 268_435_456 {
-            return Err(EngineError::Other("colour-channel edit exceeds the materialization limit".into()));
+            return Err(EngineError::message(
+                "error.colour_channel_edit_exceeds_the_materialization_limit",
+                "colour-channel edit exceeds the materialization limit",
+            ));
         }
         coords.extend(bounds.tiles());
     }
@@ -498,7 +537,10 @@ pub fn tone_dialog_params(kind: &str, p: &Value, mode: lantern_photo_color::Colo
     use lantern_photo_doc::{Adjustment, adjust::ToneSpace};
     let count = lantern_photo_doc::Document::pixel_format_for(mode, lantern_photo_color::SampleType::U8).mode.color_channels();
     if !matches!(kind, "levels" | "curves") || colors.len() < 2 || colors.indices().any(|i| i >= count) {
-        return Err(EngineError::Other("tone dialog requires Levels or Curves and a valid native colour set".into()));
+        return Err(EngineError::message(
+            "error.core.color_channels.tone_dialog_requires_levels_or_curves_and_a_valid",
+            "tone dialog requires Levels or Curves and a valid native colour set",
+        ));
     }
     let parsed = crate::adjust_params::from_params(kind, p, None, mode)?;
     let mut adjustment = tone_adjustment(kind, p, parsed, mode, colors)?;
@@ -506,7 +548,7 @@ pub fn tone_dialog_params(kind: &str, p: &Value, mode: lantern_photo_color::Colo
     // tone-space label. Use native names so hidden foreign-space keys cannot replace the editor.
     match &mut adjustment {
         Adjustment::Levels { space, .. } | Adjustment::Curves { space, .. } => *space = crate::adjust_params::default_space(mode),
-        _ => return Err(EngineError::Other("unsupported tone adjustment".into())),
+        _ => return Err(EngineError::message("error.unsupported_tone_adjustment", "unsupported tone adjustment")),
     }
     let mut canonical = crate::adjust_params::to_dialog_params(&adjustment);
     if mode == lantern_photo_color::ColorMode::Lab {
@@ -514,7 +556,7 @@ pub fn tone_dialog_params(kind: &str, p: &Value, mode: lantern_photo_color::Colo
         // master separately, without copying RGB component names into the native parameters.
         match &mut adjustment {
             Adjustment::Levels { space, .. } | Adjustment::Curves { space, .. } => *space = ToneSpace::Rgb,
-            _ => return Err(EngineError::Other("unsupported tone adjustment".into())),
+            _ => return Err(EngineError::message("error.unsupported_tone_adjustment", "unsupported tone adjustment")),
         }
         let master = crate::adjust_params::gray_tone_params(&crate::adjust_params::to_dialog_params(&adjustment));
         if let (Some(out), Some(master)) = (canonical.as_object_mut(), master.as_object()) {

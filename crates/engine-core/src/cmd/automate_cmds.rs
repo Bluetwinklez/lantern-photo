@@ -457,7 +457,7 @@ exec "$cli" droplet {quoted_abs} "$@"
 }
 #[cfg(target_arch = "wasm32")]
 fn write_shim(_: &str) -> Result<String> {
-    Err(EngineError::Other("no file system on the web".into()))
+    Err(EngineError::message("error.core.automate_cmds.no_file_system_on_the_web", "no file system on the web"))
 }
 
 /// Runs a droplet file on inputs (files and/or folders).
@@ -566,9 +566,11 @@ fn run_droplet(s: &mut Session, p: &Value) -> Result<Value> {
 /// is a user action after that, and an early refusal says so rather than guessing.)
 fn run_droplet_open(s: &mut Session, cmd: &str, path: &str, steps: &Value, inputs: &[String], called: Option<&Value>) -> Result<Value> {
     if s.preset_store().is_none() {
-        return Err(EngineError::Other(format!(
-            "{cmd}: this droplet's Destination is None, which leaves the opened documents in the app: run it in the app, or give the droplet a Folder or Save and Close"
-        )));
+        return Err(EngineError::message_with(
+            "error.core.automate_cmds.cmd_this_droplets_destination_is_none_which_leaves_the",
+            "{cmd}: this droplet's Destination is None, which leaves the opened documents in the app: run it in the app, or give the droplet a Folder or Save and Close",
+            [("cmd", cmd.to_string())],
+        ));
     }
     // The steps are parsed and filtered first, before any of the caller's state changes: a stored
     // droplet whose steps do not parse is refused here, and the run has installed nothing and
@@ -603,7 +605,11 @@ fn run_droplet_open(s: &mut Session, cmd: &str, path: &str, steps: &Value, input
                 // A droplet run inside a script charges each step to the script's total, as Batch does.
                 if s.recording.script_depth > 0 {
                     if s.recording.script_steps >= MAX_SCRIPT_STEPS {
-                        return Err(EngineError::Other(format!("the script ran more than {MAX_SCRIPT_STEPS} steps in all (scripts calling scripts)")));
+                        return Err(EngineError::message_with(
+                            "error.core.automate_cmds.the_script_ran_more_than_max_script_steps_steps",
+                            "the script ran more than {MAX_SCRIPT_STEPS} steps in all (scripts calling scripts)",
+                            [("MAX_SCRIPT_STEPS", MAX_SCRIPT_STEPS.to_string())],
+                        ));
                     }
                     s.recording.script_steps += 1;
                 }
@@ -803,7 +809,10 @@ fn contact_sheet(s: &mut Session, p: &Value) -> Result<Value> {
             s.execute("layer.flattenImage", json!({}))?;
             // The reference ends a flattened sheet with a normal layer, not a Background (#13702).
             s.edit("Make Layer", |doc, active| {
-                let l = doc.background_mut().ok_or(EngineError::Other("the flattened sheet has no Background layer".into()))?;
+                let l = doc.background_mut().ok_or(EngineError::message(
+                    "error.core.automate_cmds.the_flattened_sheet_has_no_background_layer",
+                    "the flattened sheet has no Background layer",
+                ))?;
                 crate::extra_cmds::unlock_background(l);
                 l.name = "Contact Sheet II".into();
                 *active = Some(l.id);

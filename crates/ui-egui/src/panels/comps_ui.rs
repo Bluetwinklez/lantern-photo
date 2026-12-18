@@ -31,8 +31,7 @@ pub fn select(app: &mut LanternPhotoApp, comp: Option<u32>) {
 
 fn run(app: &mut LanternPhotoApp, id: &str, p: Value) {
     if let Err(e) = app.run(id, p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

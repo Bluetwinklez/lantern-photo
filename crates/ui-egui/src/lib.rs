@@ -577,6 +577,8 @@ pub struct LanternPhotoApp {
     /// command stage: a nested run (`file.save` → `layer.smartObjects.saveContents`,
     /// `actions.play` → its steps) is already inside the outer call's time.
     run_depth: u32,
+    /// English reply for a command failure whose translated status was already posted.
+    reported_command_error: Option<String>,
     /// Action playbacks paused at a step dialog, by the token in that dialog's fields
     /// ([`actions::RESUME`]): what to play next and the automation gate it paused under.
     pub(crate) paused_playbacks: actions::PausedPlaybacks,

@@ -1171,7 +1171,11 @@ fn color_replacement_setup(s: &Session, p: &Value) -> Result<(Stroke, ReplaceSet
             _ => None,
         };
         if let Some(why) = why {
-            return Err(EngineError::Other(format!("Could not use the Color Replacement tool because {why}")));
+            return Err(EngineError::message_with(
+                "error.paint.brush_cmds.could_not_use_the_color_replacement_tool_because_why",
+                "Could not use the Color Replacement tool because {why}",
+                [("why", why.to_string())],
+            ));
         }
     }
     if let Some(t) = p.get("target").filter(|t| t.as_str() != Some("pixels"))

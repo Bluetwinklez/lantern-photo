@@ -125,8 +125,7 @@ pub(crate) fn keys(app: &mut LanternPhotoApp) -> bool {
     let (command, params) = trash_action(picked);
     deselect(&mut app.smart_filter_picks, doc);
     if let Err(e) = app.run(&command, params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     true
 }

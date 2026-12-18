@@ -117,8 +117,7 @@ fn mask_section(app: &mut LanternPhotoApp, ui: &mut egui::Ui, layer: &Layer, sec
     );
     for params in edits {
         if let Err(error) = app.run(section.command, params) {
-            app.ui.status = error;
-            app.ui.status_error = true;
+            app.report_command_failure(&error);
         }
     }
 }

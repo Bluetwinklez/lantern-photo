@@ -212,7 +212,10 @@ pub fn encode_color(fmt: &lantern_photo_color::PixelFormat, source: &Source, enc
 fn read_tile_rgba(src: &Surface, tr: Rect) -> Result<Vec<[f32; 4]>> {
     let len = tr.width() as usize * tr.height() as usize;
     let mut px = Vec::new();
-    px.try_reserve_exact(len).map_err(|_| EngineError::Other("not enough memory while reading a pixel tile; the document was not changed".into()))?;
+    px.try_reserve_exact(len).map_err(|_| EngineError::message(
+        "error.core.pixel_fill.not_enough_memory_while_reading_a_pixel_tile_the",
+        "not enough memory while reading a pixel tile; the document was not changed",
+    ))?;
     px.resize(len, [0.0f32; 4]);
     src.read_rgba_into(tr, &mut px);
     Ok(px)
@@ -307,7 +310,11 @@ pub fn blend_into(surf: &mut Surface, area: Rect, source: &Source, sel: Option<&
     let done = crate::allocation::capacity(count, "blending pixels")?;
     let tiles = surf
         .try_take_tiles(area)
-        .map_err(|e| EngineError::Other(format!("not enough memory while preparing pixel tiles ({e}); the document was not changed")))?;
+        .map_err(|e| EngineError::message_with(
+            "error.core.pixel_fill.not_enough_memory_while_preparing_pixel_tiles_e_the",
+            "not enough memory while preparing pixel tiles ({e}); the document was not changed",
+            [("e", e.to_string())],
+        ))?;
     let done = std::sync::Mutex::new(done);
     tiles.into_par_iter().try_for_each(|(tc, tile)| -> Result<()> {
         let tr = tc.rect().intersect(&area);
@@ -331,7 +338,11 @@ pub fn blend_into(surf: &mut Surface, area: Rect, source: &Source, sel: Option<&
             Ok(tile) => tile,
             Err(tile) => tile
                 .try_clone()
-                .map_err(|e| EngineError::Other(format!("not enough memory while blending a pixel tile ({e}); the document was not changed")))?,
+                .map_err(|e| EngineError::message_with(
+                    "error.core.pixel_fill.not_enough_memory_while_blending_a_pixel_tile_e",
+                    "not enough memory while blending a pixel tile ({e}); the document was not changed",
+                    [("e", e.to_string())],
+                ))?,
         };
         // A surface source is read for this tile only.
         let read;
@@ -417,7 +428,11 @@ pub fn snap_black_white(surf: &mut Surface, area: Rect, sel: Option<&Surface>) -
     let selected = |mask: Option<&Mask>, x: i32, y: i32| mask.is_none_or(|m| m.at(x, y) > 0.0);
     let tiles = surf
         .try_take_tiles(area)
-        .map_err(|e| EngineError::Other(format!("not enough memory while preparing pixel tiles ({e}); the document was not changed")))?;
+        .map_err(|e| EngineError::message_with(
+            "error.core.pixel_fill.not_enough_memory_while_preparing_pixel_tiles_e_the",
+            "not enough memory while preparing pixel tiles ({e}); the document was not changed",
+            [("e", e.to_string())],
+        ))?;
     let mut done = crate::allocation::capacity(tiles.len(), "snapping pixels to black or white")?;
     for (tc, tile) in tiles {
         let tr = tc.rect().intersect(&area);
@@ -441,7 +456,11 @@ pub fn snap_black_white(surf: &mut Surface, area: Rect, sel: Option<&Surface>) -
             Ok(tile) => tile,
             Err(tile) => tile
                 .try_clone()
-                .map_err(|e| EngineError::Other(format!("not enough memory while snapping a pixel tile ({e}); the document was not changed")))?,
+                .map_err(|e| EngineError::message_with(
+                    "error.core.pixel_fill.not_enough_memory_while_snapping_a_pixel_tile_e",
+                    "not enough memory while snapping a pixel tile ({e}); the document was not changed",
+                    [("e", e.to_string())],
+                ))?,
         };
         {
             let mut bytes = tile.bytes_mut();

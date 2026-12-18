@@ -743,7 +743,11 @@ fn with_text_layer<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&m
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let auto_named = is_auto_named(l, typed.as_deref());
         let LayerContent::Text(t) = &mut l.content else {
-            return Err(EngineError::Other(format!("layer {} is {} {} layer, not a type layer", id.0, l.content.article(), l.content.kind_name())));
+            return Err(EngineError::message_with(
+                "error.layer_kind_not_type",
+                "layer {id} is {article} {kind} layer, not a type layer",
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+            );
         };
         let before = t.cache.as_ref().map(|c| c.tile_bounds());
         // Only a text change renames: a style or layout edit keeps a copy's "Title copy" (#9023).
@@ -780,9 +784,12 @@ pub(crate) fn format_targets(s: &Session, p: &Value) -> Result<Vec<LayerId>> {
     } else if let Some(value) = p.get("layers") {
         value
             .as_array()
-            .ok_or_else(|| EngineError::Other("layers must be an array of layer IDs".into()))?
+            .ok_or_else(|| EngineError::message("error.core.type_cmds.layers_must_be_an_array_of_layer_ids", "layers must be an array of layer IDs"))?
             .iter()
-            .map(|v| v.as_u64().map(LayerId).ok_or_else(|| EngineError::Other("layers must contain layer IDs".into())))
+            .map(|v| v.as_u64().map(LayerId).ok_or_else(|| EngineError::message(
+                "error.core.type_cmds.layers_must_contain_layer_ids",
+                "layers must contain layer IDs",
+            )))
             .collect::<Result<Vec<_>>>()?
     } else {
         st.selected_layers().to_vec()
@@ -795,11 +802,15 @@ pub(crate) fn format_targets(s: &Session, p: &Value) -> Result<Vec<LayerId>> {
                 targets.push(id);
             }
         } else if single {
-            return Err(EngineError::Other(format!("layer {} is {} {} layer, not a type layer", id.0, l.content.article(), l.content.kind_name())));
+            return Err(EngineError::message_with(
+                "error.layer_kind_not_type",
+                "layer {id} is {article} {kind} layer, not a type layer",
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+            );
         }
     }
     if targets.is_empty() {
-        return Err(EngineError::Other("select a type layer".into()));
+        return Err(EngineError::message("error.select_a_type_layer", "select a type layer"));
     }
     Ok(targets)
 }
@@ -904,7 +915,7 @@ fn info(s: &Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Text(t) = &l.content else {
-        return Err(EngineError::Other(format!("layer {} is not a type layer", id.0)));
+        return Err(EngineError::message_with("error.layer_not_type", "layer {id} is not a type layer", [("id", id.0).to_string())]);
     };
     let text = &t.text;
     let mut at = 0;
@@ -1282,7 +1293,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     }
                     Ok(())
                 })?;
-                let id = ids.first().ok_or_else(|| EngineError::Other("select a type layer".into()))?;
+                let id = ids.first().ok_or_else(|| EngineError::message("error.select_a_type_layer", "select a type layer"))?;
                 info(s, &json!({ "layer": id.0 }))
             },
         },
@@ -1300,7 +1311,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     let (dpi, format) = (doc.resolution_dpi, doc.pixel_format());
                     let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
                     let LayerContent::Text(t) = &mut l.content else {
-                        return Err(EngineError::Other(format!("layer {} is not a type layer", id.0)));
+                        return Err(EngineError::message_with("error.layer_not_type", "layer {id} is not a type layer", [("id", id.0).to_string())]);
                     };
                     if t.cache.is_none() {
                         refresh_at(dpi, format, t);

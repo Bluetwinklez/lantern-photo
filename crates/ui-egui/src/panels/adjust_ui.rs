@@ -62,8 +62,7 @@ fn preview_id(choice: &LutChoice) -> Option<&str> {
 fn set_adjustment(app: &mut LanternPhotoApp, layer: LayerId, mut params: Value) {
     params["layer"] = json!(layer.0);
     if let Err(e) = app.run("layer.setAdjustment", params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     app.live_adjust = None;
 }

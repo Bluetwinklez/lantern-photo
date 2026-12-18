@@ -524,7 +524,10 @@ pub(super) fn replace(doc: &mut Document, t: Target, p: &Value, out: &Region, ma
     let mut px = surf.read_region(rect);
     let n = out.ch;
     if px.len() != out.data.len() || mask.len() * n != px.len() {
-        return Err(EngineError::Other("internal error: fill buffers disagree in size".into()));
+        return Err(EngineError::message(
+            "error.paint.content_aware_move.internal_error_fill_buffers_disagree_in_size",
+            "internal error: fill buffers disagree in size",
+        ));
     }
     for ((dst, src), m) in px.chunks_exact_mut(n).zip(out.data.chunks_exact(n)).zip(mask) {
         if !*m {
@@ -932,7 +935,10 @@ fn run_scaled(doc: &mut Document, sel: &Surface, plan: &Plan, p: &Value, scale: 
     use lantern_photo_algo::resample::{Resample, resize_surface_in_canvas, scaled_rect};
     let f = scale;
     if !(f > 0.0 && f < 1.0) {
-        return Err(EngineError::Other("internal error: a coarse preview needs a scale below 1".into()));
+        return Err(EngineError::message(
+            "error.paint.content_aware_move.internal_error_a_coarse_preview_needs_a_scale_below",
+            "internal error: a coarse preview needs a scale below 1",
+        ));
     }
     let (dx, dy) = plan.offset;
     let full_map = plan.map.unwrap_or_else(|| shift(f64::from(dx), f64::from(dy)));

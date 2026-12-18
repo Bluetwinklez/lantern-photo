@@ -212,8 +212,7 @@ pub(crate) fn finish_font_state(app: &mut LanternPhotoApp, state: FontSourceStat
         .chain(settings.favorites.iter().filter(|f| !before.favorites.contains(f)).map(|f| (f, true)));
     for (family, on) in stars {
         if let Err(e) = app.run("type.font.favorite", json!({"family": family, "on": on})) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
     }
     // The cap applies on every pass, so lowering the preference trims the list without a pick.

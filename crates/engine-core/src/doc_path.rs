@@ -52,7 +52,11 @@ pub fn resolve_in(stored: &str, document: Option<&Path>) -> Result<PathBuf, NotF
 
 /// The message for a stored path that is not followed.
 pub(crate) fn refusal(what: &str, stored: &str, why: NotFollowed) -> crate::EngineError {
-    crate::EngineError::Other(format!("{what} {stored} is not opened: {why}"))
+    crate::EngineError::message_with(
+        "error.core.doc_path.what_stored_is_not_opened_why",
+        "{what} {stored} is not opened: {why}",
+        [("what", what.to_string()), ("stored", stored.to_string()), ("why", why.to_string())],
+    )
 }
 
 #[cfg(test)]

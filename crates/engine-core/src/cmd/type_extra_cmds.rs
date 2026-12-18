@@ -98,7 +98,11 @@ pub fn with_text<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
         let auto_named = is_auto_named(l, typed.as_deref());
         let LayerContent::Text(t) = &mut l.content else {
-            return Err(EngineError::Other(format!("layer {} is {} {} layer, not a type layer", id.0, l.content.article(), l.content.kind_name())));
+            return Err(EngineError::message_with(
+                "error.layer_kind_not_type",
+                "layer {id} is {article} {kind} layer, not a type layer",
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+            );
         };
         // Only a text change renames: a style or layout edit keeps a copy's "Title copy" (#9023).
         let old_text = auto_named.then(|| t.text.clone());
@@ -246,7 +250,10 @@ fn to_paragraph(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn to_point(s: &mut Session, p: &Value) -> Result<Value> {
     let r = with_text(s, p, "Convert to Point Text", |t, dpi| {
-        let TextShape::Box { x, y, width, height } = t.shape else { return Err(EngineError::Other("already point text".into())) };
+        let TextShape::Box { x, y, width, height } = t.shape else { return Err(EngineError::message(
+            "error.core.type_extra_cmds.already_point_text",
+            "already point text",
+        )) };
         let l = layout_at(dpi, t);
         // Vertical type: columns run along the box height.
         let (x, width) = if l.vertical { (y, height) } else { (x, width) };
@@ -359,7 +366,10 @@ pub fn text_path(doc: &Document, t: &TextLayer) -> Path {
 fn create_work_path(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let Some(LayerContent::Text(t)) = d.doc.layer(id).map(|l| &l.content) else { return Err(EngineError::Other("not a type layer".into())) };
+    let Some(LayerContent::Text(t)) = d.doc.layer(id).map(|l| &l.content) else { return Err(EngineError::message(
+        "error.not_a_type_layer",
+        "not a type layer",
+    )) };
     let path = text_path(&d.doc, t);
     let n = path.subpaths.len();
     s.edit("Create Work Path", |doc, _| {
@@ -374,7 +384,7 @@ fn convert_to_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let n = s.edit("Convert to Shape", |doc, _| {
         let snapshot = doc.clone();
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        let LayerContent::Text(t) = &l.content else { return Err(EngineError::Other("not a type layer".into())) };
+        let LayerContent::Text(t) = &l.content else { return Err(EngineError::message("error.not_a_type_layer", "not a type layer")) };
         let color = t.char_runs().first().map_or(t.color, |r| r.style.color);
         let mut sh = ShapeLayer { path: text_path(&snapshot, t), fill: Some(Fill::Solid(color)), ..Default::default() };
         crate::vector_cmds::refresh_shape(&snapshot, &mut sh);
@@ -446,18 +456,21 @@ fn attach_to_path(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     if doc.effective_locks(id).all {
-        return Err(EngineError::Other("the type layer is locked".into()));
+        return Err(EngineError::message("error.core.type_extra_cmds.the_type_layer_is_locked", "the type layer is locked"));
     }
     let sub = path_source(doc, p)?;
     let start = with_text(s, p, "Type on a Path", |t, _| {
         // The path lives in document space; the type layer keeps it in its own text space, so
         // the type lands on the path where it is drawn.
-        let inv = t.transform.inverse().ok_or_else(|| EngineError::Other("the type layer's transform cannot be inverted".into()))?;
+        let inv = t.transform.inverse().ok_or_else(|| EngineError::message(
+            "error.the_type_layers_transform_cannot_be_inverted",
+            "the type layer's transform cannot be inverted",
+        ))?;
         let map = |q: Point| inv.apply(q);
         let knots = sub.knots.iter().map(|k| Knot { anchor: map(k.anchor), in_ctrl: map(k.in_ctrl), out_ctrl: map(k.out_ctrl), smooth: k.smooth }).collect();
         let path = Subpath { closed: sub.closed, knots, op: PathOp::Combine };
         if !path.knots.iter().all(|k| [k.anchor, k.in_ctrl, k.out_ctrl].iter().all(|q| q.x.is_finite() && q.y.is_finite())) {
-            return Err(EngineError::Other("the path cannot be mapped into the type layer".into()));
+            return Err(EngineError::message("error.the_path_cannot_be_mapped_into_the_type_layer", "the path cannot be mapped into the type layer"));
         }
         let start = match at {
             None => start,
@@ -484,21 +497,36 @@ pub fn type_path(t: &TextLayer) -> Option<Path> {
 /// Puts an edited [`type_path`] back into `t` (its text space), keeping where the type starts and
 /// which side it runs on. It must still be one subpath with two or more points.
 pub fn set_type_path(t: &mut TextLayer, edited: &Path) -> Result<()> {
-    let TextShape::Path { start, end, flip, .. } = &t.shape else { return Err(EngineError::Other("the type layer is not on a path".into())) };
+    let TextShape::Path { start, end, flip, .. } = &t.shape else { return Err(EngineError::message(
+        "error.the_type_layer_is_not_on_a_path",
+        "the type layer is not on a path",
+    )) };
     let (start, end, flip) = (*start, *end, *flip);
-    let [sub] = edited.subpaths.as_slice() else { return Err(EngineError::Other("type on a path follows one path".into())) };
+    let [sub] = edited.subpaths.as_slice() else { return Err(EngineError::message(
+        "error.core.type_extra_cmds.type_on_a_path_follows_one_path",
+        "type on a path follows one path",
+    )) };
     if sub.knots.len() < 2 {
-        return Err(EngineError::Other("type on a path needs a path of two or more points".into()));
+        return Err(EngineError::message(
+            "error.core.type_extra_cmds.type_on_a_path_needs_a_path_of_two",
+            "type on a path needs a path of two or more points",
+        ));
     }
     if sub.knots.len() > MAX_TYPE_PATH_KNOTS {
-        return Err(EngineError::Other("the type path has too many anchor points".into()));
+        return Err(EngineError::message(
+            "error.core.type_extra_cmds.the_type_path_has_too_many_anchor_points",
+            "the type path has too many anchor points",
+        ));
     }
-    let inv = t.transform.inverse().ok_or_else(|| EngineError::Other("the type layer's transform cannot be inverted".into()))?;
+    let inv = t.transform.inverse().ok_or_else(|| EngineError::message(
+        "error.the_type_layers_transform_cannot_be_inverted",
+        "the type layer's transform cannot be inverted",
+    ))?;
     let map = |q: Point| inv.apply(q);
     let knots: Vec<Knot> =
         sub.knots.iter().map(|k| Knot { anchor: map(k.anchor), in_ctrl: map(k.in_ctrl), out_ctrl: map(k.out_ctrl), smooth: k.smooth }).collect();
     if !knots.iter().all(|k| [k.anchor, k.in_ctrl, k.out_ctrl].iter().all(|q| q.x.is_finite() && q.y.is_finite())) {
-        return Err(EngineError::Other("the path cannot be mapped into the type layer".into()));
+        return Err(EngineError::message("error.the_path_cannot_be_mapped_into_the_type_layer", "the path cannot be mapped into the type layer"));
     }
     t.shape = TextShape::Path { path: Subpath { closed: sub.closed, knots, op: sub.op }, start, end, flip };
     Ok(())
@@ -548,11 +576,11 @@ fn set_path_placement(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     let locks = doc.effective_locks(id);
     if locks.position || locks.all {
-        return Err(EngineError::Other("the type layer's position is locked".into()));
+        return Err(EngineError::message("error.core.type_extra_cmds.the_type_layers_position_is_locked", "the type layer's position is locked"));
     }
     with_text(s, p, "Set Path Placement", |t, _| {
         let TextShape::Path { path, start: current_start, end: current_end, flip: current_flip } = &mut t.shape else {
-            return Err(EngineError::Other("the type layer is not path text".into()));
+            return Err(EngineError::message("error.core.type_extra_cmds.the_type_layer_is_not_path_text", "the type layer is not path text"));
         };
         let mut new_end = end.unwrap_or(*current_end);
         let mut new_start = start.unwrap_or(*current_start);
@@ -621,10 +649,13 @@ fn detach_from_path(s: &mut Session, p: &Value) -> Result<Value> {
             // Area type keeps wrapping, in a text box over the path's bounds.
             TextShape::Area { path } => {
                 let (x0, y0, x1, y1) = lantern_photo_text::area::path_bounds(path)
-                    .ok_or_else(|| EngineError::Other("the area type's path is empty or has coordinates that aren't finite".into()))?;
+                    .ok_or_else(|| EngineError::message(
+                        "error.core.type_extra_cmds.the_area_types_path_is_empty_or_has_coordinates",
+                        "the area type's path is empty or has coordinates that aren't finite",
+                    ))?;
                 t.shape = TextShape::Box { x: x0 as f32, y: y0 as f32, width: ((x1 - x0) as f32).max(1.0), height: ((y1 - y0) as f32).max(1.0) };
             }
-            _ => return Err(EngineError::Other("the type layer is not on a path".into())),
+            _ => return Err(EngineError::message("error.the_type_layer_is_not_on_a_path", "the type layer is not on a path")),
         }
         Ok(())
     })?;
@@ -1078,7 +1109,10 @@ fn save_defaults(s: &mut Session) -> Result<Value> {
 }
 
 fn load_defaults(s: &mut Session, p: &Value) -> Result<Value> {
-    let (c, pp) = s.type_defaults.clone().ok_or(EngineError::Other("no default type styles have been saved".into()))?;
+    let (c, pp) = s.type_defaults.clone().ok_or(EngineError::message(
+        "error.core.type_extra_cmds.no_default_type_styles_have_been_saved",
+        "no default type styles have been saved",
+    ))?;
     with_text_targets(s, p, "Load Default Type Styles", |t, _| {
         let n = t.text.len();
         style_range(t, 0, n, &|st| *st = c.clone());

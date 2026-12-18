@@ -76,7 +76,7 @@ pub(super) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
 pub(super) fn doc_index(s: &Session, p: &Value, key: &str) -> Result<usize> {
     match crate::commands::int(p, key).and_then(|v| u64::try_from(v).ok()) {
         Some(i) if (i as usize) < s.documents().len() => Ok(i as usize),
-        Some(i) => Err(EngineError::Other(format!("no open document {i}"))),
+        Some(i) => Err(EngineError::message_with("error.core.refs.no_open_document_i", "no open document {i}", [("i", i.to_string())])),
         None => s.active_index().ok_or(EngineError::NoDocument),
     }
 }
@@ -111,7 +111,7 @@ pub(super) fn native_pixels(doc: &Document, layer: Option<LayerId>) -> Result<(V
                     if let LayerContent::Shape(shape) = &l.content {
                         return Ok((lantern_photo_vector::render_shape(shape, fmt, r).read_region(r), n));
                     }
-                    return Err(EngineError::Other(format!("layer \"{}\" has no pixels", l.name)));
+                    return Err(EngineError::message_with("error.layer_no_pixels", "layer \"{layer}\" has no pixels", [("layer", l.name).to_string())]);
                 }
             };
             crate::allocation::check_dense(r, (s.channels() as u64).saturating_mul(4).saturating_add(out), "reading this channel source")?;
@@ -175,22 +175,33 @@ fn ref_planes(doc: &Document, layer: Option<LayerId>, active: Option<LayerId>, r
             let planes: Vec<Vec<f32>> = (0..colors).map(|c| px.chunks_exact(n).map(|p| p[c]).collect()).collect();
             match r {
                 ChanRef::Color(k) => {
-                    let plane = planes.get(k).ok_or_else(|| EngineError::Other(format!("no colour channel {k}")))?;
+                    let plane = planes.get(k).ok_or_else(|| EngineError::message_with(
+                        "error.core.refs.no_colour_channel_k",
+                        "no colour channel {k}",
+                        [("k", k.to_string())],
+                    ))?;
                     vec![plane.iter().map(|&v| tone(edit_mode(doc), v)).collect()]
                 }
                 _ => planes,
             }
         }
         ChanRef::Alpha(i) => {
-            let ch = doc.channels.get(i).ok_or_else(|| EngineError::Other(format!("no alpha channel {i}")))?;
+            let ch = doc.channels.get(i).ok_or_else(|| EngineError::message_with(
+                "error.core.refs.no_alpha_channel_i",
+                "no alpha channel {i}",
+                [("i", i.to_string())],
+            ))?;
             let plane = read_plane(&ch.surface, area);
             // A spot channel stores ink (1 = solid) but reads as its tone, as in Photoshop.
             vec![if ch.spot.is_some() { plane.into_iter().map(|v| 1.0 - v).collect() } else { plane }]
         }
-        ChanRef::QuickMask => vec![read_plane(&doc.quick_mask.as_ref().ok_or_else(|| EngineError::Other("not in Quick Mask mode".into()))?.surface, area)],
+        ChanRef::QuickMask => vec![read_plane(&doc.quick_mask.as_ref().ok_or_else(|| EngineError::message(
+            "error.not_in_quick_mask_mode",
+            "not in Quick Mask mode",
+        ))?.surface, area)],
         ChanRef::Selection => vec![sel::mask_from_surface(doc.selection.as_ref(), area)],
         ChanRef::Transparency => {
-            let id = layer.or(active).ok_or_else(|| EngineError::Other("transparency needs a layer".into()))?;
+            let id = layer.or(active).ok_or_else(|| EngineError::message("error.core.refs.transparency_needs_a_layer", "transparency needs a layer"))?;
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
             match l.surface() {
                 Some(s) => {
@@ -214,15 +225,23 @@ fn ref_planes(doc: &Document, layer: Option<LayerId>, active: Option<LayerId>, r
             }
         }
         ChanRef::LayerMask => {
-            let id = layer.or(active).ok_or_else(|| EngineError::Other("layer mask needs a layer".into()))?;
+            let id = layer.or(active).ok_or_else(|| EngineError::message("error.core.refs.layer_mask_needs_a_layer", "layer mask needs a layer"))?;
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            let m = l.mask.as_ref().ok_or_else(|| EngineError::Other(format!("layer \"{}\" has no mask", l.name)))?;
+            let m = l.mask.as_ref().ok_or_else(|| EngineError::message_with(
+                "error.layer_no_mask",
+                "layer \"{layer}\" has no mask",
+                [("layer", l.name).to_string())],
+            )?;
             vec![read_plane(&m.surface, area)]
         }
         ChanRef::VectorMask => {
-            let id = layer.or(active).ok_or_else(|| EngineError::Other("vector mask needs a layer".into()))?;
+            let id = layer.or(active).ok_or_else(|| EngineError::message("error.core.refs.vector_mask_needs_a_layer", "vector mask needs a layer"))?;
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            let m = l.vector_mask.as_ref().ok_or_else(|| EngineError::Other(format!("layer \"{}\" has no vector mask", l.name)))?;
+            let m = l.vector_mask.as_ref().ok_or_else(|| EngineError::message_with(
+                "error.layer_no_vector_mask",
+                "layer \"{layer}\" has no vector mask",
+                [("layer", l.name).to_string())],
+            )?;
             // The path's shape, whether or not the mask is enabled (as Photoshop loads it).
             let shape = lantern_photo_doc::VectorMask { enabled: true, density: 1.0, feather: 0.0, ..m.clone() };
             vec![lantern_photo_vector::vector_mask_values(&shape, area)]
@@ -250,7 +269,11 @@ pub(super) fn gray_plane(doc: &Document, layer: Option<LayerId>, active: Option<
 
         let profile = crate::color_cmds::document_profile(doc);
         if profile.same_bytes(Builtin::Srgb.profile()) {
-            let error = |e| EngineError::Other(format!("RGB to Gray conversion failed: {e}"));
+            let error = |e| EngineError::message_with(
+                "error.core.refs.rgb_to_gray_conversion_failed_e",
+                "RGB to Gray conversion failed: {e}",
+                [("e", e.to_string())],
+            );
             let transform = lantern_cms::cached(&profile, Builtin::GrayGamma22.profile(), TransformOptions::default()).map_err(error)?;
             return red
                 .par_iter()

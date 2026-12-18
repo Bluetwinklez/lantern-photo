@@ -287,8 +287,7 @@ fn click_tool(app: &mut LanternPhotoApp, tool: Tool, at: [f64; 2]) -> bool {
                     let _ = crate::dialogs::alerts::alert(app, tl!(lantern_photo_engine::paint_cmds::BITMAP_REFUSAL));
                 }
                 Err(e) => {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
+                    app.report_command_failure(&e);
                 }
                 Ok(_) => {}
             }
@@ -320,8 +319,7 @@ pub(crate) fn bucket_pasteboard_click(app: &mut LanternPhotoApp, at: [f64; 2], m
     let [r, g, b, _] = app.session.tools.foreground;
     let color = crate::color_picker_ui::hex([r, g, b]);
     if let Err(e) = app.run("prefs.set", json!({"values": {"interface.canvasColor": "custom", "interface.canvasCustomColor": color}})) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     true
 }
@@ -360,8 +358,7 @@ fn begin(app: &mut LanternPhotoApp, state: &mut PaintState, pointer: &ToolPointe
             ("brush.mixer.sample", json!({"points": [[at[0], at[1], pressure, pen.tilt_x, pen.tilt_y, pen.rotation]], "target": paint_target(app)}))
         };
         if let Err(e) = app.run(id, p) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
         return ToolAction::Done;
     }

@@ -319,7 +319,7 @@ fn background_eraser_setup(s: &Session, p: &Value) -> Result<(Stroke, BgEraseSet
     let colors = crate::color_channels::target(s, p)?;
     // Retain the existing partial-RGB refusal at depths the new admission check does not cover.
     if d.doc.mode == ColorMode::Rgb && colors.is_some_and(|c| c.len() < d.doc.mode.color_channels()) {
-        return Err(EngineError::Other(CHANNEL_TARGET_REFUSED.into()));
+        return Err(EngineError::message("error.background_eraser_channel_target", CHANNEL_TARGET_REFUSED));
     }
     Ok((Stroke { brush, points: pts }, bs, id, colors))
 }

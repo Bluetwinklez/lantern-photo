@@ -35,7 +35,10 @@ pub(crate) fn mask_targets(s: &Session, p: &serde_json::Value) -> Result<Vec<Lay
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let ids: Vec<LayerId> = ids.into_iter().filter(|id| d.doc.layer(*id).is_some_and(|l| l.mask.is_none() && !d.doc.is_background(l.id))).collect();
     if ids.is_empty() {
-        return Err(EngineError::Other("none of the selected layers can take a layer mask".into()));
+        return Err(EngineError::message(
+            "error.core.selection.none_of_the_selected_layers_can_take_a_layer",
+            "none of the selected layers can take a layer mask",
+        ));
     }
     Ok(ids)
 }
@@ -348,7 +351,7 @@ pub(super) fn select_all_layers(s: &mut Session) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let ids: Vec<LayerId> = d.doc.walk().into_iter().filter(|(_, _, l)| !d.doc.is_background(l.id)).map(|(_, _, l)| l.id).collect();
     if ids.is_empty() {
-        return Err(EngineError::Other("there are no layers to select".into()));
+        return Err(EngineError::message("error.core.selection.there_are_no_layers_to_select", "there are no layers to select"));
     }
     let active = d.active_layer.filter(|a| ids.contains(a)).or(ids.last().copied());
     let n = ids.len();

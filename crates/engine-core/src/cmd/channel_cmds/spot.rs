@@ -82,7 +82,11 @@ pub(super) fn split(s: &mut Session, p: &Value) -> Result<Value> {
             let n = doc.pixel_format().channels();
             let px: Vec<f32> = buf.px.iter().flat_map(|p| p.iter().copied().take(n)).collect();
             if px.len() != buf.px.len() * n {
-                return Err(EngineError::Other(format!("Split Channels: an ink pixel has fewer than {n} values")));
+                return Err(EngineError::message_with(
+                    "error.core.spot.split_channels_an_ink_pixel_has_fewer_than_n",
+                    "Split Channels: an ink pixel has fewer than {n} values",
+                    [("n", n.to_string())],
+                ));
             }
             (px, n)
         }

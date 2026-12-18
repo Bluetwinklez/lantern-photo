@@ -683,7 +683,7 @@ pub fn render_video_with(
     let bounds = base.bounds();
     let (w, h) = (bounds.width() as usize, bounds.height() as usize);
 
-    let cancelled = || EngineError::Other("render cancelled".into());
+    let cancelled = || EngineError::message("error.core.video_cmds.render_cancelled", "render cancelled");
     if !progress(0, frames) {
         return Err(cancelled());
     }

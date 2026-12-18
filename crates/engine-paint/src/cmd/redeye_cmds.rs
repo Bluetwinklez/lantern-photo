@@ -234,7 +234,7 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 /// Duotone and Multichannel were not measured and keep running.
 fn mode_refusal(s: &Session) -> Result<()> {
     match s.active().map(|d| d.doc.mode) {
-        Some(ColorMode::Cmyk | ColorMode::Grayscale | ColorMode::Indexed) => Err(EngineError::Other(MODE_REFUSAL.into())),
+        Some(ColorMode::Cmyk | ColorMode::Grayscale | ColorMode::Indexed) => Err(EngineError::message("error.red_eye_colour_mode", MODE_REFUSAL)),
         _ => Ok(()),
     }
 }
@@ -265,7 +265,7 @@ fn red_eye(s: &mut Session, p: &Value) -> Result<Value> {
         let sel = doc.selection.clone();
         let layer = id.or(*active);
         let (surf, lock) = crate::channel_cmds::target_surface(doc, layer, p)?;
-        let Some(&first) = pts.first() else { return Err(EngineError::Other(MISS.into())) };
+        let Some(&first) = pts.first() else { return Err(EngineError::message("error.red_eye_pixels_missing", MISS)) };
         // The Background always locks transparency, so only a click on a clear pixel counts.
         let on_locked_clear = lock && surf.rgba(first.0, first.1)[3] <= 1.0e-5;
         let mut total = 0u32;
@@ -276,7 +276,7 @@ fn red_eye(s: &mut Session, p: &Value) -> Result<Value> {
             damage = if damage.is_empty() { area } else { damage.union(&area) };
         }
         if total == 0 {
-            return if !on_locked_clear && runs_unchanged(doc, layer, p, first) { Ok((Rect::EMPTY, 0)) } else { Err(EngineError::Other(MISS.into())) };
+            return if !on_locked_clear && runs_unchanged(doc, layer, p, first) { Ok((Rect::EMPTY, 0)) } else { Err(EngineError::message("error.red_eye_pixels_missing", MISS)) };
         }
         Ok((damage, total))
     })?;

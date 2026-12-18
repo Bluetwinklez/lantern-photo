@@ -631,7 +631,10 @@ pub fn preset_table(name: &str) -> Option<Vec<[u8; 3]>> {
 /// the table, as in Photoshop) and set the transparent entry. No changes: report the table.
 fn color_table(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "image.mode.colorTable";
-    let cur = s.active().ok_or(EngineError::NoDocument)?.doc.color_table.clone().ok_or_else(|| EngineError::Other("the document has no color table".into()))?;
+    let cur = s.active().ok_or(EngineError::NoDocument)?.doc.color_table.clone().ok_or_else(|| EngineError::message(
+        "error.core.mode_cmds.the_document_has_no_color_table",
+        "the document has no color table",
+    ))?;
     let mut table = cur.clone();
     match str_or(p, "table", "custom") {
         "custom" => {}

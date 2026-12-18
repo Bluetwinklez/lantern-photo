@@ -41,7 +41,7 @@ fn layer(s: &Session, p: &Value, cmd: &str, required: bool) -> Result<LayerId> {
 fn smart(doc: &Document, id: LayerId) -> Result<&SmartObject> {
     match &doc.layer(id).ok_or(EngineError::NoLayer(id))?.content {
         LayerContent::Smart(sm) => Ok(sm),
-        _ => Err(EngineError::Other("the layer is not a smart object".into())),
+        _ => Err(EngineError::message("error.vector.smart_svg_cmds.the_layer_is_not_a_smart_object", "the layer is not a smart object")),
     }
 }
 
@@ -50,7 +50,10 @@ fn embedded<'a>(doc: &'a Document, sm: &'a SmartObject) -> Result<(String, &'a [
     let (name, bytes) = match &sm.source {
         SmartSource::Embedded { file_name, bytes } => (file_name.clone(), bytes.as_slice()),
         SmartSource::Linked { path } => lantern_photo_io::linked::embedded_payload(&doc.metadata, path)
-            .ok_or_else(|| EngineError::Other("external editing requires embedded vector contents".into()))?,
+            .ok_or_else(|| EngineError::message(
+                "error.vector.smart_svg_cmds.external_editing_requires_embedded_vector_contents",
+                "external editing requires embedded vector contents",
+            ))?,
     };
     validate_source(bytes)?;
     Ok((name, bytes))
@@ -59,7 +62,10 @@ fn embedded<'a>(doc: &'a Document, sm: &'a SmartObject) -> Result<(String, &'a [
 /// Reject unsupported magic bytes and oversized native-vector payloads before handoff.
 fn validate_source(bytes: &[u8]) -> Result<()> {
     if bytes.is_empty() || bytes.len() > MAX_VECTOR_SOURCE_BYTES || source_extension(bytes).is_none() {
-        return Err(EngineError::Other("external editing requires SVG, PDF-compatible AI, PDF or EPS contents within 16 MiB".into()));
+        return Err(EngineError::message(
+            "error.vector.smart_svg_cmds.external_editing_requires_svg_pdf_compatible_ai_pdf_or",
+            "external editing requires SVG, PDF-compatible AI, PDF or EPS contents within 16 MiB",
+        ));
     }
     Ok(())
 }
@@ -139,14 +145,20 @@ fn check_instances(s: &Session, id: LayerId) -> Result<Vec<LayerId>> {
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     let contents = smart(doc, id)?.contents_id;
     if s.smart_links.iter().any(|link| link.parent == doc.id && link.contents_id == contents) {
-        return Err(EngineError::Other("these smart-object contents are already open in Lantern Photo".into()));
+        return Err(EngineError::message(
+            "error.vector.smart_svg_cmds.these_smart_object_contents_are_already_open_in_lantern",
+            "these smart-object contents are already open in Lantern Photo",
+        ));
     }
     let ids: Vec<_> =
         doc.walk().into_iter().filter_map(|(_, _, l)| matches!(&l.content, LayerContent::Smart(sm) if sm.contents_id == contents).then_some(l.id)).collect();
     for id in &ids {
         let locks = doc.effective_locks(*id);
         if locks.all || locks.pixels {
-            return Err(EngineError::Other("a shared smart-object instance is locked".into()));
+            return Err(EngineError::message(
+                "error.vector.smart_svg_cmds.a_shared_smart_object_instance_is_locked",
+                "a shared smart-object instance is locked",
+            ));
         }
         embedded(doc, smart(doc, *id)?)?;
     }

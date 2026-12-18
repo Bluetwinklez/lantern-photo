@@ -1124,7 +1124,10 @@ fn photomerge(s: &mut Session, p: &Value) -> Result<Value> {
             let focal35 = focal_param.or_else(|| exif_focal(&srcs));
             let images: Vec<(&Surface, Rect)> = srcs.iter().map(|s| (&s.surf, Rect::new(0, 0, s.w as i32, s.h as i32))).collect();
             let al = register(&images, layout, None, geometric, focal35)
-                .ok_or_else(|| EngineError::Other("Photomerge couldn't find enough matching detail between the images".into()))?;
+                .ok_or_else(|| EngineError::message(
+                    "error.core.photo_cmds.photomerge_couldnt_find_enough_matching_detail_between_the_images",
+                    "Photomerge couldn't find enough matching detail between the images",
+                ))?;
             let t_reg = t0.ms() / 1000.0;
             ctx.check()?;
             ctx.progress(0.35, "Photomerge: warping images");
@@ -1146,7 +1149,11 @@ fn photomerge(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let (cw, ch) = ((x1 - x0).ceil(), (y1 - y0).ceil());
             if !(cw.is_finite() && ch.is_finite()) || cw <= 0.0 || ch <= 0.0 || cw > 30_000.0 || ch > 30_000.0 || cw * ch > 6.0e8 {
-                return Err(EngineError::Other(format!("the panorama would be {cw}×{ch} px; try another layout")));
+                return Err(EngineError::message_with(
+                    "error.core.photo_cmds.the_panorama_would_be_cw_ch_px_try_another",
+                    "the panorama would be {cw}×{ch} px; try another layout",
+                    [("cw", cw.to_string()), ("ch", ch.to_string())],
+                ));
             }
             let canvas = Rect::new(0, 0, cw as i32, ch as i32);
             let offset = (-x0.floor(), -y0.floor());
@@ -1388,7 +1395,10 @@ fn merge_to_hdr(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let (w, h) = (srcs[0].w, srcs[0].h);
     if srcs.iter().any(|s| s.w != w || s.h != h) {
-        return Err(EngineError::Other("the exposures must have the same pixel dimensions".into()));
+        return Err(EngineError::message(
+            "error.core.photo_cmds.the_exposures_must_have_the_same_pixel_dimensions",
+            "the exposures must have the same pixel dimensions",
+        ));
     }
     let area = Rect::new(0, 0, w as i32, h as i32);
     let mut imgs: Vec<Vec<[f32; 4]>> = srcs
@@ -1582,7 +1592,7 @@ fn crop_and_straighten(s: &mut Session, _p: &Value) -> Result<Value> {
     // Like Photoshop, only the selected area is searched when there is a selection.
     let area = doc.selection.as_ref().map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     if area.is_empty() {
-        return Err(EngineError::Other("the selection is empty".into()));
+        return Err(EngineError::message("error.the_selection_is_empty", "the selection is empty"));
     }
     let (w, h) = (area.width() as usize, area.height() as usize);
     let mut rgba = vec![[0.0f32; 4]; w * h];
@@ -1599,14 +1609,14 @@ fn crop_and_straighten(s: &mut Session, _p: &Value) -> Result<Value> {
     if let Some(sel) = &doc.selection
         && !mask_unselected(sel, area, w, h, &mut rgba)
     {
-        return Err(EngineError::Other("no pixels are more than 50% selected".into()));
+        return Err(EngineError::message("error.core.photo_cmds.no_pixels_are_more_than_50_selected", "no pixels are more than 50% selected"));
     }
     let mut found = scancrop::find_photos(w, h, &rgba);
     for f in &mut found {
         f.center = [f.center[0] + f64::from(area.x0), f.center[1] + f64::from(area.y0)];
     }
     if found.is_empty() {
-        return Err(EngineError::Other("no photos found on a uniform background".into()));
+        return Err(EngineError::message("error.core.photo_cmds.no_photos_found_on_a_uniform_background", "no photos found on a uniform background"));
     }
     let mut out = Vec::new();
     for (k, f) in found.iter().enumerate() {
@@ -1645,12 +1655,12 @@ fn crop_and_straighten(s: &mut Session, _p: &Value) -> Result<Value> {
 fn crop_ready(s: &Session) -> Result<()> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     if st.doc.mode == ColorMode::Indexed {
-        return Err(EngineError::Other("not available for Indexed Color documents".into()));
+        return Err(EngineError::message("error.core.photo_cmds.not_available_for_indexed_color_documents", "not available for Indexed Color documents"));
     }
-    let id = st.active_layer.ok_or_else(|| EngineError::Other("no layer selected".into()))?;
+    let id = st.active_layer.ok_or_else(|| EngineError::message("error.no_layer_selected", "no layer selected"))?;
     let path = st.doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
     if !st.doc.shown_at(&path) {
-        return Err(EngineError::Other("the selected layer is hidden".into()));
+        return Err(EngineError::message("error.core.photo_cmds.the_selected_layer_is_hidden", "the selected layer is hidden"));
     }
     crate::commands::check_pixels_unlocked(&st.doc, id)
 }

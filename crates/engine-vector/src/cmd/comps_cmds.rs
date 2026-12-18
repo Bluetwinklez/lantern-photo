@@ -198,7 +198,11 @@ fn matches_last_comp(doc: &Document, now: &[CompLayerState]) -> bool {
 
 fn apply(s: &mut Session, id: u32, label: &str) -> Result<Value> {
     s.edit(label, |doc, _| {
-        let comp = doc.comp(id).cloned().ok_or_else(|| EngineError::Other(format!("no layer comp with id {id}")))?;
+        let comp = doc.comp(id).cloned().ok_or_else(|| EngineError::message_with(
+            "error.vector.comps_cmds.no_layer_comp_with_id_id",
+            "no layer comp with id {id}",
+            [("id", id.to_string())],
+        ))?;
         // Ordinary edits can leave last_applied_comp pointing at an outdated layout (#919).
         // Preserve the edited layout, but keep the original backup while cycling unedited comps.
         let states = capture_states(doc);
@@ -402,7 +406,10 @@ fn set_options(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn restore_last(s: &mut Session) -> Result<Value> {
     s.edit("Restore Last Document State", |doc, _| {
-        let last = doc.last_document_state.clone().ok_or_else(|| EngineError::Other("no Last Document State".into()))?;
+        let last = doc.last_document_state.clone().ok_or_else(|| EngineError::message(
+            "error.vector.comps_cmds.no_last_document_state",
+            "no Last Document State",
+        ))?;
         apply_comp(doc, &last, true);
         doc.last_applied_comp = None;
         Ok(())
@@ -543,10 +550,17 @@ fn comps_to_files(s: &mut Session, p: &Value) -> Result<Value> {
 /// not created, and the checks come before anything is written.
 fn destination(p: &Value) -> Result<String> {
     let nonblank = |key| p.get(key).and_then(Value::as_str).filter(|path| !path.trim().is_empty());
-    let dir = nonblank("dir").or_else(|| nonblank("output")).ok_or_else(|| EngineError::Other("Please specify destination.".into()))?;
+    let dir = nonblank("dir").or_else(|| nonblank("output")).ok_or_else(|| EngineError::message(
+        "error.vector.comps_cmds.please_specify_destination",
+        "Please specify destination.",
+    ))?;
     #[cfg(not(target_arch = "wasm32"))]
     if matches!(std::path::Path::new(dir).try_exists(), Ok(false)) {
-        return Err(EngineError::Other(format!("Destination does not exist: {dir}")));
+        return Err(EngineError::message_with(
+            "error.vector.comps_cmds.destination_does_not_exist_dir",
+            "Destination does not exist: {dir}",
+            [("dir", dir.to_string())],
+        ));
     }
     Ok(dir.to_string())
 }

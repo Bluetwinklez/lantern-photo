@@ -85,11 +85,17 @@ pub(super) fn align(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
     let moved = s.edit(name, |doc, _| {
         let roots = top_level(doc, &sel);
         if roots.len() != sel.len() {
-            return Err(EngineError::Other("a group cannot be aligned together with one of its own descendants".into()));
+            return Err(EngineError::message(
+                "error.core.align.a_group_cannot_be_aligned_together_with_one_of",
+                "a group cannot be aligned together with one of its own descendants",
+            ));
         }
         let items = bounded_layers(doc, roots);
         if items.is_empty() {
-            return Err(EngineError::Other("the selected layers have no content to align".into()));
+            return Err(EngineError::message(
+                "error.core.align.the_selected_layers_have_no_content_to_align",
+                "the selected layers have no content to align",
+            ));
         }
         // The selection, when the layers align to it.
         let mut reference = None;
@@ -97,7 +103,10 @@ pub(super) fn align(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
             "canvas" => doc.bounds(),
             "selection" => {
                 reference = doc.selection.as_ref();
-                reference.map(|m| m.content_bounds()).ok_or_else(|| EngineError::Other("there is no selection to align to".into()))?
+                reference.map(|m| m.content_bounds()).ok_or_else(|| EngineError::message(
+                    "error.core.align.there_is_no_selection_to_align_to",
+                    "there is no selection to align to",
+                ))?
             }
             "auto" | "layers" => match (&doc.selection, sel.len()) {
                 // Photoshop: with an active selection, the layers align to its bounds (Layer › Align
@@ -114,7 +123,7 @@ pub(super) fn align(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
             other => return Err(bad(&cmd, format!("`to` must be auto|layers|selection|canvas, not `{other}`"))),
         };
         if target.is_empty() {
-            return Err(EngineError::Other("nothing to align to".into()));
+            return Err(EngineError::message("error.core.align.nothing_to_align_to", "nothing to align to"));
         }
         if matches!(edge, Edge::Left | Edge::Right) && sel.iter().filter_map(|id| doc.layer(*id)).any(has_position_locked_descendant) {
             // Left and Right Edges still record their History step when a group cannot move.
@@ -181,7 +190,10 @@ pub(super) fn distribute(s: &mut Session, kind: &str) -> Result<Value> {
     let moved = s.edit("Distribute", |doc, _| {
         let mut items = bounded_layers(doc, top_level(doc, &sel));
         if items.len() < 3 {
-            return Err(EngineError::Other("distributing needs three or more layers with content".into()));
+            return Err(EngineError::message(
+                "error.core.align.distributing_needs_three_or_more_layers_with_content",
+                "distributing needs three or more layers with content",
+            ));
         }
         let n = items.len();
         let mut moves = Vec::new();

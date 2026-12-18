@@ -401,14 +401,14 @@ pub(crate) fn pick(app: &mut LanternPhotoApp, at: [f64; 2]) -> bool {
     let (kind, mode) = (open.kind.clone(), open.mode);
     let gray = open.target.channel.as_ref().is_some_and(|c| c.gray.is_some());
     let base = hosted(app, id).map_or(Value::Null, |dialog| dialog.value().cx.base.clone());
-    let resolved = target_context(app, open.smart_filter.as_ref(), &base).err().map(|error| error.to_string());
+    let resolved = target_context(app, open.smart_filter.as_ref(), &base).err();
     let current = open_params(app).unwrap_or(Value::Null);
     let base = match open.picked.as_ref() {
         Some((last, result)) if *last == picker && *result == current => open.picker_base.clone().unwrap_or_else(|| current.clone()),
         _ => current,
     };
     if let Some(error) = resolved {
-        app.ui.status = error;
+        app.ui.status = crate::panels::status_bar::engine_error_text(&error, &error.to_string());
         return true;
     }
     let Some((eyedropper, point)) = eyedropper_of(picker) else { return true };
@@ -431,7 +431,7 @@ pub(crate) fn pick(app: &mut LanternPhotoApp, at: [f64; 2]) -> bool {
     let adjustment = match adjustment {
         Ok(adjustment) => adjustment,
         Err(error) => {
-            app.ui.status = error.to_string();
+            app.ui.status = crate::panels::status_bar::engine_error_text(&error, &error.to_string());
             return true;
         }
     };

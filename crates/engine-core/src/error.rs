@@ -2,6 +2,71 @@
 use super::LayerId;
 use crate::command_hints;
 
+/// A stable identifier for an engine failure, independent of its wording and arguments.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ErrorCode(&'static str);
+
+impl ErrorCode {
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// A diagnostic whose English template and named arguments are available separately to the UI.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ErrorMessage {
+    code: ErrorCode,
+    template: &'static str,
+    params: Vec<(&'static str, String)>,
+}
+
+impl ErrorMessage {
+    pub fn template(&self) -> &'static str {
+        self.template
+    }
+
+    pub fn params(&self) -> &[(&'static str, String)] {
+        &self.params
+    }
+
+    /// Expands a translated template in one pass. Braces in an argument are literal text.
+    pub fn render(&self, template: &str) -> String {
+        if self.params.is_empty() {
+            return template.to_owned();
+        }
+        let mut rendered = String::with_capacity(template.len());
+        let mut rest = template;
+        while let Some((before, tail)) = rest.split_once('{') {
+            rendered.push_str(before);
+            let Some((key, after)) = tail.split_once('}') else {
+                rendered.push('{');
+                rest = tail;
+                break;
+            };
+            if let Some((_, value)) = self.params.iter().find(|(name, _)| *name == key) {
+                rendered.push_str(value);
+            } else {
+                rendered.push('{');
+                rendered.push_str(key);
+                rendered.push('}');
+            }
+            rest = after;
+        }
+        rendered.push_str(rest);
+        rendered
+    }
+}
+
+impl std::fmt::Display for ErrorMessage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.params.is_empty() {
+            f.write_str(self.template)
+        } else {
+            f.write_str(&self.render(self.template))
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum EngineError {
     /// Displays with the nearest registered ids, if any ([`command_hints`], #3674).
@@ -19,6 +84,8 @@ pub enum EngineError {
     Disabled(String, String),
     #[error("invalid parameters for `{cmd}`: {msg}")]
     BadParams { cmd: String, msg: String },
+    #[error("invalid parameters for `file.export.quickExport`: Quick Export does not support .{extension}. Use Export As.")]
+    QuickExportFormat { extension: String },
     #[error("no active document")]
     NoDocument,
     #[error("no such layer {0:?}")]
@@ -44,6 +111,8 @@ pub enum EngineError {
     /// The document is discarded and is not opened.
     #[error("“{name}” changed since it was checked; open it again to approve the new file")]
     SourceChanged { name: String },
+    #[error("{0}")]
+    Reported(ErrorMessage),
     #[error("{0}")]
     Other(String),
     /// A batch or droplet stopped at its nesting or shared playback-step limit. A batch whose
@@ -127,6 +196,37 @@ fn bytes_text(bytes: &u64) -> String {
 pub type Result<T> = std::result::Result<T, EngineError>;
 
 impl EngineError {
+    /// Creates a diagnostic with no arguments. Keep `code` stable when editing its English text.
+    pub fn message(code: &'static str, template: &'static str) -> Self {
+        Self::message_with(code, template, [])
+    }
+
+    /// Creates a diagnostic with named substitution arguments.
+    pub fn message_with<const N: usize>(code: &'static str, template: &'static str, params: [(&'static str, String); N]) -> Self {
+        Self::Reported(ErrorMessage { code: ErrorCode(code), template, params: Vec::from(params) })
+    }
+
+    pub fn code(&self) -> ErrorCode {
+        ErrorCode(match self {
+            Self::UnknownCommand(_) => "error.unknown_command",
+            Self::NotInstalled => "error.not_installed",
+            Self::InstallConflict { .. } => "error.install_conflict",
+            Self::Disabled(..) => "error.command_disabled",
+            Self::BadParams { .. } => "error.bad_params",
+            Self::QuickExportFormat { .. } => "error.quick_export_format",
+            Self::NoDocument => "error.no_document",
+            Self::NoLayer(_) => "error.no_layer_id",
+            Self::UnknownLayer { .. } => "error.unknown_layer",
+            Self::PsdApprovalRequired { .. } => "error.open_memory_approval",
+            Self::PsdHardBudget { .. } => "error.open_memory_limit",
+            Self::SourceChanged { .. } => "error.open_source_changed",
+            Self::Reported(message) => return message.code,
+            Self::Other(_) => "error.other",
+            Self::BatchLimit(_) => "error.batch_limit",
+            Self::Cancelled => "error.cancelled",
+        })
+    }
+
     /// Whether an approval-required error also carries the unknown-capacity warning: capacity was
     /// unknown when the estimate was made and the estimate is above the warning threshold. A
     /// fresh measurement or a known capacity never sets it, and no number is invented for a
@@ -165,18 +265,40 @@ pub(crate) fn io_open_as_error(name: &str, as_ext: &str, error: lantern_photo_io
 /// The Open As wording for a failure: `"<name>" could not be opened as <FORMAT>: <detail>`.
 pub(crate) fn open_as_failure(name: &str, as_ext: &str, detail: &str) -> EngineError {
     let format = as_ext.trim_start_matches('.').to_ascii_uppercase();
-    EngineError::Other(format!("\"{name}\" could not be opened as {format}: {detail}"))
+    EngineError::message_with(
+        "error.open_as_format",
+        "\"{name}\" could not be opened as {format}: {detail}",
+        [("name", name.to_owned()), ("format", format), ("detail", detail.to_owned())],
+    )
 }
 
 impl From<lantern_photo_raster::AllocationError> for EngineError {
     fn from(error: lantern_photo_raster::AllocationError) -> Self {
-        Self::Other(format!("not enough memory for this operation ({error}); the document was not changed"))
+        Self::message_with(
+            "error.allocation",
+            "not enough memory for this operation ({detail}); the document was not changed",
+            [("detail", error.to_string())],
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diagnostic_arguments_are_named_and_inserted_once() {
+        let error = EngineError::message_with(
+            "error.test.input",
+            "{name}: {detail}",
+            [("name", "sample {detail}".into()), ("detail", "reason {name}".into())],
+        );
+        assert_eq!(error.code().as_str(), "error.test.input");
+        assert_eq!(error.to_string(), "sample {detail}: reason {name}");
+        let EngineError::Reported(message) = error else { panic!("expected a diagnostic") };
+        assert_eq!(message.params()[0], ("name", "sample {detail}".to_string()));
+        assert_eq!(message.render("{detail} ({name})"), "reason {name} (sample {detail})");
+    }
 
     fn hard(free_memory: Option<u64>) -> EngineError {
         EngineError::PsdHardBudget { name: "big.psd".into(), required: 9000, limit: 4000, free_memory }

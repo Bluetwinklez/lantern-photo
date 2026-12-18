@@ -67,7 +67,7 @@ fn sample_pixels(s: &Session, all_layers: bool, window: Option<Rect>) -> Result<
     let len = area.size().area();
     let max_bytes: u64 = if cfg!(target_pointer_width = "64") { 8 << 30 } else { 2 << 30 };
     if len > max_bytes / std::mem::size_of::<[f32; 4]>() as u64 {
-        return Err(EngineError::Other("the canvas is too large to sample for a selection".into()));
+        return Err(EngineError::message("error.the_canvas_is_too_large_to_sample_for_a", "the canvas is too large to sample for a selection"));
     }
     if area.is_empty() {
         return Ok((area, Vec::new()));
@@ -75,7 +75,10 @@ fn sample_pixels(s: &Session, all_layers: bool, window: Option<Rect>) -> Result<
     let layer = d.active_layer.and_then(|id| d.doc.layer(id)).and_then(|l| l.surface());
     match (all_layers, layer) {
         (false, Some(surf)) => {
-            let len = usize::try_from(len).map_err(|_| EngineError::Other("the canvas is too large to sample for a selection".into()))?;
+            let len = usize::try_from(len).map_err(|_| EngineError::message(
+                "error.the_canvas_is_too_large_to_sample_for_a",
+                "the canvas is too large to sample for a selection",
+            ))?;
             let mut px = crate::allocation::filled(len, [0.0f32; 4], "sampling pixels for a selection")?;
             surf.read_rgba_into(area, &mut px);
             Ok((area, px))
@@ -282,7 +285,7 @@ fn magic_wand(s: &mut Session, p: &Value) -> Result<Value> {
             // selection nor the history. `sample_rgba8`'s composite fallback stays as it is for
             // the Paint Bucket and the Background Eraser, which share it (#11784).
             if !all_layers && group_target(s) {
-                return Err(EngineError::Other(WAND_GROUP_TARGET_ERROR.into()));
+                return Err(EngineError::message("error.wand_group_target", WAND_GROUP_TARGET_ERROR));
             }
             match wand_document_channels(s, all_layers) {
                 Some(d) => WandPicture::Channels(d),
@@ -337,7 +340,7 @@ fn lab_transform(s: &Session) -> Result<std::sync::Arc<lantern_cms::Transform>> 
     // sampled colours select what the canvas actually shows.
     let src = s.color().composite_profile(&d.doc);
     lantern_cms::cached(&src, lantern_cms::Builtin::LabD50.profile(), lantern_cms::TransformOptions::default())
-        .map_err(|e| EngineError::Other(format!("colour management: {e}")))
+        .map_err(|e| EngineError::message_with("error.core.selection_cmds.colour_management_e", "colour management: {e}", [("e", e.to_string())]))
 }
 
 /// The Lab profile's normalised encoding (ICC v4) → L 0–100, a and b −128–127.
@@ -732,7 +735,7 @@ fn grow_similar(s: &mut Session, p: &Value, contiguous: bool) -> Result<Value> {
     let matcher =
         sel::ColorMatcher::new(px.iter().zip(&m).filter_map(|(q, v)| (*v >= 0.5).then_some(*q)), tol).map_err(|message| EngineError::Other(message.into()))?;
     if matcher.is_empty() {
-        return Err(EngineError::Other("selection is empty".into()));
+        return Err(EngineError::message("error.core.selection_cmds.selection_is_empty", "selection is empty"));
     }
     let (w, h) = (area.width() as usize, area.height() as usize);
     let mut out = crate::allocation::filled(m.len(), 0.0f32, "growing a selection")?;

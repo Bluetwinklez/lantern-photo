@@ -648,7 +648,11 @@ impl ColorState {
                 doc.icc_profile = Some(self.working(doc.mode).to_bytes());
                 Ok(())
             }
-            other => Err(EngineError::Other(format!("unknown answer `{other}` (preserve|convert|discard|assignWorking)"))),
+            other => Err(EngineError::message_with(
+                "error.core.color_cmds.unknown_answer_other_preserve_convert_discard_assignworking",
+                "unknown answer `{other}` (preserve|convert|discard|assignWorking)",
+                [("other", other.to_string())],
+            )),
         }
     }
 
@@ -789,7 +793,7 @@ fn merge(mut a: Value, b: Value) -> Value {
 }
 
 pub(crate) fn cms_err(e: lantern_cms::CmsError) -> EngineError {
-    EngineError::Other(format!("colour management: {e}"))
+    EngineError::message_with("error.core.color_cmds.colour_management_e", "colour management: {e}", [("e", e.to_string())])
 }
 
 // ------------------------------------------------------------------ profiles
@@ -1004,7 +1008,11 @@ pub fn resolve_profile(spec: &str, doc: Option<&Document>, mode: Option<ColorMod
     let lower = spec.to_ascii_lowercase();
     if lower.ends_with(".icc") || lower.ends_with(".icm") || spec.contains('/') || spec.contains('\\') {
         // Regular files only: a device or FIFO path would be read until it ends, which it never does.
-        let bytes = crate::file_cmds::read_file(spec).map_err(|e| EngineError::Other(format!("cannot read profile `{spec}`: {e}")))?;
+        let bytes = crate::file_cmds::read_file(spec).map_err(|e| EngineError::message_with(
+            "error.core.color_cmds.cannot_read_profile_spec_e",
+            "cannot read profile `{spec}`: {e}",
+            [("spec", spec.to_string()), ("e", e.to_string())],
+        ))?;
         return Profile::parse(&bytes).map(Arc::new).map_err(cms_err);
     }
     let ids: Vec<&str> = Builtin::ALL.iter().map(|b| b.id()).collect();
@@ -1018,7 +1026,11 @@ fn intent_param(p: &Value) -> Result<Intent> {
 fn intent_or(p: &Value, default: Intent) -> Result<Intent> {
     match p.get("intent").and_then(Value::as_str) {
         None => Ok(default),
-        Some(s) => Intent::parse(s).ok_or_else(|| EngineError::Other(format!("unknown intent `{s}` (perceptual|relative|saturation|absolute)"))),
+        Some(s) => Intent::parse(s).ok_or_else(|| EngineError::message_with(
+            "error.core.color_cmds.unknown_intent_s_perceptual_relative_saturation_absolute",
+            "unknown intent `{s}` (perceptual|relative|saturation|absolute)",
+            [("s", s.to_string())],
+        )),
     }
 }
 
@@ -1596,13 +1608,19 @@ pub(crate) fn prepare_profile_smart_layers(doc: &mut Document, rasterize: bool) 
         while let Some((layer, parent_visible)) = pending.pop() {
             let visible = parent_visible && layer.visible;
             if (rasterize || visible) && matches!(layer.content, LayerContent::Smart(_)) {
-                ids.try_reserve(1).map_err(|_| EngineError::Other("not enough memory to prepare placed layers for profile conversion".into()))?;
+                ids.try_reserve(1).map_err(|_| EngineError::message(
+                    "error.not_enough_memory_to_prepare_placed_layers_for_profile",
+                    "not enough memory to prepare placed layers for profile conversion",
+                ))?;
                 ids.push(layer.id);
             }
             if let Some(children) = layer.children() {
                 pending
                     .try_reserve(children.len())
-                    .map_err(|_| EngineError::Other("not enough memory to prepare placed layers for profile conversion".into()))?;
+                    .map_err(|_| EngineError::message(
+                        "error.not_enough_memory_to_prepare_placed_layers_for_profile",
+                        "not enough memory to prepare placed layers for profile conversion",
+                    ))?;
                 pending.extend(children.iter().rev().map(|child| (child, visible)));
             }
         }
@@ -1673,11 +1691,17 @@ fn profile_discarded_adjustments(doc: &Document) -> Result<Vec<lantern_photo_doc
                     | lantern_photo_doc::Adjustment::BlackWhite { .. }
             )
         ) {
-            ids.try_reserve(1).map_err(|_| EngineError::Other("not enough memory to find profile adjustment layers".into()))?;
+            ids.try_reserve(1).map_err(|_| EngineError::message(
+                "error.not_enough_memory_to_find_profile_adjustment_layers",
+                "not enough memory to find profile adjustment layers",
+            ))?;
             ids.push(layer.id);
         }
         if let Some(children) = layer.children() {
-            pending.try_reserve(children.len()).map_err(|_| EngineError::Other("not enough memory to find profile adjustment layers".into()))?;
+            pending.try_reserve(children.len()).map_err(|_| EngineError::message(
+                "error.not_enough_memory_to_find_profile_adjustment_layers",
+                "not enough memory to find profile adjustment layers",
+            ))?;
             pending.extend(children);
         }
     }
@@ -1693,7 +1717,10 @@ fn convert_to_profile(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
     // Also for a caller that runs it without the enabled check (#14263).
     if doc.mode == ColorMode::Bitmap {
-        return Err(EngineError::Other("Convert to Profile is not available for Bitmap documents".into()));
+        return Err(EngineError::message(
+            "error.core.color_cmds.convert_to_profile_is_not_available_for_bitmap_documents",
+            "Convert to Profile is not available for Bitmap documents",
+        ));
     }
     let dst = s.color().resolve(spec, Some(doc), None)?;
     let intent = intent_or(p, s.color().settings.intent())?;

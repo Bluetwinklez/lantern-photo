@@ -409,7 +409,7 @@ fn rgba_edit(s: &mut Session, label: &str, p: &Value, mut f: impl FnMut(&mut Vec
             Ok(Value::Null)
         });
     }
-    let id = id.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let id = id.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
     s.edit(label, |doc, _| {
         let sel = doc.selection.clone();
         let surf = crate::commands::paint_surface(doc, id, &Value::Null)?;
@@ -537,7 +537,7 @@ pub(crate) fn brightness_contrast_empty_refusal(s: &Session, p: &Value) -> Resul
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     if matches!(layer.content, LayerContent::Raster(_)) && crate::layer_multi_cmds::layer_bounds(layer).is_none() {
-        return Err(EngineError::Other(BRIGHTNESS_CONTRAST_EMPTY.into()));
+        return Err(EngineError::message("error.brightness_contrast_empty", BRIGHTNESS_CONTRAST_EMPTY));
     }
     Ok(())
 }
@@ -1104,7 +1104,7 @@ fn black_white_auto(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "image.adjustments.blackWhite.auto";
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let id = match p.get("layer") {
-        None | Some(Value::Null) => st.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?,
+        None | Some(Value::Null) => st.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?,
         Some(v) => lantern_photo_doc::LayerId(v.as_u64().ok_or_else(|| bad(cmd, "`layer` must be a layer id"))?),
     };
     let filter = match p.get("filter") {
@@ -1128,7 +1128,10 @@ fn black_white_auto(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad(cmd, format!("layer \"{}\" has no smart filter {i}", layer.name)));
             }
             let below = crate::smart_cmds::render_below_filter(&st.doc, sm, i)?
-                .ok_or_else(|| EngineError::Other("the smart object's contents are unavailable".into()))?;
+                .ok_or_else(|| EngineError::message(
+                    "error.core.adjust_cmds.the_smart_objects_contents_are_unavailable",
+                    "the smart object's contents are unavailable",
+                ))?;
             read(&below)
         }
         (_, Some(_)) => return Err(bad(cmd, "`filter` needs a smart object layer")),
@@ -1137,7 +1140,11 @@ fn black_white_auto(s: &mut Session, p: &Value) -> Result<Value> {
             hide_from(&mut below.layers, id);
             lantern_photo_compose::render(&below, area).into_px()
         }
-        (_, None) => read(layer.surface().ok_or_else(|| EngineError::Other(format!("layer \"{}\" has no pixels", layer.name)))?),
+        (_, None) => read(layer.surface().ok_or_else(|| EngineError::message_with(
+            "error.layer_no_pixels",
+            "layer \"{layer}\" has no pixels",
+            [("layer", layer.name).to_string())],
+        )?),
     };
     let w = auto_black_white(&auto_bw_sample(&rgba));
     Ok(Value::Object(crate::adjust_params::HUE_RANGES.iter().zip(w).map(|(k, v)| ((*k).to_string(), json!(v))).collect()))

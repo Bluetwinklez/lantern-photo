@@ -125,7 +125,10 @@ impl PlaceSteps {
                 };
             }
             Stage::Finish(px) => return self.finish(px, ctx).map(Some),
-            Stage::Spent => return Err(EngineError::Other("internal error: the place was already prepared".into())),
+            Stage::Spent => return Err(EngineError::message(
+                "error.core.place_steps.internal_error_the_place_was_already_prepared",
+                "internal error: the place was already prepared",
+            )),
         }
         Ok(None)
     }

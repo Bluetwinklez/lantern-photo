@@ -210,7 +210,10 @@ impl LiveMixer {
             && current.doc.layer(id).is_some_and(|layer| matches!(layer.content, LayerContent::Adjustment(_)))
         {
             crate::commands::check_pixels_unlocked(&current.doc, id)?;
-            return Err(EngineError::Other("Could not use the Mixer Brush tool because the content of the layer is not directly editable.".into()));
+            return Err(EngineError::message(
+                "error.paint.mixer_live.could_not_use_the_mixer_brush_tool_because_the",
+                "Could not use the Mixer Brush tool because the content of the layer is not directly editable.",
+            ));
         }
         let mut doc = (*current.doc).clone();
         let selection = doc.selection.clone();
@@ -366,8 +369,8 @@ pub const BITMAP_REFUSAL: &str = "Could not use the Mixer Brush tool because it 
 /// reference's alert text; other modes (Duotone and Multichannel were not measured) paint as before.
 fn mode_refusal(s: &Session) -> Result<()> {
     match s.active().map(|st| st.doc.mode) {
-        Some(lantern_photo_color::ColorMode::Indexed) => Err(EngineError::Other(INDEXED_REFUSAL.into())),
-        Some(lantern_photo_color::ColorMode::Bitmap) => Err(EngineError::Other(BITMAP_REFUSAL.into())),
+        Some(lantern_photo_color::ColorMode::Indexed) => Err(EngineError::message("error.mixer_brush_indexed", INDEXED_REFUSAL)),
+        Some(lantern_photo_color::ColorMode::Bitmap) => Err(EngineError::message("error.mixer_brush_bitmap", BITMAP_REFUSAL)),
         _ => Ok(()),
     }
 }

@@ -125,11 +125,15 @@ pub fn fill(s: &mut Session, p: &Value) -> Result<Value> {
     // The empty Background is structural: image fills still go into every ink channel (#17479).
     let inks = !channel && crate::channel_cmds::gray_target(p).is_none() && s.active().is_some_and(|st| inks_only(&st.doc));
     if inks && s.active().is_some_and(|st| st.doc.depth != SampleType::U8) {
-        return Err(EngineError::Other("Fill into every channel of a 16- or 32-bit Multichannel document is not supported yet; target one channel".into()));
+        return Err(EngineError::message(
+            "error.paint.fill_cmds.fill_into_every_channel_of_a_16_or_32",
+            "Fill into every channel of a 16- or 32-bit Multichannel document is not supported yet; target one channel",
+        ));
     }
     if inks && matches!(contents, "history" | "contentAware") {
-        return Err(EngineError::Other(
-            "Fill from History and Content-Aware Fill need a layer, and a Multichannel document has none; target one channel".into(),
+        return Err(EngineError::message(
+            "error.paint.fill_cmds.fill_from_history_and_content_aware_fill_need_a",
+            "Fill from History and Content-Aware Fill need a layer, and a Multichannel document has none; target one channel",
         ));
     }
     let id = if channel || inks { None } else { Some(layer_param(s, p)?) };
@@ -208,7 +212,7 @@ pub fn fill(s: &mut Session, p: &Value) -> Result<Value> {
             let pat = crate::pattern_cmds::resolve_param(s, CMD, p)?;
             // A pattern from an Indexed document keeps filling one (not measured, today's behaviour).
             if st.doc.mode == ColorMode::Indexed && pat.source_mode != Some(ColorMode::Indexed) {
-                return Err(EngineError::Other(PATTERN_MODE_REFUSAL.into()));
+                return Err(EngineError::message("error.fill_pattern_colour_mode", PATTERN_MODE_REFUSAL));
             }
             // Fill has no pattern phase: one a script or a recorded step carries is ignored,
             // malformed or not, and the tiles start at the canvas origin (#17468).
@@ -250,8 +254,9 @@ pub fn fill(s: &mut Session, p: &Value) -> Result<Value> {
             // A History panel row `state` or a `snapshot`, else the History Brush's source.
             history_doc = crate::history_source::paint_source(st, p, CMD)?;
             if !crate::history_source::same_mode_and_depth(st, &history_doc) {
-                return Err(EngineError::Other(
-                    "Fill with History needs a source of the document's colour mode and bit depth: set a matching source in the History panel".into(),
+                return Err(EngineError::message(
+                    "error.paint.fill_cmds.fill_with_history_needs_a_source_of_the_documents",
+                    "Fill with History needs a source of the document's colour mode and bit depth: set a matching source in the History panel",
                 ));
             }
             match crate::channel_cmds::read_target_surface(history_doc.as_ref(), id, p) {
@@ -265,20 +270,32 @@ pub fn fill(s: &mut Session, p: &Value) -> Result<Value> {
                 {
                     Source::Color(if st.doc.is_background(lid) { [1.0; 4] } else { [0.0; 4] })
                 }
-                Err(_) => return Err(EngineError::Other("the target did not exist (as pixels, a mask or a channel) in that history state".into())),
+                Err(_) => return Err(EngineError::message(
+                    "error.the_target_did_not_exist_as_pixels_a_mask",
+                    "the target did not exist (as pixels, a mask or a channel) in that history state",
+                )),
             }
         }
         "contentAware" => {
-            let sel = sel.as_ref().ok_or_else(|| EngineError::Other("Content-Aware fill needs a selection".into()))?;
+            let sel = sel.as_ref().ok_or_else(|| EngineError::message(
+                "error.paint.fill_cmds.content_aware_fill_needs_a_selection",
+                "Content-Aware fill needs a selection",
+            ))?;
             if channel || crate::commands::is_mask_target(p) {
-                return Err(EngineError::Other("Content-Aware fill works on layer pixels only".into()));
+                return Err(EngineError::message(
+                    "error.paint.fill_cmds.content_aware_fill_works_on_layer_pixels_only",
+                    "Content-Aware fill works on layer pixels only",
+                ));
             }
             let adapt = flag(p, "colorAdaptation", true)?;
             let scale = flag(p, "scaleAdaptation", false)?;
             let mirror = flag(p, "mirror", false)?;
             let rotate = flag(p, "rotationAdaptation", false)?;
-            let lid = id.ok_or_else(|| EngineError::Other("no active layer".into()))?;
-            let surf = st.doc.layer(lid).and_then(|l| l.surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
+            let lid = id.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
+            let surf = st.doc.layer(lid).and_then(|l| l.surface()).ok_or_else(|| EngineError::message(
+                "error.content_aware_fill_needs_a_pixel_layer",
+                "Content-Aware fill needs a pixel layer",
+            ))?;
             let seed = p.get("seed").and_then(Value::as_u64).unwrap_or(1);
             // The native Boolean enables quarter-turn candidates, within the existing mosaic cap.
             let rotations = if rotate { lantern_photo_algo::content_aware::rotation_level("full") } else { Vec::new() };
@@ -467,9 +484,11 @@ fn scripted(
     render(script, &get, seed, tile, (pat.width, pat.height), area).map_err(|e| match e {
         ScriptError::Unsupported => unsupported(),
         // Nothing painted rather than a path tiled only part of the way.
-        ScriptError::TooManyTiles => EngineError::Other(format!(
-            "the path takes more than {MAX_PATH_TILES} tiles over the area at this Pattern Scale and Spacing; nothing was filled. Use a larger pattern, scale or spacing, or a shorter path"
-        )),
+        ScriptError::TooManyTiles => EngineError::message_with(
+            "error.paint.fill_cmds.the_path_takes_more_than_max_path_tiles_tiles",
+            "the path takes more than {MAX_PATH_TILES} tiles over the area at this Pattern Scale and Spacing; nothing was filled. Use a larger pattern, scale or spacing, or a shorter path",
+            [("MAX_PATH_TILES", MAX_PATH_TILES.to_string())],
+        ),
     })
 }
 

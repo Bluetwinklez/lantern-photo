@@ -66,7 +66,7 @@ fn stamp_visible(s: &mut Session, p: &Value) -> Result<Value> {
     object(p, "layer.stampVisible")?;
     let id = s.edit("Stamp Visible", |doc, active| {
         if !doc.walk().iter().any(|(path, _, l)| !l.is_group() && (1..=path.len()).all(|n| doc.layer_at(&path[..n]).is_some_and(|a| a.visible))) {
-            return Err(EngineError::Other("there are no visible layers to stamp".into()));
+            return Err(EngineError::message("error.paint.stamp_cmds.there_are_no_visible_layers_to_stamp", "there are no visible layers to stamp"));
         }
         // Like Photoshop, an empty pixel layer that is active (Layer > New > Layer, then Stamp
         // Visible, as recorded actions do) takes the stamp itself instead of getting a second layer.
@@ -91,24 +91,27 @@ fn stamp_down(s: &mut Session, p: &Value) -> Result<Value> {
         return stamp_selected(s, &sel);
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let id = st.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let id = st.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
     s.edit("Stamp Down", |doc, _| {
         let path = doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
         let Some((&idx, parent)) = path.split_last() else { return Err(EngineError::NoLayer(id)) };
-        let below_idx = idx.checked_sub(1).ok_or_else(|| EngineError::Other("there is no layer below to stamp into".into()))?;
+        let below_idx = idx.checked_sub(1).ok_or_else(|| EngineError::message(
+            "error.paint.stamp_cmds.there_is_no_layer_below_to_stamp_into",
+            "there is no layer below to stamp into",
+        ))?;
         let mut below = parent.to_vec();
         below.push(below_idx);
         let lower = doc.layer_at(&below).ok_or(EngineError::NoLayer(id))?.clone();
         let upper = doc.layer(id).ok_or(EngineError::NoLayer(id))?.clone();
         if !matches!(lower.content, LayerContent::Raster(_)) {
-            return Err(EngineError::Other("the layer below is not a pixel layer".into()));
+            return Err(EngineError::message("error.paint.stamp_cmds.the_layer_below_is_not_a_pixel_layer", "the layer below is not a pixel layer"));
         }
         let locks = doc.effective_locks(lower.id);
         if locks.all || locks.pixels {
-            return Err(EngineError::Other("the layer below is locked".into()));
+            return Err(EngineError::message("error.paint.stamp_cmds.the_layer_below_is_locked", "the layer below is locked"));
         }
         if !upper.visible {
-            return Err(EngineError::Other("the layer is hidden".into()));
+            return Err(EngineError::message("error.paint.stamp_cmds.the_layer_is_hidden", "the layer is hidden"));
         }
         // The two layers on their own, composited in bands; the lower one keeps its id, name and
         // blend mode, clipping, label and link, as Merge Down does.
@@ -138,11 +141,11 @@ fn stamp_down(s: &mut Session, p: &Value) -> Result<Value> {
 fn stamp_selected(s: &mut Session, sel: &[LayerId]) -> Result<Value> {
     let id = s.edit("Stamp Layers", |doc, active| {
         let ids = crate::layer_multi_cmds::top_level(doc, sel);
-        let top = *ids.last().ok_or_else(|| EngineError::Other("no layers selected".into()))?;
+        let top = *ids.last().ok_or_else(|| EngineError::message("error.paint.stamp_cmds.no_layers_selected", "no layers selected"))?;
         let mut solo = doc.clone();
         solo.layers = ids.iter().filter_map(|id| doc.layer(*id)).filter(|l| l.visible).cloned().collect();
         if solo.layers.is_empty() {
-            return Err(EngineError::Other("the selected layers are all hidden".into()));
+            return Err(EngineError::message("error.the_selected_layers_are_all_hidden", "the selected layers are all hidden"));
         }
         let name = format!("{} (merged)", doc.layer(top).map_or("Layer", |l| l.name.as_str()));
         let layer = stamp_layer(&solo, name)?;

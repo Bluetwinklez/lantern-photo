@@ -657,7 +657,7 @@ fn selection_rows(d: &Document, needs_gray: bool) -> Result<(Feature, Vec<Featur
         None => d.bounds(),
     };
     if r.is_empty() {
-        return Err(EngineError::Other("the selection is empty".into()));
+        return Err(EngineError::message("error.the_selection_is_empty", "the selection is empty"));
     }
     // A legal 65536×65536 document is 2^32 pixels: size everything from a checked count,
     // and refuse what cannot be measured in one pass instead of overflowing (#933).
@@ -676,7 +676,7 @@ fn selection_rows(d: &Document, needs_gray: bool) -> Result<(Feature, Vec<Featur
     let range = gray_range(d.depth);
     let feats = measure_features_impl(&mask, gray.as_deref(), w, h, (r.x0, r.y0), range);
     if feats.is_empty() {
-        return Err(EngineError::Other("the selection is empty".into()));
+        return Err(EngineError::message("error.the_selection_is_empty", "the selection is empty"));
     }
     let mut all: Vec<u16> = gray
         .as_deref()
@@ -784,7 +784,7 @@ fn plain_rectangle(sel: &lantern_photo_raster::Surface) -> bool {
 
 fn straighten(s: &mut Session, p: &Value) -> Result<Value> {
     let d = doc(s)?;
-    let r = d.measurement.ruler.ok_or_else(|| EngineError::Other("no ruler line".into()))?;
+    let r = d.measurement.ruler.ok_or_else(|| EngineError::message("error.core.analysis_cmds.no_ruler_line", "no ruler line"))?;
     // A hidden target layer keeps its button and gets this alert instead of a rotation (#12033).
     // Asked before anything is read for the edit, so the document, its History and the ruler line
     // stay exactly as they were; a layer inside a hidden group is hidden too (#571).
@@ -938,7 +938,7 @@ fn locate(s: &Session, p: &Value, cmd: &str) -> Result<(usize, usize)> {
     let at = xy(p).ok_or_else(|| bad(cmd, "pass `index` or `x`/`y`"))?;
     let radius = p.get("radius").and_then(Value::as_f64).unwrap_or(6.0);
     let g = p.get("group").and_then(Value::as_u64).map(|v| v as usize);
-    nearest(&d, at, radius, g).ok_or_else(|| EngineError::Other("no count marker there".into()))
+    nearest(&d, at, radius, g).ok_or_else(|| EngineError::message("error.core.analysis_cmds.no_count_marker_there", "no count marker there"))
 }
 
 fn count_remove(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1179,7 +1179,10 @@ fn record(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         "ruler" => {
-            let r = d.measurement.ruler.ok_or_else(|| EngineError::Other("no ruler line to measure".into()))?;
+            let r = d.measurement.ruler.ok_or_else(|| EngineError::message(
+                "error.core.analysis_cmds.no_ruler_line_to_measure",
+                "no ruler line to measure",
+            ))?;
             let info = ruler_info(&r, &d.measurement.scale);
             let mut m = base_row(s, &d, source, &label, &now);
             m.insert("length".into(), info["length"].clone());

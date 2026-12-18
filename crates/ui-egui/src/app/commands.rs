@@ -3,10 +3,12 @@ use super::{
     DocId, LanternPhotoApp, Value, actions, canvas, delete_layer_prompt, gpu_canvas, jobs_ui, json, mask_trash_prompt, notices, panel_docking, smart_svg_ui,
     state, transform_tool, type_transform, vector_ui,
 };
+use lantern_photo_engine::EngineError;
 
 impl LanternPhotoApp {
     /// Run an engine command, reporting errors in the status bar.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        self.reported_command_error = None;
         let params = if id == "select.findLayers" { crate::layer_filter_ui::find::params_for_run(self, params) } else { params };
         let library_change = matches!(id, "actions.clearAll" | "actions.reset" | "actions.replace" | "actions.undoLibrary");
         if library_change && let Err(error) = actions::library::idle(self, id) {
@@ -88,6 +90,7 @@ impl LanternPhotoApp {
     }
 
     pub(crate) fn run_command(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        self.reported_command_error = None;
         let selected = crate::tool_feedback::has_selection(self);
         self.run_depth += 1;
         let r = self.run_command_at_depth(id, params);
@@ -128,7 +131,9 @@ impl LanternPhotoApp {
         // the command doesn't run.
         if lantern_photo_engine::PRECHECKED.contains(&id) && self.ui.transform.is_some() {
             // Bad params or a command that can't run leave the box as it is.
-            self.session.precheck(id, &params).map_err(|e| e.to_string())?;
+            if let Err(error) = self.session.precheck(id, &params) {
+                return Err(self.report_engine_error(&error));
+            }
             transform_tool::commit(self);
             if transform_tool::committing(self).is_some() {
                 // A click stays a click: it runs when the commit lands (#9974). Only a click in the
@@ -172,7 +177,7 @@ impl LanternPhotoApp {
         let t0 = gpu_canvas::now_ms();
         // Reject an ordinary Paste with no target before reading the operating system clipboard.
         if id == "edit.paste" && self.session.active().is_none() {
-            return Err(lantern_photo_engine::EngineError::NoDocument.to_string());
+            return Err(EngineError::NoDocument.to_string());
         }
         // The OS clipboard is read only on an explicit paste, never in the background (privacy, CPU).
         if matches!(id, "edit.paste" | "edit.pasteSpecial.pasteInPlace" | "file.newFromClipboard") {
@@ -259,12 +264,17 @@ impl LanternPhotoApp {
         } else {
             None
         };
+        let mut engine_error = None;
         let r = if id == "actions.play" {
             actions::play(self, &params)
         } else if lantern_photo_engine::actions_cmds::shell_view_command(id) {
             actions::runner::run_view(self, id, params)
         } else {
-            jobs_ui::run(self, id, params)
+            jobs_ui::run_typed(self, id, params).map_err(|error| {
+                let reply = error.to_string();
+                engine_error = Some(error);
+                reply
+            })
         };
         if r.is_ok() && bucket_background.is_some_and(|closed| self.session.documents().iter().all(|st| st.doc.id != closed)) {
             self.ui.tool_options.set_bucket_normal();
@@ -299,8 +309,13 @@ impl LanternPhotoApp {
                 if id == crate::panels::QUICK_MASK && e == quick_mask_refusal {
                     crate::dialogs::alerts::alert(self, tl!(quick_mask_refusal));
                 }
-                self.ui.status = refusal_status(e);
-                self.ui.status_error = true;
+                if let Some(error) = &engine_error {
+                    self.show_engine_error(error, e);
+                } else {
+                    self.reported_command_error = None;
+                    self.ui.status = refusal_status(e);
+                    self.ui.status_error = true;
+                }
                 // The reference application refuses a locked type layer (#14499) and a missing
                 // replacement file (#14500) with an alert; the alert names no layer or file.
                 let alert = [lantern_photo_engine::DATA_SET_LAYER_LOCKED, lantern_photo_engine::DATA_SET_FILE_MISSING]
@@ -317,6 +332,26 @@ impl LanternPhotoApp {
             self.session.edit_prefs(|prefs| prefs.script_events.enabled = true);
         }
         r
+    }
+
+    fn report_engine_error(&mut self, error: &EngineError) -> String {
+        let reply = error.to_string();
+        self.show_engine_error(error, &reply);
+        reply
+    }
+
+    fn show_engine_error(&mut self, error: &EngineError, reply: &str) {
+        self.ui.status = crate::panels::status_bar::engine_error_text(error, reply);
+        self.ui.status_error = true;
+        self.reported_command_error = Some(reply.to_owned());
+    }
+
+    /// Callers that also handle shell failures keep the status already posted by the engine path.
+    pub(crate) fn report_command_failure(&mut self, reply: &str) {
+        if self.reported_command_error.as_deref() != Some(reply) || !self.ui.status_error {
+            self.ui.status = refusal_status(reply);
+            self.ui.status_error = true;
+        }
     }
 
     /// Keep one view per document, in tab order: a view and its windows stay with their document

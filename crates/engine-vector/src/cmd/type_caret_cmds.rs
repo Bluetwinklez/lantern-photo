@@ -53,7 +53,7 @@ fn resolve_layer(s: &Session, p: &Value, cmd: &str) -> Result<LayerId> {
             let id = v.as_u64().ok_or_else(|| bad(cmd, "`layer` must be a layer id"))?;
             Ok(LayerId(id))
         }
-        _ => s.active().and_then(|d| d.active_layer).ok_or(EngineError::Other("no active layer".into())),
+        _ => s.active().and_then(|d| d.active_layer).ok_or(EngineError::message("error.no_active_layer", "no active layer")),
     }
 }
 

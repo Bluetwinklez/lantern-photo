@@ -61,13 +61,13 @@ impl CutParts {
     /// selection or pixels. With `mask` the layer's mask is split instead of its pixels; the hole it
     /// leaves takes the background colour (as on the Background layer).
     pub fn new(doc: &Document, layer: LayerId, copy: bool, background: [f32; 4], mask: bool) -> Result<Self> {
-        let sel = doc.selection.as_ref().ok_or_else(|| EngineError::Other("no selection".into()))?;
+        let sel = doc.selection.as_ref().ok_or_else(|| EngineError::message("error.no_selection", "no selection"))?;
         let l = doc.layer(layer).ok_or(EngineError::NoLayer(layer))?;
         let surf = if mask {
-            &l.mask.as_ref().ok_or_else(|| EngineError::Other("the layer has no mask".into()))?.surface
+            &l.mask.as_ref().ok_or_else(|| EngineError::message("error.the_layer_has_no_mask", "the layer has no mask"))?.surface
         } else {
             let LayerContent::Raster(surf) = &l.content else {
-                return Err(EngineError::Other("the layer has no pixels to move".into()));
+                return Err(EngineError::message("error.the_layer_has_no_pixels_to_move", "the layer has no pixels to move"));
             };
             surf
         };
@@ -120,9 +120,9 @@ impl CutParts {
     fn place(&self, doc: &mut Document, dx: i32, dy: i32) -> Result<()> {
         let l = doc.layer_mut(self.layer).ok_or(EngineError::NoLayer(self.layer))?;
         let surf = if self.mask {
-            l.mask.as_mut().map(|m| &mut m.surface).ok_or_else(|| EngineError::Other("the layer has no mask".into()))?
+            l.mask.as_mut().map(|m| &mut m.surface).ok_or_else(|| EngineError::message("error.the_layer_has_no_mask", "the layer has no mask"))?
         } else {
-            l.surface_mut().ok_or_else(|| EngineError::Other("the layer has no pixels to move".into()))?
+            l.surface_mut().ok_or_else(|| EngineError::message("error.the_layer_has_no_pixels_to_move", "the layer has no pixels to move"))?
         };
         if self.piece_bounds.is_empty() {
             *surf = self.rest.clone();
@@ -158,7 +158,11 @@ fn cut_piece(base: &Surface, sel: &Surface, b: lantern_photo_geom::Rect, with_al
     let sb = with_alpha.sample.bytes();
     let alpha_off = dst_bpp - sb;
     let src_empty_default = same_fmt && base.default_bytes().iter().all(|&v| v == 0);
-    let oom = |e| EngineError::Other(format!("not enough memory while floating selection ({e}); the document was not changed"));
+    let oom = |e| EngineError::message_with(
+        "error.core.float_cmds.not_enough_memory_while_floating_selection_e_the_document",
+        "not enough memory while floating selection ({e}); the document was not changed",
+        [("e", e.to_string())],
+    );
     // Only tiles that can hold a piece of the result are visited. With an empty source default,
     // that is the source's stored tiles; with an empty selection default, the selection's. Two
     // distant tiles make `b` a grid of millions of tiles that hold nothing, so the full grid is
@@ -271,7 +275,11 @@ fn piece_outline(piece: &Surface, sample: lantern_photo_color::SampleType) -> Re
     if bpp == 0 || obpp == 0 || obpp > 8 {
         return Ok(o);
     }
-    let oom = |e| EngineError::Other(format!("not enough memory while floating selection ({e}); the document was not changed"));
+    let oom = |e| EngineError::message_with(
+        "error.core.float_cmds.not_enough_memory_while_floating_selection_e_the_document",
+        "not enough memory while floating selection ({e}); the document was not changed",
+        [("e", e.to_string())],
+    );
     let solid = o.try_solid_tile(&[1.0]).map_err(oom)?;
     let mut src = crate::allocation::capacity(piece.tiles().count(), "floating selection")?;
     src.extend(piece.tiles().map(|(&tc, t)| (tc, t.clone())));
@@ -282,9 +290,11 @@ fn piece_outline(piece: &Surface, sample: lantern_photo_color::SampleType) -> Re
             // A tile that can't be read back fails the float, rather than leave its part of the
             // outline out: a scratch file problem, not a lack of memory.
             let tb = t.try_bytes().map_err(|e| {
-                EngineError::Other(format!(
-                    "could not read the selection's pixels back from the scratch file ({e}) while floating it; the document was not changed"
-                ))
+                EngineError::message_with(
+                    "error.core.float_cmds.could_not_read_the_selections_pixels_back_from_the",
+                    "could not read the selection's pixels back from the scratch file ({e}) while floating it; the document was not changed",
+                    [("e", e.to_string())],
+                )
             })?;
             let mut out = blank.try_default_tile().map_err(oom)?;
             let (mut any, mut full) = (false, true);
@@ -396,7 +406,7 @@ fn float(s: &mut Session, p: &Value) -> Result<Value> {
     let background = s.tools.background;
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     if floating(st).is_none() {
-        let layer = st.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+        let layer = st.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
         let parts = CutParts::new(&st.doc, layer, copy, background, crate::channel_cmds::target_of(p) == crate::channel_cmds::Target::Mask)?;
         st.floating = Some(Floating { layer, offset: (0, 0), revision: st.revision, parts: Arc::new(parts), moved: false, step_name });
     }

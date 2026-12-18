@@ -44,7 +44,7 @@ fn paste_targets(s: &Session, p: &Value) -> Result<Vec<LayerId>> {
     }
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let ids = d.selected_layers().to_vec();
-    if ids.is_empty() { Err(EngineError::Other("no layer selected".into())) } else { Ok(ids) }
+    if ids.is_empty() { Err(EngineError::message("error.no_layer_selected", "no layer selected")) } else { Ok(ids) }
 }
 
 fn paste_enabled(s: &Session) -> std::result::Result<(), String> {
@@ -105,7 +105,11 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Shape(shape) = &l.content else {
-        return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
+        return Err(EngineError::message_with(
+            "error.layer_kind_not_shape",
+            "layer {id} is {article} {kind} layer, not a shape layer",
+            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+        );
     };
     let (mut fill, mut stroke) = (shape.fill.clone(), shape.stroke.clone());
     let patterns = bind_patterns(&d.doc, fill.iter_mut().chain(stroke.as_mut().map(|stroke| &mut stroke.paint)));
@@ -115,7 +119,10 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     let CopiedShapeAttributes { mut fill, mut stroke, patterns } =
-        s.shape_attributes_clipboard.clone().ok_or_else(|| EngineError::Other("no shape attributes have been copied".into()))?;
+        s.shape_attributes_clipboard.clone().ok_or_else(|| EngineError::message(
+            "error.vector.shape_attributes_cmds.no_shape_attributes_have_been_copied",
+            "no shape attributes have been copied",
+        ))?;
     let ids = paste_targets(s, p)?;
     let pattern = fill.iter().chain(stroke.as_ref().map(|stroke| &stroke.paint)).any(|f| matches!(f, Fill::Pattern { .. }));
     {
@@ -123,7 +130,11 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         for &id in &ids {
             let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
             if !matches!(l.content, LayerContent::Shape(_)) {
-                return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
+                return Err(EngineError::message_with(
+                    "error.layer_kind_not_shape",
+                    "layer {id} is {article} {kind} layer, not a shape layer",
+                    [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+                );
             }
             if shape_look_locked(&d.doc, id) {
                 return Err(EngineError::Other(format!("shape layer {} is locked", id.0)));

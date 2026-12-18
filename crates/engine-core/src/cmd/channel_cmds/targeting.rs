@@ -83,11 +83,18 @@ pub fn target_surface<'a>(doc: &'a mut Document, layer: Option<LayerId>, p: &Val
     match target_of(p) {
         Target::Alpha(i) => {
             let n = doc.channels.len();
-            doc.channels.get_mut(i).map(|c| (&mut c.surface, false)).ok_or_else(|| EngineError::Other(format!("no alpha channel {i} (document has {n})")))
+            doc.channels.get_mut(i).map(|c| (&mut c.surface, false)).ok_or_else(|| EngineError::message_with(
+                "error.core.targeting.no_alpha_channel_i_document_has_n",
+                "no alpha channel {i} (document has {n})",
+                [("i", i.to_string()), ("n", n.to_string())],
+            ))
         }
-        Target::QuickMask => doc.quick_mask.as_mut().map(|c| (&mut c.surface, false)).ok_or_else(|| EngineError::Other("not in Quick Mask mode".into())),
+        Target::QuickMask => doc.quick_mask.as_mut().map(|c| (&mut c.surface, false)).ok_or_else(|| EngineError::message(
+            "error.not_in_quick_mask_mode",
+            "not in Quick Mask mode",
+        )),
         t => {
-            let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             let lock = doc.effective_locks(id).transparency && t == Target::Pixels;
             Ok((crate::commands::paint_surface(doc, id, p)?, lock))
         }
@@ -99,23 +106,30 @@ pub fn read_target_surface<'a>(doc: &'a Document, layer: Option<LayerId>, p: &Va
     match target_of(p) {
         Target::Alpha(i) => {
             let n = doc.channels.len();
-            doc.channels.get(i).map(|c| &c.surface).ok_or_else(|| EngineError::Other(format!("no alpha channel {i} (document has {n})")))
+            doc.channels.get(i).map(|c| &c.surface).ok_or_else(|| EngineError::message_with(
+                "error.core.targeting.no_alpha_channel_i_document_has_n",
+                "no alpha channel {i} (document has {n})",
+                [("i", i.to_string()), ("n", n.to_string())],
+            ))
         }
-        Target::QuickMask => doc.quick_mask.as_ref().map(|c| &c.surface).ok_or_else(|| EngineError::Other("not in Quick Mask mode".into())),
+        Target::QuickMask => doc.quick_mask.as_ref().map(|c| &c.surface).ok_or_else(|| EngineError::message(
+            "error.not_in_quick_mask_mode",
+            "not in Quick Mask mode",
+        )),
         Target::Pixels => {
-            let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             doc.layer(id).and_then(Layer::surface).ok_or(EngineError::NoLayer(id))
         }
         Target::Mask => {
-            let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             doc.layer(id).and_then(|l| l.mask.as_ref()).map(|m| &m.surface).ok_or(EngineError::NoLayer(id))
         }
         Target::FilterMask => {
-            let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             doc.layer(id)
                 .and_then(|l| crate::mask_view_cmds::viewed_mask(l, true))
                 .map(|m| &m.surface)
-                .ok_or_else(|| EngineError::Other("the layer has no filter mask".into()))
+                .ok_or_else(|| EngineError::message("error.core.targeting.the_layer_has_no_filter_mask", "the layer has no filter mask"))
         }
     }
 }
@@ -377,7 +391,11 @@ pub(crate) fn clear_color_channel(doc: &mut Document, id: LayerId, k: usize, bac
     let n = fmt.channels();
     // The background colour in the layer's colour model, so `k` picks the right component.
     let Some(v) = from_rgba(&fmt, [background[0], background[1], background[2], 1.0]).get(k).copied().filter(|_| k < n) else {
-        return Err(EngineError::Other(format!("no colour channel {k} in this layer")));
+        return Err(EngineError::message_with(
+            "error.core.targeting.no_colour_channel_k_in_this_layer",
+            "no colour channel {k} in this layer",
+            [("k", k.to_string())],
+        ));
     };
     if area.is_empty() {
         return Ok(());
@@ -552,7 +570,11 @@ pub(super) fn target_slot(s: &mut Session, slot: usize) -> Result<Value> {
         2 => ChannelTarget::Composite,
         n if n - 3 < shown_colors => ChannelTarget::Color(n - 3),
         n if n - 3 - shown_colors < doc.channels.len() => ChannelTarget::Alpha(n - 3 - shown_colors),
-        _ => return Err(EngineError::Other(format!("no channel for {SLOT_KEY}{slot}"))),
+        _ => return Err(EngineError::message_with(
+            "error.core.targeting.no_channel_for_slot_key_slot",
+            "no channel for {SLOT_KEY}{slot}",
+            [("SLOT_KEY", SLOT_KEY.to_string()), ("slot", slot.to_string())],
+        )),
     };
     target(s, t);
     Ok(list(s))

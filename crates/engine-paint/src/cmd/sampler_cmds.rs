@@ -156,7 +156,10 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let size = crate::sample_cmds::size_param(CMD, p)?;
     let working = working_for_rgb(s, working_cmyk);
     change(s, |st| {
-        let pos = pixel(&st.doc, x, y).ok_or_else(|| EngineError::Other("the sample point is outside the canvas".into()))?;
+        let pos = pixel(&st.doc, x, y).ok_or_else(|| EngineError::message(
+            "error.the_sample_point_is_outside_the_canvas",
+            "the sample point is outside the canvas",
+        ))?;
         if st.color_samplers.len() >= MAX_SAMPLERS {
             return Err(EngineError::Other(limit_message()));
         }
@@ -178,7 +181,10 @@ fn move_point(s: &mut Session, p: &Value) -> Result<Value> {
         if i >= n {
             return Err(bad(CMD, format!("no sample point {i} (the document has {n})")));
         }
-        let pos = pixel(&st.doc, x, y).ok_or_else(|| EngineError::Other("the sample point is outside the canvas".into()))?;
+        let pos = pixel(&st.doc, x, y).ok_or_else(|| EngineError::message(
+            "error.the_sample_point_is_outside_the_canvas",
+            "the sample point is outside the canvas",
+        ))?;
         st.color_samplers[i] = pos;
         Ok(json!({"index": i, "point": point_json_in(&st.doc, i, pos, size, working.as_ref())}))
     })

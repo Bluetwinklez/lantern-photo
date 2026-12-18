@@ -46,7 +46,7 @@ fn adjust_with(
 ) -> Result<()> {
     let fmt = surface.format();
     if colors.indices().any(|k| k >= fmt.mode.color_channels()) {
-        return Err(EngineError::Other("invalid colour component".into()));
+        return Err(EngineError::message("error.invalid_colour_component", "invalid colour component"));
     }
     let mut coords: BTreeSet<_> = surface.tiles().map(|(c, _)| *c).chain(selection.into_iter().flat_map(|s| s.tiles().map(|(c, _)| *c))).collect();
     let selected_default = selection.map_or(1.0, |s| s.default_pixel().first().copied().unwrap_or(0.0)).clamp(0.0, 1.0);
@@ -105,7 +105,10 @@ fn adjust_with(
             write_sample(&mut encoded, fmt.sample, index, value);
             if encoded != surface.default_bytes() {
                 if u64::from(bounds.width()) * u64::from(bounds.height()) > 268_435_456 {
-                    return Err(EngineError::Other("colour-channel edit exceeds the materialization limit".into()));
+                    return Err(EngineError::message(
+                        "error.colour_channel_edit_exceeds_the_materialization_limit",
+                        "colour-channel edit exceeds the materialization limit",
+                    ));
                 }
                 coords.extend(bounds.tiles());
             }

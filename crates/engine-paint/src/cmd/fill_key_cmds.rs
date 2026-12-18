@@ -66,7 +66,10 @@ fn fill(s: &mut Session, p: &Value, cmd: &str, background: bool, preserve: bool)
         if s.active().and_then(|st| st.doc.layer(id)).is_some_and(|l| matches!(l.content, LayerContent::Text(_))) {
             // type.setStyle doesn't check locks itself; refuse like the pixel fill does.
             crate::commands::check_pixels_unlocked(&s.active().ok_or(EngineError::NoDocument)?.doc, id)?;
-            let set_style = crate::commands::find("type.setStyle").ok_or_else(|| EngineError::Other("type.setStyle is unavailable".into()))?;
+            let set_style = crate::commands::find("type.setStyle").ok_or_else(|| EngineError::message(
+                "error.paint.fill_key_cmds.type_setstyle_is_unavailable",
+                "type.setStyle is unavailable",
+            ))?;
             return (set_style.run)(s, &json!({ "layer": id.0, "color": [c[0], c[1], c[2], 1.0] }));
         }
         let q_u8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -75,7 +78,10 @@ fn fill(s: &mut Session, p: &Value, cmd: &str, background: bool, preserve: bool)
         } else {
             format!("#{:02x}{:02x}{:02x}", q_u8(c[0]), q_u8(c[1]), q_u8(c[2]))
         };
-        let shape_edit = crate::commands::find("shape.edit").ok_or_else(|| EngineError::Other("shape.edit is unavailable".into()))?;
+        let shape_edit = crate::commands::find("shape.edit").ok_or_else(|| EngineError::message(
+            "error.paint.fill_key_cmds.shape_edit_is_unavailable",
+            "shape.edit is unavailable",
+        ))?;
         return (shape_edit.run)(s, &json!({ "layer": id.0, "fill": hex }));
     }
 
@@ -93,7 +99,7 @@ fn fill(s: &mut Session, p: &Value, cmd: &str, background: bool, preserve: bool)
     // The Quick Mask has no transparency to keep, and `edit.fill` refuses the option there (#17489).
     let quick_mask = q.get("target").and_then(Value::as_str) == Some("quickMask");
     q.insert("preserveTransparency".into(), json!(preserve && !quick_mask));
-    let edit_fill = crate::commands::find("edit.fill").ok_or_else(|| EngineError::Other("Fill is unavailable".into()))?;
+    let edit_fill = crate::commands::find("edit.fill").ok_or_else(|| EngineError::message("error.fill_is_unavailable", "Fill is unavailable"))?;
     (edit_fill.run)(s, &Value::Object(q))
 }
 
@@ -109,7 +115,7 @@ fn fill_history(s: &mut Session, p: &Value) -> Result<Value> {
         q.remove(k);
     }
     q.insert("contents".into(), json!("history"));
-    let edit_fill = crate::commands::find("edit.fill").ok_or_else(|| EngineError::Other("Fill is unavailable".into()))?;
+    let edit_fill = crate::commands::find("edit.fill").ok_or_else(|| EngineError::message("error.fill_is_unavailable", "Fill is unavailable"))?;
     (edit_fill.run)(s, &Value::Object(q))
 }
 

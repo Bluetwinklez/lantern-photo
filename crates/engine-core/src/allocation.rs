@@ -103,7 +103,11 @@ pub fn check_dense(area: lantern_photo_geom::Rect, bytes_per_px: u64, purpose: &
 }
 
 pub fn error(purpose: &str, detail: &str) -> EngineError {
-    EngineError::Other(format!("not enough memory for {purpose} ({detail}); the document was not changed"))
+    EngineError::message_with(
+        "error.core.allocation.not_enough_memory_for_purpose_detail_the_document_was",
+        "not enough memory for {purpose} ({detail}); the document was not changed",
+        [("purpose", purpose.to_string()), ("detail", detail.to_string())],
+    )
 }
 
 /// Fail the next fallible allocation or checkpoint on this thread, then stop.

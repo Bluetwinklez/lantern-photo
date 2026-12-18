@@ -39,8 +39,7 @@ pub fn press(app: &mut LanternPhotoApp, pointer: &ToolPointer, doc: Point) -> bo
         return false;
     }
     if let Err(e) = app.run("layer.pickAt", json!({"x": doc.x, "y": doc.y, "target": "layer", "mode": "replace"})) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     true
 }

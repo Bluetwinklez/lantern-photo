@@ -285,7 +285,11 @@ fn run_processor_formats(s: &Session, inputs: &ProcessorInputs<'_>, output: &str
                 && super::paths::is_file(out)
                 && inputs.iter().any(|input| super::paths::same_file(&input.path, out))
             {
-                return Err(EngineError::Other(format!("output would replace a source file: {out}")));
+                return Err(EngineError::message_with(
+                    "error.core.processing.output_would_replace_a_source_file_out",
+                    "output would replace a source file: {out}",
+                    [("out", out.to_string())],
+                ));
             }
             if let Some(fit) = &format.fit {
                 fit_image(scratch, fit)?;

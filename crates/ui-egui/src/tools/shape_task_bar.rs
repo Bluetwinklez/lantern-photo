@@ -335,8 +335,7 @@ fn apply(app: &mut LanternPhotoApp, ctx: &egui::Context, t: &Target, radii: [f64
             patch["coalesce"] = json!(key);
         }
         if let Err(e) = app.run("shape.edit", patch) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
     }
     if let Some(rgb) = recent {

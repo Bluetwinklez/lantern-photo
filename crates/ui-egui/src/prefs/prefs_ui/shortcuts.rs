@@ -306,8 +306,7 @@ fn save_legacy_channel(app: &mut LanternPhotoApp, on: bool) -> Result<Value, Str
 /// Ticking it says so in an alert with OK; unticking says nothing.
 fn set_legacy_undo(app: &mut LanternPhotoApp, on: bool) {
     if let Err(e) = app.run("prefs.set", json!({"path": "useLegacyUndoShortcuts", "value": on})) {
-        app.ui.status = e.to_string();
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
         return;
     }
     if on {

@@ -353,7 +353,10 @@ fn copy_css(s: &mut Session, p: &Value) -> Result<Value> {
     panel_order(&st.doc.layers, false, &ids, &mut picked, 0);
     let rules: Vec<(u64, String)> = picked.into_iter().filter_map(|l| z.get(&l.id).and_then(|&z| rule(&st.doc, z, l)).map(|r| (l.id.0, r))).collect();
     if rules.is_empty() {
-        return Err(EngineError::Other("Copy CSS needs a pixel, type, shape or group layer with content".into()));
+        return Err(EngineError::message(
+            "error.vector.layer_css_cmds.copy_css_needs_a_pixel_type_shape_or_group",
+            "Copy CSS needs a pixel, type, shape or group layer with content",
+        ));
     }
     // Photoshop writes a group's rules one after another, with no blank line between them.
     let css: String = rules.iter().map(|(_, r)| r.as_str()).collect();

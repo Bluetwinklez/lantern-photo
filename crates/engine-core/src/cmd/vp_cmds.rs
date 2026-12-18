@@ -262,7 +262,7 @@ fn vanishing_point(s: &mut Session, p: &Value) -> Result<Value> {
             nid
         } else {
             // The painted layer becomes active, so Fade and a colour-channel target follow it.
-            let id = on.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = on.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             *active = Some(id);
             id
         };
@@ -273,7 +273,10 @@ fn vanishing_point(s: &mut Session, p: &Value) -> Result<Value> {
         if locks.all || locks.pixels {
             return Err(EngineError::Other(format!("layer \"{}\" is locked", l.name)));
         }
-        let surf = l.surface_mut().ok_or_else(|| EngineError::Other("Vanishing Point needs a pixel layer".into()))?;
+        let surf = l.surface_mut().ok_or_else(|| EngineError::message(
+            "error.core.vp_cmds.vanishing_point_needs_a_pixel_layer",
+            "Vanishing Point needs a pixel layer",
+        ))?;
         for (plane, src, rect, at, width) in &pastes {
             paste_onto(&sc, surf, *plane, src, *rect, *at, *width)?;
         }

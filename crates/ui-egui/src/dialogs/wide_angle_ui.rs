@@ -225,8 +225,7 @@ pub(crate) fn take(app: &mut LanternPhotoApp, _ctx: &egui::Context) {
     let mut v = serde_json::to_value(&session).unwrap_or(json!({}));
     v["layer"] = json!(w.layer.0);
     if let Err(e) = app.run(KEY, crate::distort_ui::with_filter_target(v, &w.target)) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

@@ -228,8 +228,7 @@ pub(crate) fn commit(app: &mut LanternPhotoApp, t: &FreeTransform, o: &ContentAw
         return;
     }
     if let Err(e) = app.run(COMMAND, params(t, o, true)) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 
@@ -277,7 +276,7 @@ pub fn tick(app: &mut LanternPhotoApp, ctx: &egui::Context) {
     let preview = match ContentAwareScalePreview::new(&app.session, &want, PROXY_SIDE) {
         Ok(p) => p,
         Err(e) => {
-            app.ui.status = e.to_string();
+            app.ui.status = crate::panels::status_bar::engine_error_text(&e, &e.to_string());
             if let Some(live) = app.transform_preview.as_mut().and_then(|pv| pv.content_aware.as_mut()) {
                 live.failed = Some(want);
             }

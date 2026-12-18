@@ -219,8 +219,7 @@ pub(crate) fn apply(app: &mut LanternPhotoApp, event: HistoryEvent) {
     };
     match app.run(cmd, params) {
         Err(e) => {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
         // The snapshot stays selected while the document is the state the click made.
         Ok(_) => {

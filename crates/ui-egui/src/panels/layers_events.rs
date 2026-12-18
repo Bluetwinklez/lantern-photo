@@ -842,8 +842,7 @@ pub(crate) fn run_actions(app: &mut LanternPhotoApp, ctx: &egui::Context, action
         }
         if id == "prefs.set" {
             if let Err(e) = app.run(&id, p) {
-                app.ui.status = e;
-                app.ui.status_error = true;
+                app.report_command_failure(&e);
             }
             continue;
         }

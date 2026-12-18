@@ -736,8 +736,7 @@ impl CanvasTool for MoveRun<'_> {
                     return false;
                 }
                 if let Err(e) = app.run("select.drop", json!({})) {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
+                    app.report_command_failure(&e);
                 }
                 true
             })

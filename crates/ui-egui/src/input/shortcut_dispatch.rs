@@ -987,8 +987,7 @@ fn run_pressed(app: &mut LanternPhotoApp, ctx: &egui::Context, f: &Fired) {
         // ⌫/Delete edits the path, as in Photoshop (#5702, #12695, #13203), never Edit › Clear on the pixels under it.
         if let Some((command, params)) = crate::vector_ui::delete_key_edits_path(app) {
             if let Err(e) = app.run(command, params) {
-                app.ui.status = e;
-                app.ui.status_error = true;
+                app.report_command_failure(&e);
             }
             return;
         }
@@ -1045,6 +1044,7 @@ fn dispatch_as(app: &mut LanternPhotoApp, ctx: &egui::Context, command: &Command
     } else if ctx.data(|d| d.get_temp::<bool>(dry_run_id())).unwrap_or(false) {
         Outcome::Ran
     } else {
+        app.reported_command_error = None;
         let reported = std::cell::Cell::new(false);
         let r = if let Some(name) = action {
             // Use the normal command path: synthetic input and every nested action
@@ -1074,8 +1074,9 @@ fn dispatch_as(app: &mut LanternPhotoApp, ctx: &egui::Context, command: &Command
             Err(e) => {
                 // A played action's failed step is already in the status (`report_play`), as its "Step N (id) failed" line;
                 // any other error (a refusal, the automation gate) is shown in the interface language.
-                app.ui.status = if reported.get() { e.clone() } else { crate::app::refusal_status(&e) };
-                app.ui.status_error = true;
+                if !reported.get() {
+                    app.report_command_failure(&e);
+                }
                 Outcome::Failed(e)
             }
         }

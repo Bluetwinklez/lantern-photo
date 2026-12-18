@@ -27,7 +27,7 @@ fn step(s: &mut Session, forward: bool) -> Result<Value> {
     }
     let moved = if forward { s.redo() } else { s.undo() };
     if !moved {
-        return Err(EngineError::Other("the history can't step right now".into()));
+        return Err(EngineError::message("error.the_history_cant_step_right_now", "the history can't step right now"));
     }
     list(s)
 }
@@ -36,12 +36,15 @@ fn step(s: &mut Session, forward: bool) -> Result<Value> {
 /// change. Edit › Undo brings the states back.
 fn clear(s: &mut Session, _p: &Value) -> Result<Value> {
     if s.active_job().is_some() {
-        return Err(EngineError::Other("the history can't change while a job runs".into()));
+        return Err(EngineError::message(
+            "error.core.history_menu_cmds.the_history_cant_change_while_a_job_runs",
+            "the history can't change while a job runs",
+        ));
     }
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     st.coalesce = None;
     if !st.history.clear_states() {
-        return Err(EngineError::Other("the current state is the only state".into()));
+        return Err(EngineError::message("error.core.history_menu_cmds.the_current_state_is_the_only_state", "the current state is the only state"));
     }
     // Edit › Fade blends against the previous state, which is no longer in the list.
     s.edit_state.fade = None;

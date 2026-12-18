@@ -73,7 +73,11 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => s.active().ok_or(EngineError::NoDocument)?,
         Some(v) => {
             let i = v.as_u64().and_then(|v| usize::try_from(v).ok()).ok_or_else(|| bad("`document` must be an index"))?;
-            s.documents().get(i).ok_or_else(|| EngineError::Other(format!("no document at index {i}")))?
+            s.documents().get(i).ok_or_else(|| EngineError::message_with(
+                "error.core.layer_list_cmds.no_document_at_index_i",
+                "no document at index {i}",
+                [("i", i.to_string())],
+            ))?
         }
     };
     let as_flat = match p.get("flat") {

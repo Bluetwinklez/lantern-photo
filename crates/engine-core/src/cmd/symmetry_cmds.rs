@@ -163,7 +163,10 @@ fn set_preset(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("history").and_then(Value::as_bool) == Some(true) {
         let before = st.symmetry.clone();
         let path =
-            preset_path(&preset, [st.doc.size.width, st.doc.size.height]).ok_or_else(|| EngineError::Other("the symmetry's axes miss the canvas".into()))?;
+            preset_path(&preset, [st.doc.size.width, st.doc.size.height]).ok_or_else(|| EngineError::message(
+                "error.core.symmetry_cmds.the_symmetrys_axes_miss_the_canvas",
+                "the symmetry's axes miss the canvas",
+            ))?;
         let name = new_path_name(&st.doc, mode);
         let symmetry = PaintingSymmetry::Preset(preset, Some(name.clone()));
         let result = symmetry.inspect();
@@ -565,17 +568,26 @@ fn preset_map(p: &Value, center: [f64; 2]) -> Result<lantern_photo_geom::Affine>
 /// parameters as `path.transform`) and mirrors across the moved path.
 fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let before = st.symmetry.clone().ok_or_else(|| EngineError::Other("no active painting symmetry".into()))?;
+    let before = st.symmetry.clone().ok_or_else(|| EngineError::message("error.no_active_painting_symmetry", "no active painting symmetry"))?;
     match &before {
         PaintingSymmetry::Preset(preset, _) => {
             let map = preset_map(p, preset.center)?;
             // An axis the map takes to a point has no direction left to mirror across.
             let [m0, m1, m2, m3, _, _] = map.m;
             if preset.directions().iter().any(|&[dx, dy]| (m0 * dx + m2 * dy).hypot(m1 * dx + m3 * dy) <= 1e-9) {
-                return Err(EngineError::Other("the transform would collapse the symmetry's axes".into()));
+                return Err(EngineError::message(
+                    "error.core.symmetry_cmds.the_transform_would_collapse_the_symmetrys_axes",
+                    "the transform would collapse the symmetry's axes",
+                ));
             }
-            let after = before.transform(&map).ok_or_else(|| EngineError::Other("the symmetry would leave the coordinate limits".into()))?;
-            let moved = after.preset().ok_or_else(|| EngineError::Other("the symmetry would leave the coordinate limits".into()))?;
+            let after = before.transform(&map).ok_or_else(|| EngineError::message(
+                "error.the_symmetry_would_leave_the_coordinate_limits",
+                "the symmetry would leave the coordinate limits",
+            ))?;
+            let moved = after.preset().ok_or_else(|| EngineError::message(
+                "error.the_symmetry_would_leave_the_coordinate_limits",
+                "the symmetry would leave the coordinate limits",
+            ))?;
             let result = after.inspect();
             // The symmetry path that is this symmetry moves with it, so the Paths panel shows where
             // the axes went. A path marked active that a tool setting replaced stays where it is.
@@ -588,7 +600,10 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
                     let mut named = st.doc.paths[i].clone();
                     named.path = named.path.transform(&map);
                     if !draws(&moved, &named) {
-                        named.path = preset_path(&moved, canvas).ok_or_else(|| EngineError::Other("the symmetry's axes would miss the canvas".into()))?;
+                        named.path = preset_path(&moved, canvas).ok_or_else(|| EngineError::message(
+                            "error.core.symmetry_cmds.the_symmetrys_axes_would_miss_the_canvas",
+                            "the symmetry's axes would miss the canvas",
+                        ))?;
                     }
                     Some((i, named.path))
                 }
@@ -608,7 +623,10 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
             let source = axis.source.clone();
             let from = s.active().and_then(|st| st.history.row_id(st.history.past_len()));
             let mut q = p.clone();
-            let fields = q.as_object_mut().ok_or_else(|| EngineError::Other("paint.transformSymmetry: params must be an object".into()))?;
+            let fields = q.as_object_mut().ok_or_else(|| EngineError::message(
+                "error.core.symmetry_cmds.paint_transformsymmetry_params_must_be_an_object",
+                "paint.transformSymmetry: params must be an object",
+            ))?;
             for key in ["name", "layer", "vectorMask", "anchors"] {
                 fields.remove(key);
             }
@@ -677,7 +695,7 @@ impl SymmetryAxis {
                 let mut previous = [a.x, a.y];
                 for step in 1..=samples {
                     if segments.len() >= MAX_SEGMENTS {
-                        return Err(EngineError::Other("symmetry path is too complex".into()));
+                        return Err(EngineError::message("error.core.symmetry_cmds.symmetry_path_is_too_complex", "symmetry path is too complex"));
                     }
                     let t = step as f64 / samples as f64;
                     let u = 1.0 - t;
@@ -686,7 +704,10 @@ impl SymmetryAxis {
                         u * u * u * a.y + 3.0 * u * u * t * b.y + 3.0 * u * t * t * c.y + t * t * t * d.y,
                     ];
                     if !previous.iter().chain(next.iter()).all(|v| v.is_finite() && v.abs() <= 1_000_000.0) {
-                        return Err(EngineError::Other("symmetry path coordinates must be finite and within canvas limits".into()));
+                        return Err(EngineError::message(
+                            "error.core.symmetry_cmds.symmetry_path_coordinates_must_be_finite_and_within_canvas",
+                            "symmetry path coordinates must be finite and within canvas limits",
+                        ));
                     }
                     if previous != next {
                         segments.push([previous, next]);
@@ -696,7 +717,10 @@ impl SymmetryAxis {
             }
         }
         if segments.is_empty() {
-            return Err(EngineError::Other("symmetry path needs at least one nonzero segment".into()));
+            return Err(EngineError::message(
+                "error.core.symmetry_cmds.symmetry_path_needs_at_least_one_nonzero_segment",
+                "symmetry path needs at least one nonzero segment",
+            ));
         }
         Ok(Self { source, layer: None, segments })
     }
@@ -743,7 +767,7 @@ impl SymmetryAxis {
 /// names none.
 fn source_layer(s: &Session, bound: Option<LayerId>) -> Result<LayerId> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
-    let id = bound.or(st.active_layer).ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let id = bound.or(st.active_layer).ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
     st.doc.layer(id).map(|_| id).ok_or(EngineError::NoLayer(id))
 }
 
@@ -752,17 +776,24 @@ fn source_layer(s: &Session, bound: Option<LayerId>) -> Result<LayerId> {
 fn source_path(s: &Session, name: &str, layer: Option<LayerId>) -> Result<Path> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     if name == "work" {
-        return st.doc.work_path.clone().ok_or_else(|| EngineError::Other("no work path".into()));
+        return st.doc.work_path.clone().ok_or_else(|| EngineError::message("error.no_work_path", "no work path"));
     }
     if name == "layer" {
         let id = source_layer(s, layer)?;
         let layer = st.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
         return match &layer.content {
             LayerContent::Shape(shape) => Ok(shape.path.clone()),
-            _ => layer.vector_mask.as_ref().map(|mask| mask.path.clone()).ok_or_else(|| EngineError::Other("the layer has no vector path".into())),
+            _ => layer.vector_mask.as_ref().map(|mask| mask.path.clone()).ok_or_else(|| EngineError::message(
+                "error.core.symmetry_cmds.the_layer_has_no_vector_path",
+                "the layer has no vector path",
+            )),
         };
     }
-    st.doc.paths.iter().find(|path| path.name == name).map(|path| path.path.clone()).ok_or_else(|| EngineError::Other(format!("no path named `{name}`")))
+    st.doc.paths.iter().find(|path| path.name == name).map(|path| path.path.clone()).ok_or_else(|| EngineError::message_with(
+        "error.core.symmetry_cmds.no_path_named_name",
+        "no path named `{name}`",
+        [("name", name.to_string())],
+    ))
 }
 
 /// Make Symmetry Path: the path `name` becomes the active symmetry, one Symmetry Path state. A saved
@@ -864,11 +895,14 @@ fn restore_last_used(s: &mut Session) -> Result<Value> {
 fn hide(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
     if st.symmetry.is_none() {
-        return Err(EngineError::Other("no active painting symmetry".into()));
+        return Err(EngineError::message("error.no_active_painting_symmetry", "no active painting symmetry"));
     }
     let hidden = match p.get("hidden") {
         None | Some(Value::Null) => !st.symmetry_hidden,
-        Some(v) => v.as_bool().ok_or_else(|| EngineError::Other("`hidden` must be true or false".into()))?,
+        Some(v) => v.as_bool().ok_or_else(|| EngineError::message(
+            "error.core.symmetry_cmds.hidden_must_be_true_or_false",
+            "`hidden` must be true or false",
+        ))?,
     };
     st.symmetry_hidden = hidden;
     Ok(json!({"hidden": hidden}))

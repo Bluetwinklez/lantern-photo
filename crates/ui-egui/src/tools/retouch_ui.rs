@@ -428,8 +428,7 @@ fn selection_brush_stroke(app: &mut LanternPhotoApp, points: &[[f64; 3]], alt: b
         "mode": if s.subtract { "subtract" } else { "add" },
     });
     if let Err(e) = app.run("select.brush", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
     // A Subtract stroke that removed everything puts the bar back on Add.
     settle_selection_brush_mode(app);
@@ -799,8 +798,7 @@ pub fn finish_patch(app: &mut LanternPhotoApp, start: [f64; 2], end: [f64; 2]) {
             "target": crate::canvas::paint_target(app),
         });
         if let Err(e) = app.run("paint.patch", p) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
         return;
     }
@@ -848,8 +846,7 @@ pub fn finish_content_aware_move(app: &mut LanternPhotoApp, start: [f64; 2], end
     }
     let p = content_aware_move_params(app, [i64::from(off[0]), i64::from(off[1])]);
     if let Err(e) = app.run("paint.contentAwareMove", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

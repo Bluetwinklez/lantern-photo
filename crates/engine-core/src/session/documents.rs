@@ -220,7 +220,11 @@ impl Session {
             .checked_sub(1)
             .and_then(|index| usize::try_from(index).ok())
             .and_then(|index| self.open_document_order.get(index))
-            .ok_or_else(|| EngineError::Other(format!("no document at opening index {index}")))?;
+            .ok_or_else(|| EngineError::message_with(
+                "error.core.documents.no_document_at_opening_index_index",
+                "no document at opening index {index}",
+                [("index", index.to_string())],
+            ))?;
         self.docs.iter().position(|st| st.doc.id == *id).ok_or(EngineError::NoDocument)
     }
 

@@ -170,7 +170,10 @@ fn trace_border(src: &mut EdgeSource, pts: &[[f64; 2]], settings: Settings, stra
     }
     ring.pop();
     let anchors: Vec<[f64; 2]> = ring.iter().filter_map(|q| src.snap(*q, settings)).collect();
-    let Some(&first) = anchors.first() else { return Err(EngineError::Other("the document has no pixels".into())) };
+    let Some(&first) = anchors.first() else { return Err(EngineError::message(
+        "error.core.magnetic_cmds.the_document_has_no_pixels",
+        "the document has no pixels",
+    )) };
     let mut out = vec![first];
     for w in anchors.windows(2) {
         out.extend(src.trace(w[0], w[1], &[], settings).into_iter().skip(1));

@@ -46,7 +46,11 @@ fn prepare(bytes: &[u8]) -> Result<(Document, Vec<String>)> {
         return Err(bad("SVG clipboard source must be valid markup between 1 byte and 16 MiB"));
     }
     let mut imported = lantern_photo_io::svg::import_svg_bounded("Clipboard.svg", bytes, MAX_CACHE_PIXELS)
-        .map_err(|e| EngineError::Other(format!("can't import clipboard SVG: {e}")))?;
+        .map_err(|e| EngineError::message_with(
+            "error.core.vector_clipboard.cant_import_clipboard_svg_e",
+            "can't import clipboard SVG: {e}",
+            [("e", e.to_string())],
+        ))?;
     if imported.document.layers.is_empty() {
         return Err(bad("the SVG contains no drawable objects"));
     }

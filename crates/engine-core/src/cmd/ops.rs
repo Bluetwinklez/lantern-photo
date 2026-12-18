@@ -35,7 +35,7 @@ pub(super) fn arrange(s: &mut Session, p: &Value, label: &str, delta: i32) -> Re
         // The Background stays at the bottom: it doesn't move and nothing goes below it.
         let bg = crate::background_cmds::background_id(doc);
         if bg == Some(id) {
-            return Err(EngineError::Other("the Background layer can't be moved".into()));
+            return Err(EngineError::message("error.core.ops.the_background_layer_cant_be_moved", "the Background layer can't be moved"));
         }
         let steps = match delta {
             i32::MAX => 10_000,
@@ -237,7 +237,7 @@ pub(super) fn merge_group(s: &mut Session, id: LayerId) -> Result<Value> {
     s.edit("Merge Group", |doc, active| {
         let group = doc.layer(id).ok_or(EngineError::NoLayer(id))?.clone();
         if !group.visible {
-            return Err(EngineError::Other("the group is hidden".into()));
+            return Err(EngineError::message("error.core.ops.the_group_is_hidden", "the group is hidden"));
         }
         let fmt = doc.pixel_format();
         let fmt = lantern_photo_color::PixelFormat::new(fmt.mode, fmt.sample, true);

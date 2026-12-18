@@ -22,7 +22,11 @@ pub fn explicit_layer(s: &Session, p: &Value) -> Result<Option<LayerId>> {
     };
     match p.get("layer") {
         Some(Value::Number(n)) => {
-            n.as_u64().map(|id| Some(LayerId(id))).ok_or_else(|| EngineError::Other(format!("layer id {n} is not a non-negative integer")))
+            n.as_u64().map(|id| Some(LayerId(id))).ok_or_else(|| EngineError::message_with(
+                "error.core.layer_params.layer_id_n_is_not_a_non_negative_integer",
+                "layer id {n} is not a non-negative integer",
+                [("n", n.to_string())],
+            ))
         }
         Some(Value::String(name)) => named(name),
         Some(Value::Object(selector))
@@ -33,11 +37,17 @@ pub fn explicit_layer(s: &Session, p: &Value) -> Result<Option<LayerId>> {
         }
         // A group end is no layer: fail rather than fall back to the selection.
         Some(v @ Value::Object(fields)) if fields.contains_key("index") || fields.contains_key("ordinal") => {
-            super::recorded_layer(s, v)?.map(Some).ok_or_else(|| EngineError::Other("a group end is not a layer".into()))
+            super::recorded_layer(s, v)?.map(Some).ok_or_else(|| EngineError::message(
+                "error.core.layer_params.a_group_end_is_not_a_layer",
+                "a group end is not a layer",
+            ))
         }
         Some(Value::Object(selector)) if selector.len() == 1 && selector.get("background") == Some(&Value::Bool(true)) => {
             let d = s.active().ok_or(EngineError::NoDocument)?;
-            d.doc.background().map(|l| Some(l.id)).ok_or_else(|| EngineError::Other("the document has no Background layer".into()))
+            d.doc.background().map(|l| Some(l.id)).ok_or_else(|| EngineError::message(
+                "error.the_document_has_no_background_layer",
+                "the document has no Background layer",
+            ))
         }
         Some(Value::Null) | None => Ok(None),
         Some(other) => Err(EngineError::Other(format!("`layer` must be an id, a name, {{\"name\":string}} or {{\"background\":true}}, not {other}"))),
@@ -69,7 +79,7 @@ pub(crate) fn layer_listing(doc: &Document) -> String {
 pub fn layer_param(s: &Session, p: &Value) -> Result<LayerId> {
     match explicit_layer(s, p)? {
         Some(id) => Ok(id),
-        None => s.active().and_then(|d| d.active_layer).ok_or(EngineError::Other("no active layer".into())),
+        None => s.active().and_then(|d| d.active_layer).ok_or(EngineError::message("error.no_active_layer", "no active layer")),
     }
 }
 

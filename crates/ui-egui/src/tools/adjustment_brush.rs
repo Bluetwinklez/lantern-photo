@@ -51,8 +51,7 @@ pub fn set_subtract(app: &mut LanternPhotoApp, subtract: bool) {
     app.ui.tool_options.adjustment_brush_subtract = subtract;
     let (fg, bg) = if subtract { ("#000000", "#ffffff") } else { ("#ffffff", "#000000") };
     if let Err(e) = app.run("tools.setColors", json!({"foreground": fg, "background": bg})) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

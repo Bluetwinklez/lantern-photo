@@ -72,7 +72,10 @@ pub(crate) fn style_targets(s: &Session, p: &Value, fits: impl Fn(&Layer) -> boo
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let ids: Vec<LayerId> = ids.into_iter().filter(|id| d.doc.layer(*id).is_some_and(|l| !d.doc.is_background(l.id) && fits(l))).collect();
     if ids.is_empty() {
-        return Err(EngineError::Other("none of the selected layers can take this layer style change".into()));
+        return Err(EngineError::message(
+            "error.none_of_the_selected_layers_can_take_this_layer",
+            "none of the selected layers can take this layer style change",
+        ));
     }
     Ok(ids)
 }
@@ -107,7 +110,7 @@ fn map_pixels_in(s: &mut Session, label: &str, p: &Value, whole: bool, f: impl F
             if locks.pixels || locks.all {
                 return Err(EngineError::Other(format!("Could not complete your request because the layer \"{}\" is locked", l.name)));
             }
-            (l.surface_mut().ok_or_else(|| EngineError::Other("not a pixel layer".into()))?, locks.transparency)
+            (l.surface_mut().ok_or_else(|| EngineError::message("error.not_a_pixel_layer", "not a pixel layer"))?, locks.transparency)
         };
         if area.is_empty() {
             return Ok(());
@@ -320,10 +323,13 @@ fn targeted_vector_mask(s: &Session, p: &Value) -> Result<Option<(LayerId, [f64;
         return Ok(None);
     }
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
+    let id = d.active_layer.ok_or(EngineError::message("error.no_active_layer", "no active layer"))?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let vm = l.vector_mask.as_ref().ok_or_else(|| EngineError::Other("the active layer has no vector mask".into()))?;
-    let (x0, y0, x1, y1) = vm.path.control_bounds().ok_or_else(|| EngineError::Other("nothing to transform".into()))?;
+    let vm = l.vector_mask.as_ref().ok_or_else(|| EngineError::message(
+        "error.core.extra_cmds.the_active_layer_has_no_vector_mask",
+        "the active layer has no vector mask",
+    ))?;
+    let (x0, y0, x1, y1) = vm.path.control_bounds().ok_or_else(|| EngineError::message("error.nothing_to_transform", "nothing to transform"))?;
     Ok(Some((id, [x0, y0, x1, y1])))
 }
 
@@ -361,7 +367,7 @@ fn transform_preset(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
         }
     };
     if b.is_empty() {
-        return Err(EngineError::Other("nothing to transform".into()));
+        return Err(EngineError::message("error.nothing_to_transform", "nothing to transform"));
     }
     // Integer offsets keep these exact pixel permutations on the grid (nearest sampling).
     let (sx, sy) = ((b.x0 + b.x1) as f64, (b.y0 + b.y1) as f64);
@@ -408,7 +414,10 @@ fn can_reselect(s: &Session) -> std::result::Result<(), String> {
 /// targeted mask or channel. One history step.
 fn paste_into(s: &mut Session, p: &Value, outside: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let selection = d.doc.selection.clone().ok_or(EngineError::Other("Paste Into needs a selection".into()))?;
+    let selection = d.doc.selection.clone().ok_or(EngineError::message(
+        "error.core.extra_cmds.paste_into_needs_a_selection",
+        "Paste Into needs a selection",
+    ))?;
     let canvas = d.doc.bounds();
     let b = selection.content_bounds();
     // Where the paste shows: the selection, or everything but it (default reveal, the
@@ -532,11 +541,11 @@ fn layer_from_background(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // The reference names the state "Make Layer" however the command runs (#16760).
     let id = s.edit("Make Layer", |doc, active| {
-        let bg = doc.background().ok_or(EngineError::Other("the document has no Background layer".into()))?;
+        let bg = doc.background().ok_or(EngineError::message("error.the_document_has_no_background_layer", "the document has no Background layer"))?;
         // An empty Name gets the default name, as in the dialog.
         let (id, name) = (bg.id, opts.name.clone().unwrap_or_else(|| lowest_free_layer_name(doc, bg.id)));
         // The name is read before the layer is unlocked, from the other layers' names.
-        let l = doc.background_mut().ok_or(EngineError::Other("the document has no Background layer".into()))?;
+        let l = doc.background_mut().ok_or(EngineError::message("error.the_document_has_no_background_layer", "the document has no Background layer"))?;
         unlock_background(l);
         l.name = name;
         if let Some(mode) = opts.mode {
@@ -696,7 +705,10 @@ fn toggle_mask(s: &mut Session, p: &Value, key: &str) -> Result<Value> {
         (_, None) => "Link/Unlink Layer Mask",
     };
     let v = s.edit(label, |doc, _| {
-        let m = doc.layer_mut(id).and_then(|l| l.mask.as_mut()).ok_or(EngineError::Other("the layer has no layer mask".into()))?;
+        let m = doc.layer_mut(id).and_then(|l| l.mask.as_mut()).ok_or(EngineError::message(
+            "error.core.extra_cmds.the_layer_has_no_layer_mask",
+            "the layer has no layer mask",
+        ))?;
         let slot = if key == "enabled" { &mut m.enabled } else { &mut m.linked };
         *slot = p.get(key).and_then(Value::as_bool).unwrap_or(!*slot);
         Ok(*slot)
@@ -744,7 +756,7 @@ fn delete_where(s: &mut Session, label: &str, pred: fn(&Layer) -> bool) -> Resul
         let n = rec(&mut doc.layers, pred);
         if doc.layers.is_empty() {
             doc.layers = backup;
-            return Err(EngineError::Other("a document must keep at least one layer".into()));
+            return Err(EngineError::message("error.a_document_must_keep_at_least_one_layer", "a document must keep at least one layer"));
         }
         crate::clip_group::settle(doc, &[], &before, false);
         if active.is_none_or(|id| doc.layer(id).is_none()) {
@@ -773,7 +785,7 @@ fn ungroup(s: &mut Session, p: &Value) -> Result<Value> {
         let path = doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
         let g = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
         let LayerContent::Group(group) = &g.content else {
-            return Err(EngineError::Other("the active layer is not a group".into()));
+            return Err(EngineError::message("error.core.extra_cmds.the_active_layer_is_not_a_group", "the active layer is not a group"));
         };
         let children = group.children.clone();
         let (&idx, parent) = path.split_last().ok_or(EngineError::NoLayer(id))?;
@@ -781,7 +793,7 @@ fn ungroup(s: &mut Session, p: &Value) -> Result<Value> {
         // with no layers at all; `layer.delete` refuses to drop the last layer, so refuse here
         // too instead (#11118).
         if parent.is_empty() && children.is_empty() && doc.layers.len() == 1 {
-            return Err(EngineError::Other("a document must keep at least one layer".into()));
+            return Err(EngineError::message("error.a_document_must_keep_at_least_one_layer", "a document must keep at least one layer"));
         }
         let sib = if parent.is_empty() { &mut doc.layers } else { doc.layer_at_mut(parent).and_then(Layer::children_mut).ok_or(EngineError::NoLayer(id))? };
         sib.remove(idx);
@@ -831,7 +843,10 @@ fn toggle_lock_transparency(s: &mut Session, p: &Value) -> Result<Value> {
     let targets: Vec<LayerId> = if crate::layer_multi_cmds::multi(s, p) { crate::layer_multi_cmds::selected(s) } else { vec![layer_param(s, p)?] };
     let targets: Vec<LayerId> = targets.into_iter().filter(|id| st.doc.layer(*id).is_some_and(|l| !st.doc.is_background(l.id))).collect();
     if targets.is_empty() {
-        return Err(EngineError::Other("the Background layer can't lock transparent pixels".into()));
+        return Err(EngineError::message(
+            "error.core.extra_cmds.the_background_layer_cant_lock_transparent_pixels",
+            "the Background layer can't lock transparent pixels",
+        ));
     }
     let lock = !targets.iter().all(|id| st.doc.layer(*id).is_some_and(|l| l.locks.transparency));
     s.edit(if lock { "Lock Transparent Pixels" } else { "Unlock Transparent Pixels" }, |doc, _| {
@@ -967,7 +982,11 @@ fn rasterize_content(s: &mut Session, id: LayerId, only: Option<&str>, key: &str
                         Some(c) => c,
                         None => content_pixels(&snapshot, &snap),
                     },
-                    _ => return Err(EngineError::Other(format!("layer {} is not a smart object", id.0))),
+                    _ => return Err(EngineError::message_with(
+                        "error.layer_not_smart_object",
+                        "layer {id} is not a smart object",
+                        [("id", id.0).to_string())],
+                    ),
                 };
                 let surface = if surface.format() == fmt { surface } else { surface.convert(fmt) };
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
@@ -1137,7 +1156,10 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| paste_into(s, p, true)
         ),
         spec!("select.reselect", "Reselect", &["Select"], Some("Cmd+Shift+D"), "{}", can_reselect, |s, _| {
-            let m = reselect_target(s).ok_or(EngineError::Other("there is no selection to restore".into()))?;
+            let m = reselect_target(s).ok_or(EngineError::message(
+                "error.core.extra_cmds.there_is_no_selection_to_restore",
+                "there is no selection to restore",
+            ))?;
             s.edit("Reselect", |doc, _| {
                 doc.selection = Some(m);
                 Ok(())
@@ -1223,14 +1245,24 @@ pub fn specs() -> Vec<CommandSpec> {
                     let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
                     ids.retain(|id| doc.layer(*id).is_some_and(|layer| !layer.is_group()));
                     if ids.is_empty() {
-                        return Err(EngineError::Other("none of the selected layers can take this layer style change".into()));
+                        return Err(EngineError::message(
+                            "error.none_of_the_selected_layers_can_take_this_layer",
+                            "none of the selected layers can take this layer style change",
+                        ));
                     }
                 }
-                let style = s.style_clipboard.as_ref().cloned().ok_or(EngineError::Other("no layer style has been copied".into()))?;
+                let style = s.style_clipboard.as_ref().cloned().ok_or(EngineError::message(
+                    "error.core.extra_cmds.no_layer_style_has_been_copied",
+                    "no layer style has been copied",
+                ))?;
                 // A client can write the public style clipboard directly.
                 for (property, value) in [("opacity", style.opacity), ("fill opacity", style.fill)] {
                     if !(0.0..=1.0).contains(&value) {
-                        return Err(EngineError::Other(format!("the copied layer style's {property} must be 0..1, not {value}")));
+                        return Err(EngineError::message_with(
+                            "error.core.extra_cmds.the_copied_layer_styles_property_must_be_0_1",
+                            "the copied layer style's {property} must be 0..1, not {value}",
+                            [("property", property.to_string()), ("value", value.to_string())],
+                        ));
                     }
                 }
                 let mut fx = style.effects;

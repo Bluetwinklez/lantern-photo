@@ -130,7 +130,7 @@ fn step_preset(s: &mut Session, step: Step) -> Result<Value> {
     let order = panel_order(&s.tools.presets);
     let n = order.len();
     if n == 0 {
-        return Err(EngineError::Other("there are no brush presets".into()));
+        return Err(EngineError::message("error.paint.brush_key_cmds.there_are_no_brush_presets", "there are no brush presets"));
     }
     let at = s.tools.current_preset.as_deref().and_then(|c| order.iter().position(|&i| s.tools.presets.get(i).is_some_and(|p| p.name.eq_ignore_ascii_case(c))));
     let k = match (step, at) {
@@ -140,7 +140,10 @@ fn step_preset(s: &mut Session, step: Step) -> Result<Value> {
         (Step::Previous, Some(k)) if k > 0 => k - 1,
         (Step::Next | Step::Previous, Some(_)) => return Ok(json!({ "preset": s.tools.current_preset.clone(), "unchanged": true })),
     };
-    let name = order.get(k).and_then(|&i| s.tools.presets.get(i)).map(|p| p.name.clone()).ok_or_else(|| EngineError::Other("no such brush preset".into()))?;
+    let name = order.get(k).and_then(|&i| s.tools.presets.get(i)).map(|p| p.name.clone()).ok_or_else(|| EngineError::message(
+        "error.paint.brush_key_cmds.no_such_brush_preset",
+        "no such brush preset",
+    ))?;
     crate::brush_cmds::set_brush(s, &json!({ "preset": name }))?;
     Ok(json!({ "preset": name }))
 }

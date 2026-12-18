@@ -49,29 +49,43 @@ pub(crate) fn copy(s: &mut Session, p: &Value) -> Result<Option<Value>> {
         match d.channel_view.target {
             ChannelTarget::Composite | ChannelTarget::LayerMask | ChannelTarget::VectorMask => return Ok(None),
             ChannelTarget::Color(k) => {
-                let id = d.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
-                let surf = doc.layer(id).and_then(Layer::surface).ok_or_else(|| EngineError::Other("the active layer has no pixels".into()))?;
+                let id = d.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
+                let surf = doc.layer(id).and_then(Layer::surface).ok_or_else(|| EngineError::message(
+                    "error.the_active_layer_has_no_pixels",
+                    "the active layer has no pixels",
+                ))?;
                 (surf, k, surf.format().mode == ColorMode::Cmyk)
             }
             ChannelTarget::Alpha(i) => {
-                let c = doc.channels.get(i).ok_or_else(|| EngineError::Other(format!("no alpha channel {i} (document has {})", doc.channels.len())))?;
+                let c = doc.channels.get(i).ok_or_else(|| EngineError::message_with(
+                    "error.no_alpha_channel_index",
+                    "no alpha channel {i} (document has {count})",
+                    [("count", doc.channels.len()).to_string()), ("i", i.to_string())],
+                )?;
                 (&c.surface, 0, c.spot.is_some())
             }
         }
     };
     let n = src.format().channels();
     if k >= n {
-        return Err(EngineError::Other(format!("no colour channel {k} in this layer")));
+        return Err(EngineError::message_with(
+            "error.core.channel_clip.no_colour_channel_k_in_this_layer",
+            "no colour channel {k} in this layer",
+            [("k", k.to_string())],
+        ));
     }
     let sel = doc.selection.as_ref();
     let area = sel.map_or(canvas, |m| m.content_bounds().intersect(&canvas));
     if area.is_empty() {
-        return Err(EngineError::Other("Could not copy: the selected area is empty".into()));
+        return Err(EngineError::message("error.could_not_copy_the_selected_area_is_empty", "Could not copy: the selected area is empty"));
     }
     let fmt = PixelFormat::new(ColorMode::Grayscale, doc.pixel_format().sample, true);
     let values = crate::allocation::read_region(src, area, "copying a channel")?;
     let cover = sel.map(|m| crate::allocation::read_region(m, area, "copying a channel selection").map(|v| (v, m.format().channels().max(1)))).transpose()?;
-    let len = (values.len() / n).checked_mul(2).ok_or_else(|| EngineError::Other("the channel is too large to copy".into()))?;
+    let len = (values.len() / n).checked_mul(2).ok_or_else(|| EngineError::message(
+        "error.core.channel_clip.the_channel_is_too_large_to_copy",
+        "the channel is too large to copy",
+    ))?;
     let mut px = crate::allocation::capacity(len, "copying a channel")?;
     for (i, p) in values.chunks_exact(n).enumerate() {
         // A CMYK or spot channel copies as its tone (#5787).
@@ -84,7 +98,7 @@ pub(crate) fn copy(s: &mut Session, p: &Value) -> Result<Option<Value>> {
     surface.prune();
     let bounds = surface.content_bounds();
     if bounds.is_empty() {
-        return Err(EngineError::Other("Could not copy: the selected area is empty".into()));
+        return Err(EngineError::message("error.could_not_copy_the_selected_area_is_empty", "Could not copy: the selected area is empty"));
     }
     *s.clipboard =
         Some(Clip { svg: None, components: None, surface, bounds, layers: None, resolution: Some(doc.resolution_dpi), source: Some(doc.id), board: None });
@@ -95,10 +109,10 @@ pub(crate) fn copy(s: &mut Session, p: &Value) -> Result<Option<Value>> {
 /// places it. The clip's transparency, and `limit` (Paste Into / Outside), let the old values show
 /// through. One history step.
 pub(crate) fn paste(s: &mut Session, p: &Value, k: usize, in_place: bool, limit: Option<&Surface>, label: &str) -> Result<Value> {
-    let clip = s.clipboard.as_ref().cloned().ok_or_else(|| EngineError::Other("the clipboard is empty".into()))?;
+    let clip = s.clipboard.as_ref().cloned().ok_or_else(|| EngineError::message("error.the_clipboard_is_empty", "the clipboard is empty"))?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let canvas = d.doc.bounds();
-    let id = d.active_layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+    let id = d.active_layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
     let (dx, dy) = crate::edit_cmds::paste_offset(&clip, d.doc.id, canvas, p, in_place);
     let src = crate::edit_cmds::shifted(&clip.surface, dx, dy);
     let area = src.content_bounds().intersect(&canvas);
@@ -107,10 +121,17 @@ pub(crate) fn paste(s: &mut Session, p: &Value, k: usize, in_place: bool, limit:
         let (n, mode) = (surf.format().channels(), surf.format().mode);
 
         if k >= n {
-            return Err(EngineError::Other(format!("no colour channel {k} in this layer")));
+            return Err(EngineError::message_with(
+                "error.core.channel_clip.no_colour_channel_k_in_this_layer",
+                "no colour channel {k} in this layer",
+                [("k", k.to_string())],
+            ));
         }
         if !area.is_empty() {
-            let len = (area.width() as usize).checked_mul(area.height() as usize).ok_or_else(|| EngineError::Other("the channel paste is too large".into()))?;
+            let len = (area.width() as usize).checked_mul(area.height() as usize).ok_or_else(|| EngineError::message(
+                "error.core.channel_clip.the_channel_paste_is_too_large",
+                "the channel paste is too large",
+            ))?;
             let mut rgba = crate::allocation::filled(len, [0.0f32; 4], "pasting into a channel")?;
             src.read_rgba_into(area, &mut rgba);
             let weight = limit
@@ -139,7 +160,7 @@ pub(crate) fn paste(s: &mut Session, p: &Value, k: usize, in_place: bool, limit:
 /// value for it, as Photoshop does. The other channels and the layer's transparency stay as they
 /// are. One history step.
 pub(crate) fn cut(s: &mut Session, id: LayerId, k: usize) -> Result<Value> {
-    let r = copy(s, &Value::Null)?.ok_or_else(|| EngineError::Other("no colour channel is targeted".into()))?;
+    let r = copy(s, &Value::Null)?.ok_or_else(|| EngineError::message("error.no_colour_channel_is_targeted", "no colour channel is targeted"))?;
     let bg = s.tools.background;
     s.edit("Cut Pixels", |doc, _| crate::channel_cmds::clear_color_channel(doc, id, k, bg))?;
     Ok(r)
@@ -159,13 +180,16 @@ pub(crate) fn copy_colors(s: &mut Session, p: &Value, colors: crate::color_chann
     let source = Some(crate::commands::layer_param(s, p)?)
         .and_then(|id| st.doc.layer(id))
         .and_then(Layer::surface)
-        .ok_or_else(|| EngineError::Other("channel copying requires a pixel layer".into()))?;
+        .ok_or_else(|| EngineError::message("error.core.channel_clip.channel_copying_requires_a_pixel_layer", "channel copying requires a pixel layer"))?;
     let area = st.doc.selection.as_ref().map_or(st.doc.bounds(), |m| m.content_bounds().intersect(&st.doc.bounds()));
     if area.is_empty() {
-        return Err(EngineError::Other("the selected area is empty".into()));
+        return Err(EngineError::message("error.core.channel_clip.the_selected_area_is_empty", "the selected area is empty"));
     }
     if u64::from(area.width()) * u64::from(area.height()) > 268_435_456 {
-        return Err(EngineError::Other("channel copy exceeds the materialization limit".into()));
+        return Err(EngineError::message(
+            "error.core.channel_clip.channel_copy_exceeds_the_materialization_limit",
+            "channel copy exceeds the materialization limit",
+        ));
     }
     // A singleton stays a scalar clip, like an implicit one-channel copy. Every clipboard
     // consumer (masks, alpha channels, OS clipboard) then reads its tone without tint/luma loss.
@@ -212,9 +236,12 @@ pub(crate) fn paste_colors(
     limit: Option<&Surface>,
     label: &str,
 ) -> Result<Value> {
-    let clip = s.clipboard.as_ref().cloned().ok_or_else(|| EngineError::Other("the clipboard is empty".into()))?;
+    let clip = s.clipboard.as_ref().cloned().ok_or_else(|| EngineError::message("error.the_clipboard_is_empty", "the clipboard is empty"))?;
     if clip.components.as_ref().is_some_and(|c| c.len() != colors.len()) {
-        return Err(EngineError::Other("source and destination must select the same number of colour channels".into()));
+        return Err(EngineError::message(
+            "error.core.channel_clip.source_and_destination_must_select_the_same_number_of",
+            "source and destination must select the same number of colour channels",
+        ));
     }
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let id = crate::commands::layer_param(s, p)?;

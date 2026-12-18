@@ -167,7 +167,7 @@ fn transform_selection(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => return Err(bad(CMD, "`stepName` must be \"Move Selection\"")),
     };
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let sel = d.doc.selection.as_ref().ok_or_else(|| EngineError::Other("no selection".into()))?;
+    let sel = d.doc.selection.as_ref().ok_or_else(|| EngineError::message("error.no_selection", "no selection"))?;
     let b = sel.content_bounds();
     let rect = match p.get("rect").and_then(Value::as_array) {
         Some(a) if a.len() == 4 => {

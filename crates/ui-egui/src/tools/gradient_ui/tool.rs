@@ -176,10 +176,9 @@ fn commit(app: &mut LanternPhotoApp, from: [f32; 2], to: [f32; 2], redraw: Optio
 }
 
 /// Says in the status line why a drag changed nothing (a locked layer, no pixels to paint).
-fn report<T, E: std::fmt::Display>(app: &mut LanternPhotoApp, result: Result<T, E>) {
+fn report<T>(app: &mut LanternPhotoApp, result: Result<T, String>) {
     if let Err(error) = result {
-        app.ui.status = error.to_string();
-        app.ui.status_error = true;
+        app.report_command_failure(&error);
     }
 }
 

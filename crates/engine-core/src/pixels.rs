@@ -493,7 +493,11 @@ fn edit_tiles(
     use std::sync::Arc;
     let fmt = s.format();
     let (n, bpp) = (fmt.channels(), fmt.bytes_per_pixel());
-    let oom = |e| crate::EngineError::Other(format!("not enough memory while {purpose} ({e}); the document was not changed"));
+    let oom = |e| crate::EngineError::message_with(
+        "error.core.pixels.not_enough_memory_while_purpose_e_the_document_was",
+        "not enough memory while {purpose} ({e}); the document was not changed",
+        [("purpose", purpose.to_string()), ("e", e.to_string())],
+    );
     let mut coords = crate::allocation::capacity(area.tiles().count(), purpose)?;
     coords.extend(area.tiles());
     // Untouched pixels read as the default where the surface has no tile.
@@ -513,7 +517,11 @@ fn edit_tiles(
                 None => {}
             }
             let Some(src) = current.map(|t| &**t).or(blank.as_ref()) else { return Ok(None) };
-            let source = src.try_bytes().map_err(|e| crate::EngineError::Other(format!("could not read pixels while {purpose}: {e}")))?;
+            let source = src.try_bytes().map_err(|e| crate::EngineError::message_with(
+                "error.core.pixels.could_not_read_pixels_while_purpose_e",
+                "could not read pixels while {purpose}: {e}",
+                [("purpose", purpose.to_string()), ("e", e.to_string())],
+            ))?;
             let mut out: Option<Tile> = None;
             let (mut px, mut enc) = ([0.0f32; 8], [0u8; 32]);
             let (Some(px), Some(enc)) = (px.get_mut(..n), enc.get_mut(..bpp)) else { return Ok(None) };

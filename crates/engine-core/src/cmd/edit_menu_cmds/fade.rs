@@ -107,10 +107,19 @@ fn fade_job(s: &Session, p: &Value) -> Result<FadeJob> {
     let mode = parse_blend(str_or(p, "mode", "normal")).ok_or_else(|| bad(cmd, "unknown blend mode"))?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let prev = before_state(st, &src).ok_or_else(|| bad(cmd, "no previous state"))?;
-    let before = surface_of(&prev, src.target).cloned().ok_or_else(|| EngineError::Other("the layer or channel did not exist before this step".into()))?;
-    let now = surface_of(&st.doc, src.target).ok_or_else(|| EngineError::Other("the faded layer or channel no longer exists".into()))?;
+    let before = surface_of(&prev, src.target).cloned().ok_or_else(|| EngineError::message(
+        "error.core.fade.the_layer_or_channel_did_not_exist_before_this",
+        "the layer or channel did not exist before this step",
+    ))?;
+    let now = surface_of(&st.doc, src.target).ok_or_else(|| EngineError::message(
+        "error.the_faded_layer_or_channel_no_longer_exists",
+        "the faded layer or channel no longer exists",
+    ))?;
     if now.format() != before.format() {
-        return Err(EngineError::Other("can't fade a step that changed the layer's pixel format".into()));
+        return Err(EngineError::message(
+            "error.core.fade.cant_fade_a_step_that_changed_the_layers_pixel",
+            "can't fade a step that changed the layer's pixel format",
+        ));
     }
     // A uniform mask can change every pixel without storing a single tile. In that case
     // the content bounds are empty, but Fade must still blend across the canvas.
@@ -119,7 +128,10 @@ fn fade_job(s: &Session, p: &Value) -> Result<FadeJob> {
 }
 
 fn apply_fade(doc: &mut Document, j: &FadeJob) -> Result<()> {
-    let surf = surface_of_mut(doc, j.target).ok_or_else(|| EngineError::Other("the faded layer or channel no longer exists".into()))?;
+    let surf = surface_of_mut(doc, j.target).ok_or_else(|| EngineError::message(
+        "error.the_faded_layer_or_channel_no_longer_exists",
+        "the faded layer or channel no longer exists",
+    ))?;
     fade_surface(&j.before, surf, j.area, j.mode, j.opacity)?;
     surf.prune();
     Ok(())

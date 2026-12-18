@@ -363,8 +363,7 @@ impl<'a> PcEyedropper<'a> {
         self.scope.with_app(|app| {
             if let Some(index) = crate::analysis::sampler_at(app, [x, y]) {
                 if let Err(e) = app.run("view.colorSamplers.delete", json!({"index": index})) {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
+                    app.report_command_failure(&e);
                 }
                 return true;
             }
@@ -390,8 +389,7 @@ impl<'a> PcEyedropper<'a> {
 fn shift_click(app: &mut LanternPhotoApp, x: f64, y: f64, alt: bool) {
     if alt && let Some(index) = crate::analysis::sampler_at(app, [x, y]) {
         if let Err(e) = app.run("view.colorSamplers.delete", json!({"index": index})) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
         return;
     }
@@ -404,8 +402,7 @@ fn shift_click(app: &mut LanternPhotoApp, x: f64, y: f64, alt: bool) {
     if full {
         crate::analysis::canvas::open_max_samplers_alert(app);
     } else if let Err(e) = app.run("view.colorSamplers.add", json!({"x": x, "y": y})) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

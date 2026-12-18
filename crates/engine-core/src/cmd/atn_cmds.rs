@@ -122,7 +122,11 @@ fn stop_message(_: &mut Session, p: &Value) -> Result<Value> {
     if jbool(p, "allowContinue").unwrap_or(false) {
         Ok(json!({"message": message, "continued": true}))
     } else {
-        Err(EngineError::Other(format!("stopped by the action: {message}")))
+        Err(EngineError::message_with(
+            "error.core.atn_cmds.stopped_by_the_action_message",
+            "stopped by the action: {message}",
+            [("message", message.to_string())],
+        ))
     }
 }
 

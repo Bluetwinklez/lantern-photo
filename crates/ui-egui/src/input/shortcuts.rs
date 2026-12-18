@@ -382,8 +382,7 @@ fn handle_escape_and_view_keys(app: &mut LanternPhotoApp, ctx: &egui::Context) {
         && crate::window_keys::take_escape(ctx)
     {
         if let Err(e) = app.run("select.deselect", json!({})) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
         return;
     }

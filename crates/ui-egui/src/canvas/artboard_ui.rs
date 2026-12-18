@@ -140,8 +140,7 @@ pub fn properties(app: &mut LanternPhotoApp, ui: &mut egui::Ui, layer: &Layer) {
     }
     for p in edits {
         if let Err(e) = app.run("layer.artboard.set", p) {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
         }
     }
     if let Some(request) = out.pick_color {

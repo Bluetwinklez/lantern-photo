@@ -531,9 +531,16 @@ pub(crate) fn resolve(s: &Session, fp: &mut FilterParams, p: &Value) -> Result<(
         let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
         let channel = p
             .get("depthChannel")
-            .ok_or_else(|| EngineError::Other("Lens Blur: `depthMap` channel needs `depthChannel` (an alpha channel's index or name)".into()))?;
+            .ok_or_else(|| EngineError::message(
+                "error.core.filters_ext.lens_blur_depthmap_channel_needs_depthchannel_an_alpha_channels",
+                "Lens Blur: `depthMap` channel needs `depthChannel` (an alpha channel's index or name)",
+            ))?;
         let surface = crate::edit_menu_cmds::channel_mask(doc, channel)
-            .ok_or_else(|| EngineError::Other(format!("Lens Blur: the document has no alpha channel {channel}")))?;
+            .ok_or_else(|| EngineError::message_with(
+                "error.core.filters_ext.lens_blur_the_document_has_no_alpha_channel_channel",
+                "Lens Blur: the document has no alpha channel {channel}",
+                [("channel", channel.to_string())],
+            ))?;
         *depth_map = Some(Arc::new(algo::Image::read(surface, doc.bounds())));
         return Ok(());
     }
@@ -550,12 +557,21 @@ pub(crate) fn resolve(s: &Session, fp: &mut FilterParams, p: &Value) -> Result<(
             Value::String(name) => docs.iter().find(|ds| ds.doc.name == *name || ds.path.as_deref() == Some(name.as_str())),
             other => other.as_u64().and_then(|k| docs.get(k as usize)),
         };
-        let ds = found.ok_or_else(|| EngineError::Other("displacement map document not found".into()))?;
+        let ds = found.ok_or_else(|| EngineError::message(
+            "error.core.filters_ext.displacement_map_document_not_found",
+            "displacement map document not found",
+        ))?;
         map_from_document(&ds.doc, layer)
     } else {
-        return Err(EngineError::Other("Displace needs a displacement map: pass `mapPath` or `mapDocument`".into()));
+        return Err(EngineError::message(
+            "error.core.filters_ext.displace_needs_a_displacement_map_pass_mappath_or_mapdocument",
+            "Displace needs a displacement map: pass `mapPath` or `mapDocument`",
+        ));
     };
-    *map = Some(Arc::new(img.ok_or_else(|| EngineError::Other("the displacement map is empty".into()))?));
+    *map = Some(Arc::new(img.ok_or_else(|| EngineError::message(
+        "error.core.filters_ext.the_displacement_map_is_empty",
+        "the displacement map is empty",
+    ))?));
     Ok(())
 }
 
@@ -582,8 +598,16 @@ const MAX_MAP_FILE_BYTES: u64 = 512 << 20;
 /// Displace's map read from a file (flattened, or its `mapLayer`).
 fn map_from_path(path: &str, layer: Option<u64>) -> Result<Option<algo::Image>> {
     let bytes =
-        crate::allocation::read_file_within(path, MAX_MAP_FILE_BYTES).map_err(|e| EngineError::Other(format!("cannot read displacement map `{path}`: {e}")))?;
-    let imported = crate::file_cmds::import(path, &bytes).map_err(|e| EngineError::Other(format!("cannot open displacement map `{path}`: {e}")))?;
+        crate::allocation::read_file_within(path, MAX_MAP_FILE_BYTES).map_err(|e| EngineError::message_with(
+            "error.core.filters_ext.cannot_read_displacement_map_path_e",
+            "cannot read displacement map `{path}`: {e}",
+            [("path", path.to_string()), ("e", e.to_string())],
+        ))?;
+    let imported = crate::file_cmds::import(path, &bytes).map_err(|e| EngineError::message_with(
+        "error.core.filters_ext.cannot_open_displacement_map_path_e",
+        "cannot open displacement map `{path}`: {e}",
+        [("path", path.to_string()), ("e", e.to_string())],
+    ))?;
     Ok(map_from_document(&imported, layer))
 }
 
@@ -609,12 +633,22 @@ pub(crate) fn resolve_shape_kernel(fp: &mut FilterParams, p: &Value, ctl: &lante
     ctl.check().map_err(|_| EngineError::Cancelled)?;
     // Preserve Shape Blur's existing radius ceiling before rasterizing an O(r²) kernel.
     if !radius.is_finite() || !(0.0..=1000.0).contains(radius) {
-        return Err(EngineError::Other("Shape Blur radius must be finite and at most 1000".into()));
+        return Err(EngineError::message(
+            "error.core.filters_ext.shape_blur_radius_must_be_finite_and_at_most",
+            "Shape Blur radius must be finite and at most 1000",
+        ));
     }
-    let value = p.get("shapePath").ok_or_else(|| EngineError::Other("Shape Blur needs an installed shape or shapePath".into()))?;
-    let path = crate::vector_cmds::parse_path(value).map_err(|why| EngineError::Other(format!("Shape Blur: {why}")))?;
+    let value = p.get("shapePath").ok_or_else(|| EngineError::message(
+        "error.core.filters_ext.shape_blur_needs_an_installed_shape_or_shapepath",
+        "Shape Blur needs an installed shape or shapePath",
+    ))?;
+    let path = crate::vector_cmds::parse_path(value).map_err(|why| EngineError::message_with(
+        "error.core.filters_ext.shape_blur_why",
+        "Shape Blur: {why}",
+        [("why", why.to_string())],
+    ))?;
     if path.is_empty() || path.control_bounds().is_none() {
-        return Err(EngineError::Other("Shape Blur needs a nonempty shape".into()));
+        return Err(EngineError::message("error.core.filters_ext.shape_blur_needs_a_nonempty_shape", "Shape Blur needs a nonempty shape"));
     }
     let ri = radius.ceil() as i32;
     let size = ri.saturating_mul(2).saturating_add(1);
@@ -626,7 +660,10 @@ pub(crate) fn resolve_shape_kernel(fp: &mut FilterParams, p: &Value, ctl: &lante
         .flat_map(|knot| [knot.anchor, knot.in_ctrl, knot.out_ctrl])
         .any(|p| !p.x.is_finite() || !p.y.is_finite())
     {
-        return Err(EngineError::Other("Shape Blur's selected shape has nonfinite geometry".into()));
+        return Err(EngineError::message(
+            "error.core.filters_ext.shape_blurs_selected_shape_has_nonfinite_geometry",
+            "Shape Blur's selected shape has nonfinite geometry",
+        ));
     }
     let rect = Rect::new(0, 0, size, size);
     // The coverage buffer is size² floats (16 MB at radius 1000): admit it before allocating.
@@ -634,7 +671,10 @@ pub(crate) fn resolve_shape_kernel(fp: &mut FilterParams, p: &Value, ctl: &lante
     let _working = lantern_photo_raster::memory::try_reserve_operation(side.saturating_mul(side).saturating_mul(4)).map_err(EngineError::Other)?;
     let data = lantern_photo_vector::path_coverage_with(&fitted, rect, ctl).ok_or(EngineError::Cancelled)?;
     if data.len() != (size as usize).saturating_mul(size as usize) || !data.iter().any(|v| *v > 0.0) {
-        return Err(EngineError::Other("Shape Blur's selected shape has no coverage".into()));
+        return Err(EngineError::message(
+            "error.core.filters_ext.shape_blurs_selected_shape_has_no_coverage",
+            "Shape Blur's selected shape has no coverage",
+        ));
     }
     *kernel = Some(Arc::new(algo::Image { rect, ch: 1, data }));
     Ok(())

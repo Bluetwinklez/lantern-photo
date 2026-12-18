@@ -615,7 +615,7 @@ fn take_steps(app: &mut LanternPhotoApp, tool: Tool, steps: Vec<Step>) {
                     // Keep the last valid preview and its document/revision guard. All input
                     // stays in the drag; release replays it without the preview tile budget.
                     l.preview_failed = true;
-                    app.ui.status = e.to_string();
+                    app.ui.status = crate::panels::status_bar::engine_error_text(&e, &e.to_string());
                     app.ui.status_error = true;
                 } else {
                     app.live_stroke = None;
@@ -794,7 +794,7 @@ fn finish_mixer(app: &mut LanternPhotoApp, d: &PaintStroke) {
                 }
             }
             Err(e) => {
-                app.ui.status = e.to_string();
+                app.ui.status = crate::panels::status_bar::engine_error_text(&e, &e.to_string());
                 app.ui.status_error = true;
             }
         },

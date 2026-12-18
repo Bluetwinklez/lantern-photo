@@ -196,7 +196,11 @@ fn remap_view(s: &mut Session, (target, eyes): (ChannelTarget, Vec<bool>), map: 
 /// `color_cmds::convert_mode`). Profiles are not involved: Multichannel has none.
 pub(crate) fn convert_from(s: &mut Session, mode: ColorMode, _p: &Value) -> Result<Value> {
     if !matches!(mode, ColorMode::Rgb | ColorMode::Cmyk | ColorMode::Lab | ColorMode::Grayscale) {
-        return Err(EngineError::Other(format!("a Multichannel document can't be converted to {mode:?}")));
+        return Err(EngineError::message_with(
+            "error.core.multichannel_cmds.a_multichannel_document_cant_be_converted_to_mode",
+            "a Multichannel document can't be converted to {mode}",
+            [("mode", format!("{mode:?}"))],
+        ));
     }
     // The inks leave; the other channels close up.
     let Some((spots, view)) = s

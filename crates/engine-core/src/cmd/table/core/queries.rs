@@ -25,7 +25,11 @@ pub fn specs() -> Vec<CommandSpec> {
                 let d = match p.get("document") {
                     Some(v) => {
                         let i = v.as_u64().and_then(|v| usize::try_from(v).ok()).ok_or_else(|| bad("document.inspect", "`document` must be an index"))?;
-                        s.documents().get(i).ok_or_else(|| EngineError::Other(format!("no document at index {i}")))?
+                        s.documents().get(i).ok_or_else(|| EngineError::message_with(
+                            "error.core.queries.no_document_at_index_i",
+                            "no document at index {i}",
+                            [("i", i.to_string())],
+                        ))?
                     }
                     None => s.active().ok_or(EngineError::NoDocument)?,
                 };
@@ -66,7 +70,11 @@ pub fn specs() -> Vec<CommandSpec> {
                         usize::try_from(i).map_err(|_| bad("document.activate", "`document` out of range"))?
                     }
                 };
-                if s.set_active(idx) { Ok(json!({"document": idx})) } else { Err(EngineError::Other(format!("no document at index {idx}"))) }
+                if s.set_active(idx) { Ok(json!({"document": idx})) } else { Err(EngineError::message_with(
+                    "error.core.queries.no_document_at_index_idx",
+                    "no document at index {idx}",
+                    [("idx", idx.to_string())],
+                )) }
             },
             journal: true,
         },

@@ -159,7 +159,10 @@ pub(super) fn history_source(s: &Session, id: Option<LayerId>, p: &Value, cmd: &
             crate::history_source::refuse_other_format(st, &source_doc)?;
         }
     }
-    let missing = || EngineError::Other("the target did not exist (as pixels, a mask or a channel) in that history state".into());
+    let missing = || EngineError::message(
+        "error.the_target_did_not_exist_as_pixels_a_mask",
+        "the target did not exist (as pixels, a mask or a channel) in that history state",
+    );
     match crate::channel_cmds::read_target_surface(source_doc.as_ref(), id, p) {
         Ok(surf) => Ok(surf.clone()),
         Err(_)
@@ -170,7 +173,10 @@ pub(super) fn history_source(s: &Session, id: Option<LayerId>, p: &Value, cmd: &
         {
             // A missing layer is distinct from an existing layer without a mask. Only the former
             // was measured for the History Eraser.
-            Err(EngineError::Other("Cannot erase to history because the source history state has no matching layer.".into()))
+            Err(EngineError::message(
+                "error.paint.heal.cannot_erase_to_history_because_the_source_history_state",
+                "Cannot erase to history because the source history state has no matching layer.",
+            ))
         }
         Err(_)
             if target == Target::Pixels

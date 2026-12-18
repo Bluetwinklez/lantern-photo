@@ -215,8 +215,11 @@ fn guides_from_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let id = layer_param(s, p)?;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-    let LayerContent::Shape(sh) = &l.content else { return Err(EngineError::Other("the layer is not a shape layer".into())) };
-    let (x0, y0, x1, y1) = sh.path.control_bounds().ok_or(EngineError::Other("the shape has no path".into()))?;
+    let LayerContent::Shape(sh) = &l.content else { return Err(EngineError::message(
+        "error.core.file_cmds.the_layer_is_not_a_shape_layer",
+        "the layer is not a shape layer",
+    )) };
+    let (x0, y0, x1, y1) = sh.path.control_bounds().ok_or(EngineError::message("error.core.file_cmds.the_shape_has_no_path", "the shape has no path"))?;
     s.edit("New Guides From Shape", |doc, _| {
         for x in [x0, (x0 + x1) / 2.0, x1] {
             push_unique(&mut doc.guides.vertical, x);
@@ -441,7 +444,10 @@ pub fn specs() -> Vec<CommandSpec> {
             None,
             r##"{} → always an error: its dialog and the document it builds are not specified yet, so the command is unsupported and changes nothing (single DICOM files open with File > Open)"##,
             native,
-            |_, _| Err(EngineError::Other("Load Multiple DICOM Files is not supported yet: open DICOM files one at a time with File > Open".into()))
+            |_, _| Err(EngineError::message(
+                "error.core.file_cmds.load_multiple_dicom_files_is_not_supported_yet_open",
+                "Load Multiple DICOM Files is not supported yet: open DICOM files one at a time with File > Open",
+            ))
         ),
         spec!("file.scripts.flattenAllLayerEffects", "Flatten All Layer Effects", &["File", "Scripts"], None, "{}", has_doc, |s, _| flatten_all_effects(s)),
         spec!(

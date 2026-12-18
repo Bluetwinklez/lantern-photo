@@ -294,8 +294,7 @@ fn drop(app: &mut LanternPhotoApp, ctx: &egui::Context, dest: usize, at: Option<
         None => p["center"] = json!(!same_size),
     }
     if let Err(e) = app.run("layer.copyToDocument", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

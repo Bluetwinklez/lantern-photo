@@ -178,7 +178,11 @@ fn read(path: &str) -> Result<Vec<u8>> {
 }
 #[cfg(target_arch = "wasm32")]
 fn read(path: &str) -> Result<Vec<u8>> {
-    Err(EngineError::Other(format!("cannot read {path}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.vector.notes_cmds.cannot_read_path_no_file_system_on_the_web",
+        "cannot read {path}: no file system on the web",
+        [("path", path.to_string())],
+    ))
 }
 
 /// File › Import › Notes…: append the notes of another PSD or `.pcraft` file. Notes outside the
@@ -202,7 +206,7 @@ fn source_error(name: &str, error: lantern_photo_io::IoError) -> EngineError {
     use lantern_photo_io::IoError;
     match error {
         IoError::OutOfMemory(_) | IoError::PsdApprovalRequired { .. } | IoError::PsdImportBudget { .. } => crate::error::io_open_error(name, error),
-        _ => EngineError::Other(NO_NOTES_IMPORTED.into()),
+        _ => EngineError::message("error.notes_import_empty", NO_NOTES_IMPORTED),
     }
 }
 
@@ -212,7 +216,7 @@ pub fn import_notes_from(s: &mut Session, name: &str, bytes: &[u8]) -> Result<Va
     crate::allocation::checkpoint("importing document")?;
     let src = lantern_photo_io::import_for_open(name, bytes, &lantern_photo_io::ImportOptions::default()).map_err(|e| source_error(name, e))?.0.document;
     if src.notes.is_empty() {
-        return Err(EngineError::Other(NO_NOTES_IMPORTED.into()));
+        return Err(EngineError::message("error.notes_import_empty", NO_NOTES_IMPORTED));
     }
     let d = s.active().ok_or(EngineError::NoDocument)?.doc.clone();
     let (notes, outside) = place_notes(src.notes, [d.size.width, d.size.height], src.size.height)?;
@@ -236,7 +240,7 @@ pub fn import_notes_from(s: &mut Session, name: &str, bytes: &[u8]) -> Result<Va
 /// overflows, is an error.
 pub(crate) fn place_notes(mut notes: Vec<Note>, target: [u32; 2], source_height: u32) -> Result<(Vec<Note>, bool)> {
     if source_height == 0 {
-        return Err(EngineError::Other("the notes' source has no height".into()));
+        return Err(EngineError::message("error.vector.notes_cmds.the_notes_source_has_no_height", "the notes' source has no height"));
     }
     let scale = f64::from(target[1]) / f64::from(source_height);
     let (w, h) = (f64::from(target[0]), f64::from(target[1]));
@@ -246,7 +250,10 @@ pub(crate) fn place_notes(mut notes: Vec<Note>, target: [u32; 2], source_height:
         let [l, t] = [n.popup[0] * scale, n.popup[1] * scale];
         let [r, b] = [l + (n.popup[2] - n.popup[0]), t + (n.popup[3] - n.popup[1])];
         if ![scale, px, py, l, t, r, b].iter().all(|v| v.is_finite()) {
-            return Err(EngineError::Other("the notes' positions overflow on this canvas".into()));
+            return Err(EngineError::message(
+                "error.vector.notes_cmds.the_notes_positions_overflow_on_this_canvas",
+                "the notes' positions overflow on this canvas",
+            ));
         }
         n.position = [px, py];
         n.popup = [l, t, r, b];

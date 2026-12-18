@@ -151,7 +151,11 @@ pub(crate) fn list_files_tree(dir: &str, skip: &str, cmd: &str, include_non_imag
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn list_files_tree(dir: &str, _skip: &str, _cmd: &str, _include_non_images: bool) -> Result<Vec<BatchInput>> {
-    Err(EngineError::Other(format!("cannot list {dir}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.batch_run.cannot_list_dir_no_file_system_on_the_web",
+        "cannot list {dir}: no file system on the web",
+        [("dir", dir.to_string())],
+    ))
 }
 
 /// Image-only tree traversal shared with native Batch consumers.
@@ -502,12 +506,20 @@ fn save_unique_output(out: &str, bytes: &[u8]) -> Result<PublishedOutput> {
             Err(error) => return Err(EngineError::Other(format!("{candidate}: {error}"))),
         }
     }
-    Err(EngineError::Other(format!("{out}: no free output name through suffix _100000")))
+    Err(EngineError::message_with(
+        "error.core.batch_run.out_no_free_output_name_through_suffix_100000",
+        "{out}: no free output name through suffix _100000",
+        [("out", out.to_string())],
+    ))
 }
 
 #[cfg(target_arch = "wasm32")]
 fn save_unique_output(out: &str, _bytes: &[u8]) -> Result<PublishedOutput> {
-    Err(EngineError::Other(format!("cannot write {out}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.batch_run.cannot_write_out_no_file_system_on_the_web",
+        "cannot write {out}: no file system on the web",
+        [("out", out.to_string())],
+    ))
 }
 
 /// Encode before the Batch write checkpoint. Esc accepted during an action or encode therefore
@@ -573,7 +585,11 @@ fn write_error_log(path: &str, errors: &[Value]) -> Result<()> {
     let bytes = encode_batch_error_log(errors.iter().map(|error| {
         (error.get("file").or_else(|| error.get("document")).and_then(Value::as_str).unwrap_or("?"), error.get("error").and_then(Value::as_str).unwrap_or("?"))
     }));
-    super::paths::write_file(path, &bytes).map_err(|error| EngineError::Other(format!("error log: {error}")))
+    super::paths::write_file(path, &bytes).map_err(|error| EngineError::message_with(
+        "error.core.batch_run.error_log_error",
+        "error log: {error}",
+        [("error", error.to_string())],
+    ))
 }
 
 fn error_log_failure(path: Option<&str>, errors: &[Value]) -> Option<String> {
@@ -1099,7 +1115,11 @@ pub(super) fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                 read_only_source.set(false);
                 #[cfg(not(target_arch = "wasm32"))]
                 if check_folder_format && !super::paths::openable_name(path) {
-                    return Err(EngineError::Other(format!("unsupported Batch folder input: {path}")));
+                    return Err(EngineError::message_with(
+                        "error.core.batch_run.unsupported_batch_folder_input_path",
+                        "unsupported Batch folder input: {path}",
+                        [("path", path.to_string())],
+                    ));
                 }
                 #[cfg(target_arch = "wasm32")]
                 let _ = check_folder_format;
@@ -1153,24 +1173,38 @@ pub(super) fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                                     .is_some_and(|format| format.capabilities().write == lantern_photo_formats::Availability::Available))
                     })
                 {
-                    return Err(EngineError::Other(format!("Save and Close needs Save As for this source format: {out}")).into());
+                    return Err(EngineError::message_with(
+                        "error.core.batch_run.save_and_close_needs_save_as_for_this_source",
+                        "Save and Close needs Save As for this source format: {out}",
+                        [("out", out.to_string())],
+                    ).into());
                 }
                 // Check the actual result, including a saved snapshot after Close, before either write path.
                 let validate_result = |scratch: &Session, doc: &Document| -> Result<()> {
                     if scratch.batch_open.as_ref().is_some_and(|binding| binding.sources.is_empty()) {
-                        return Err(EngineError::Other("Override Open requires an executed Open step for this input".into()));
+                        return Err(EngineError::message(
+                            "error.core.batch_run.override_open_requires_an_executed_open_step_for_this",
+                            "Override Open requires an executed Open step for this input",
+                        ));
                     }
                     if !save_and_close {
                         return Ok(());
                     }
                     let from_source = scratch.batch_open.as_ref().map_or(source_id == Some(doc.id), |binding| binding.sources.contains(&doc.id));
                     if !from_source {
-                        return Err(EngineError::Other("Save and Close needs the original source document or its recorded Save snapshot".into()));
+                        return Err(EngineError::message(
+                            "error.core.batch_run.save_and_close_needs_the_original_source_document_or",
+                            "Save and Close needs the original source document or its recorded Save snapshot",
+                        ));
                     }
                     // As File > Save does, never replace a source opened read-only (an Affinity,
                     // Krita, XCF or PDN file, even one named `.png`) with a flat encoding.
                     if read_only_source.get() || scratch.batch_open.as_ref().is_some_and(|binding| binding.read_only) {
-                        return Err(EngineError::Other(format!("Save and Close cannot replace this source; save it to a separate output folder: {out}")));
+                        return Err(EngineError::message_with(
+                            "error.core.batch_run.save_and_close_cannot_replace_this_source_save_it",
+                            "Save and Close cannot replace this source; save it to a separate output folder: {out}",
+                            [("out", out.to_string())],
+                        ));
                     }
                     // All recorded Opens passed their gates before inspecting the original source,
                     // including when this result is a saved snapshot whose document has been closed.
@@ -1182,10 +1216,16 @@ pub(super) fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                             lantern_photo_color::ColorMode::Rgb | lantern_photo_color::ColorMode::Grayscale | lantern_photo_color::ColorMode::Cmyk
                         ) || doc.mode == lantern_photo_color::ColorMode::Multichannel
                         {
-                            return Err(EngineError::Other("Save and Close cannot preserve this TIFF color mode".into()));
+                            return Err(EngineError::message(
+                                "error.core.batch_run.save_and_close_cannot_preserve_this_tiff_color_mode",
+                                "Save and Close cannot preserve this TIFF color mode",
+                            ));
                         }
                         if !save.tiff_layers && super::save::tiff_would_write_layers(doc) {
-                            return Err(EngineError::Other("Save and Close would flatten TIFF layer data; keep tiffLayers enabled".into()));
+                            return Err(EngineError::message(
+                                "error.core.batch_run.save_and_close_would_flatten_tiff_layer_data_keep",
+                                "Save and Close would flatten TIFF layer data; keep tiffLayers enabled",
+                            ));
                         }
                     }
                     Ok(())
@@ -1367,7 +1407,10 @@ fn batch_open_documents(
         let result = (|| -> std::result::Result<(), FileFailure> {
             // A rejected destination cannot edit the next document either.
             if check_duplicates && let Some(paths) = &planned {
-                let out = paths.get(index).ok_or_else(|| EngineError::Other("batch output plan is incomplete".into()))?;
+                let out = paths.get(index).ok_or_else(|| EngineError::message(
+                    "error.batch_output_plan_is_incomplete",
+                    "batch output plan is incomplete",
+                ))?;
                 written.check(out).map_err(EngineError::Other)?;
             }
             let position = s.documents().iter().position(|state| state.doc.id.0 == *id).ok_or(EngineError::NoDocument)?;
@@ -1395,7 +1438,7 @@ fn batch_open_documents(
                 }
             }
             let Some(paths) = &planned else { return Ok(()) };
-            let out = paths.get(index).ok_or_else(|| EngineError::Other("batch output plan is incomplete".into()))?;
+            let out = paths.get(index).ok_or_else(|| EngineError::message("error.batch_output_plan_is_incomplete", "batch output plan is incomplete"))?;
             let doc = match saved {
                 Some(saved) if s.active().is_some_and(|state| state.doc.id == saved.id) => s.active().ok_or(EngineError::NoDocument)?.doc.clone(),
                 Some(saved) => saved,
@@ -1449,7 +1492,11 @@ fn charge_script_step(s: &mut Session) -> Result<()> {
     }
     let max = crate::automate_cmds::MAX_SCRIPT_STEPS;
     if s.recording.script_steps >= max {
-        return Err(EngineError::Other(format!("the script ran more than {max} steps in all (scripts calling scripts)")));
+        return Err(EngineError::message_with(
+            "error.core.batch_run.the_script_ran_more_than_max_steps_in_all",
+            "the script ran more than {max} steps in all (scripts calling scripts)",
+            [("max", max.to_string())],
+        ));
     }
     s.recording.script_steps += 1;
     Ok(())
@@ -1469,8 +1516,15 @@ fn mark_script_limit(s: &Session, result: &mut Value) {
 /// Check source structure once at the common pre-write seam, after Open authorization and ownership.
 fn preserve_source(path: &str) -> Result<()> {
     let bytes = read_file(path)?;
-    if lantern_photo_codecs::has_unretained_source_data(&bytes).map_err(|e| EngineError::Other(format!("cannot inspect source data: {e}")))? {
-        return Err(EngineError::Other("Save and Close cannot preserve additional source data; save to a separate output folder".into()));
+    if lantern_photo_codecs::has_unretained_source_data(&bytes).map_err(|e| EngineError::message_with(
+        "error.core.batch_run.cannot_inspect_source_data_e",
+        "cannot inspect source data: {e}",
+        [("e", e.to_string())],
+    ))? {
+        return Err(EngineError::message(
+            "error.core.batch_run.save_and_close_cannot_preserve_additional_source_data_save",
+            "Save and Close cannot preserve additional source data; save to a separate output folder",
+        ));
     }
     if lantern_photo_formats::detect(path, &bytes) == Some(lantern_photo_formats::Format::OpenExr) {
         preserve_exr(&bytes)?;
@@ -1480,7 +1534,11 @@ fn preserve_source(path: &str) -> Result<()> {
 
 /// Only a single flat, unprefixed RGB(A) source can be preserved by the EXR writer.
 fn preserve_exr(bytes: &[u8]) -> Result<()> {
-    let parts = lantern_photo_codecs::exr_info(bytes, &Default::default()).map_err(|e| EngineError::Other(format!("cannot inspect EXR source: {e}")))?;
+    let parts = lantern_photo_codecs::exr_info(bytes, &Default::default()).map_err(|e| EngineError::message_with(
+        "error.core.batch_run.cannot_inspect_exr_source_e",
+        "cannot inspect EXR source: {e}",
+        [("e", e.to_string())],
+    ))?;
     if parts.len() != 1
         || parts.first().is_none_or(|p| {
             p.data_window != (0, 0, p.width, p.height)
@@ -1492,8 +1550,9 @@ fn preserve_exr(bytes: &[u8]) -> Result<()> {
                 || ["R", "G", "B"].iter().any(|name| !p.channels.iter().any(|c| c.name == *name))
         })
     {
-        return Err(EngineError::Other(
-            "Save and Close cannot preserve this EXR's parts or channels, or its data/display windows; save to a separate output folder".into(),
+        return Err(EngineError::message(
+            "error.core.batch_run.save_and_close_cannot_preserve_this_exrs_parts_or",
+            "Save and Close cannot preserve this EXR's parts or channels, or its data/display windows; save to a separate output folder",
         ));
     }
     Ok(())

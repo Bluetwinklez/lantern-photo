@@ -42,7 +42,7 @@ fn mode_refusal(s: &Session, pat: &Pattern) -> Result<()> {
         (Some(_), None) => true,
         (None, _) => false,
     };
-    if pat.source_mode != Some(ColorMode::Indexed) || foreign_table { Err(EngineError::Other(INDEXED_REFUSAL.into())) } else { Ok(()) }
+    if pat.source_mode != Some(ColorMode::Indexed) || foreign_table { Err(EngineError::message("error.pattern_stamp_colour_mode", INDEXED_REFUSAL)) } else { Ok(()) }
 }
 
 /// [`mode_refusal`] for a press with the stroke's `p`, so the canvas can alert before the stroke

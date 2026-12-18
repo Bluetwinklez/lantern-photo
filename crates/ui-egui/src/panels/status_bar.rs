@@ -9,8 +9,46 @@ use lantern::ui::runtime::commands::CommandRef;
 use lantern::ui::runtime::env::{BodyMode, Env, Label, ShellEntry};
 use lantern::ui::shell::{ShellRegion, ShellWords};
 use lantern::ui::text::InvalidZoom;
+use lantern_photo_engine::EngineError;
 
 use super::{LanternPhotoApp, chrome_ui};
+
+/// Render a typed engine failure for the status line. Keep the original reply for callers
+/// outside the UI and for diagnostics whose details come from the OS or an importer.
+pub(crate) fn engine_error_text(error: &EngineError, reply: &str) -> String {
+    use crate::i18n::{current, fmt, tr, tr_id};
+    let lang = current();
+    let text = |template| tr_id(lang, error.code().as_str(), template);
+    match error {
+        EngineError::Reported(message) => message.render(text(message.template())),
+        EngineError::NoDocument => text("no active document").to_owned(),
+        EngineError::NoLayer(id) => fmt(text("no such layer {id}"), &[("id", &format!("{id:?}"))]),
+        EngineError::UnknownLayer { id, known } => fmt(text("no such layer {id}; {known}"), &[("id", &id.0.to_string()), ("known", known)]),
+        EngineError::UnknownCommand(id) => fmt(
+            text("unknown command `{id}`{hint}"),
+            &[("id", id), ("hint", &lantern_photo_engine::command_hints::unknown_command_hint(id))],
+        ),
+        EngineError::Disabled(id, reason) => crate::app::translated_refusal(reply).unwrap_or_else(|| {
+            fmt(text("command `{id}` is not available right now: {reason}"), &[("id", id), ("reason", tr(lang, reason))])
+        }),
+        EngineError::BadParams { cmd, msg } => crate::app::translated_refusal(reply).unwrap_or_else(|| {
+            fmt(text("invalid parameters for `{cmd}`: {message}"), &[("cmd", cmd), ("message", tr(lang, msg))])
+        }),
+        EngineError::QuickExportFormat { extension } => {
+            fmt(text("Quick Export does not support .{extension}. Use Export As."), &[("extension", extension)])
+        }
+        EngineError::SourceChanged { name } => {
+            fmt(text("“{name}” changed since it was checked; open it again to approve the new file"), &[("name", name)])
+        }
+        EngineError::Cancelled => text("cancelled").to_owned(),
+        EngineError::NotInstalled
+        | EngineError::InstallConflict { .. }
+        | EngineError::PsdApprovalRequired { .. }
+        | EngineError::PsdHardBudget { .. }
+        | EngineError::BatchLimit(_)
+        | EngineError::Other(_) => crate::app::refusal_status(reply),
+    }
+}
 
 // ----------------------------------------------------------------------------- status bar
 
@@ -255,3 +293,44 @@ pub(crate) fn document_window_status(app: &mut LanternPhotoApp, ui: &mut egui::U
 #[cfg(test)]
 #[path = "status_bar_zoom_alert_tests.rs"]
 mod zoom_alert_tests;
+
+#[cfg(test)]
+mod engine_error_tests {
+    use super::*;
+    use crate::i18n::{self, Lang};
+    use serde_json::json;
+
+    #[test]
+    fn engine_error_code_renders_translated_in_de() {
+        let de = i18n::fixture_lang("de", include_str!("../../locales/de/lantern-photo.tsv"));
+        assert_eq!(de.code(), "de");
+        let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), crate::Services::default());
+        app.background_jobs = false;
+        let command = "file.export.quickExport";
+        let params = json!({"path": "example.unsupported"});
+        app.session.execute("file.new", json!({"width": 2, "height": 2})).unwrap();
+        let error = app.session.execute(command, params.clone()).unwrap_err();
+        let diagnostic = "invalid parameters for `file.export.quickExport`: Quick Export does not support .unsupported. Use Export As.";
+        assert_eq!(error.code().as_str(), "error.quick_export_format");
+        assert_eq!(error.to_string(), diagnostic);
+        assert_eq!(i18n::with_language(Lang::EN, || engine_error_text(&error, diagnostic)), "Quick Export does not support .unsupported. Use Export As.");
+
+        let expected = "Der Schnellexport unterstützt .unsupported nicht. Verwenden Sie „Exportieren als“.";
+        i18n::with_language(de, || {
+            assert_eq!(app.run(command, params).unwrap_err(), diagnostic);
+            assert_eq!(app.ui.status, expected);
+            assert!(app.ui.status_error);
+
+            let report = EngineError::message("error.no_active_layer", "no active layer");
+            assert_eq!(engine_error_text(&report, "no active layer"), "Keine aktive Ebene");
+
+            let name = "Foreground {layer}";
+            let report = EngineError::message_with("error.layer_no_pixels", "layer \"{layer}\" has no pixels", [("layer", name.into())]);
+            assert_eq!(engine_error_text(&report, &report.to_string()), "„Foreground {layer}“ enthält keine Pixel.");
+        });
+        if i18n::catalogs_embedded() {
+            let embedded = Lang::from_code("de").expect("German catalog is embedded");
+            assert_eq!(i18n::with_language(embedded, || engine_error_text(&error, diagnostic)), expected);
+        }
+    }
+}

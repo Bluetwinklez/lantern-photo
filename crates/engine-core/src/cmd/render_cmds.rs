@@ -63,7 +63,11 @@ fn whole_numbers(m: &mut Map<String, Value>, keys: &[&str]) {
 }
 
 fn spec_from<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T> {
-    serde_json::from_value(Value::Object(m)).map_err(|e| EngineError::Other(format!("invalid parameters: {e}")))
+    serde_json::from_value(Value::Object(m)).map_err(|e| EngineError::message_with(
+        "error.core.render_cmds.invalid_parameters_e",
+        "invalid parameters: {e}",
+        [("e", e.to_string())],
+    ))
 }
 
 /// Accepts a 1-based number or a name (camelCase) for an enumerated option.
@@ -114,7 +118,7 @@ fn draw(s: &mut Session, label: &str, p: &Value, prims: Vec<Prim>, extra: Value)
             *active = Some(nid);
             (nid, true)
         } else {
-            (id.ok_or(EngineError::Other("no active layer".into()))?, false)
+            (id.ok_or(EngineError::message("error.no_active_layer", "no active layer"))?, false)
         };
         let selection = doc.selection.clone();
         let mut clip = doc.bounds();

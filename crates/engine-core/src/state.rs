@@ -296,12 +296,12 @@ impl ColorChannels {
         let mut bits = 0;
         for i in indices {
             if i >= count || i >= 64 {
-                return Err(EngineError::Other("colour channel index is out of range".into()));
+                return Err(EngineError::message("error.core.state.colour_channel_index_is_out_of_range", "colour channel index is out of range"));
             }
             bits |= 1u64.checked_shl(i as u32).unwrap_or(0);
         }
         if bits == 0 {
-            return Err(EngineError::Other("select at least one colour channel".into()));
+            return Err(EngineError::message("error.core.state.select_at_least_one_colour_channel", "select at least one colour channel"));
         }
         Ok(Self(bits))
     }

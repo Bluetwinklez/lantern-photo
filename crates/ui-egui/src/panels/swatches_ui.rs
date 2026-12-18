@@ -40,8 +40,7 @@ fn run(app: &mut LanternPhotoApp, cmd: &str, params: Value) -> Option<Value> {
         Ok(v) => Some(v),
         Err(e) => {
             if e != "cancelled" {
-                app.ui.status = e;
-                app.ui.status_error = true;
+                app.report_command_failure(&e);
             }
             None
         }

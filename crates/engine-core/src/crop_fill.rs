@@ -129,10 +129,17 @@ fn fill_layer(doc: &mut Document, id: Result<LayerId>, cov: &Coverage, own_pixel
     let canvas = doc.bounds();
     let (w, h) = (canvas.width(), canvas.height());
     if u64::from(w) * u64::from(h) > MAX_PIXELS {
-        return Err(EngineError::Other(format!("the {w} x {h} crop is too large for Content-Aware fill")));
+        return Err(EngineError::message_with(
+            "error.core.crop_fill.the_w_x_h_crop_is_too_large_for",
+            "the {w} x {h} crop is too large for Content-Aware fill",
+            [("w", w.to_string()), ("h", h.to_string())],
+        ));
     }
     let (w, h) = (w as usize, h as usize);
-    let len = w.checked_mul(h).ok_or_else(|| EngineError::Other("the crop is too large for Content-Aware fill".into()))?;
+    let len = w.checked_mul(h).ok_or_else(|| EngineError::message(
+        "error.core.crop_fill.the_crop_is_too_large_for_content_aware_fill",
+        "the crop is too large for Content-Aware fill",
+    ))?;
     if len == 0 {
         return Ok(false);
     }
@@ -153,12 +160,18 @@ fn fill_layer(doc: &mut Document, id: Result<LayerId>, cov: &Coverage, own_pixel
         return if own_pixels {
             Ok(false)
         } else {
-            Err(EngineError::Other("Content-Aware fill needs some of the image inside the crop to sample from".into()))
+            Err(EngineError::message(
+                "error.core.crop_fill.content_aware_fill_needs_some_of_the_image_inside",
+                "Content-Aware fill needs some of the image inside the crop to sample from",
+            ))
         };
     }
     // Resolve an absent target only after the no-fill/sample checks, preserving the legacy path.
     let id = id?;
-    let surf = doc.layer(id).and_then(|l| l.surface()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
+    let surf = doc.layer(id).and_then(|l| l.surface()).ok_or_else(|| EngineError::message(
+        "error.content_aware_fill_needs_a_pixel_layer",
+        "Content-Aware fill needs a pixel layer",
+    ))?;
     let n = surf.format().channels().max(1);
     let has_alpha = surf.format().alpha;
     let has_pixel = |x, y| !has_alpha || surf.sample_channel(x, y, n - 1) > 0.0;
@@ -225,7 +238,10 @@ fn fill_layer(doc: &mut Document, id: Result<LayerId>, cov: &Coverage, own_pixel
     } else {
         pieces.par_iter().enumerate().map(fill_piece).collect::<Result<_>>()?
     };
-    let surf = doc.layer_mut(id).and_then(|l| l.surface_mut()).ok_or_else(|| EngineError::Other("Content-Aware fill needs a pixel layer".into()))?;
+    let surf = doc.layer_mut(id).and_then(|l| l.surface_mut()).ok_or_else(|| EngineError::message(
+        "error.content_aware_fill_needs_a_pixel_layer",
+        "Content-Aware fill needs a pixel layer",
+    ))?;
     for (r, px) in filled {
         surf.write_region(r, &px);
     }
@@ -246,7 +262,10 @@ fn widened_sampling_bounds(piece: Rect, donors: Rect, canvas: Rect, channels: us
         .and_then(|pixels| pixels.checked_mul(channels))
         .and_then(|samples| samples.checked_mul(std::mem::size_of::<f32>()));
     if bytes.is_none_or(|bytes| bytes > MAX_WIDENED_SAMPLE_BYTES) {
-        return Err(EngineError::Other("the expanded Content-Aware crop sampling window is too large".into()));
+        return Err(EngineError::message(
+            "error.core.crop_fill.the_expanded_content_aware_crop_sampling_window_is_too",
+            "the expanded Content-Aware crop sampling window is too large",
+        ));
     }
     Ok(expanded)
 }
@@ -292,7 +311,10 @@ fn target_layer(doc: &Document, active: Option<LayerId>) -> Result<LayerId> {
     }
     active
         .filter(|id| doc.layer(*id).is_some_and(|l| matches!(l.content, lantern_photo_doc::LayerContent::Raster(_))))
-        .ok_or_else(|| EngineError::Other("Content-Aware crop fill needs a Background or an active pixel layer".into()))
+        .ok_or_else(|| EngineError::message(
+            "error.core.crop_fill.content_aware_crop_fill_needs_a_background_or_an",
+            "Content-Aware crop fill needs a Background or an active pixel layer",
+        ))
 }
 
 /// Numbers the 8-connected pieces of `UNLABELLED` pixels 1, 2, … and returns each one's bounds.
@@ -303,7 +325,10 @@ fn label_components(labels: &mut [u32], w: usize, h: usize) -> Result<Vec<Rect>>
         if labels.get(start) != Some(&UNLABELLED) {
             continue;
         }
-        let k = u32::try_from(pieces.len() + 1).ok().filter(|k| *k < UNLABELLED).ok_or_else(|| EngineError::Other("too many uncovered areas".into()))?;
+        let k = u32::try_from(pieces.len() + 1).ok().filter(|k| *k < UNLABELLED).ok_or_else(|| EngineError::message(
+            "error.core.crop_fill.too_many_uncovered_areas",
+            "too many uncovered areas",
+        ))?;
         let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0usize, 0usize);
         if let Some(l) = labels.get_mut(start) {
             *l = k;

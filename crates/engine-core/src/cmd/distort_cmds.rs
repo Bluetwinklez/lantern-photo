@@ -359,7 +359,11 @@ fn run_on_layer(
             }
             check_locks(l, group, moves && !colors)?;
             let LayerContent::Raster(surf) = &mut l.content else {
-                return Err(EngineError::Other(format!("{name} needs a pixel layer (rasterize it first)")));
+                return Err(EngineError::message_with(
+                    "error.core.distort_cmds.name_needs_a_pixel_layer_rasterize_it_first",
+                    "{name} needs a pixel layer (rasterize it first)",
+                    [("name", name.to_string())],
+                ));
             };
             let Some(out) = ctx.stage(0.0, 0.9, &name, |ctl| f(surf, selection.as_ref(), canvas, ctl))? else {
                 return Ok(None);

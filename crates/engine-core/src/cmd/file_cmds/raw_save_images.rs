@@ -261,7 +261,11 @@ fn publish(path: &str, bytes: &[u8]) -> Result<Option<String>> {
     match lantern_photo_format::write_noreplace(target, bytes) {
         Ok(()) => Ok(None),
         Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
-            Err(EngineError::Other(format!("{path} already exists; Save Images never replaces a file")))
+            Err(EngineError::message_with(
+                "error.core.raw_save_images.path_already_exists_save_images_never_replaces_a_file",
+                "{path} already exists; Save Images never replaces a file",
+                [("path", path.to_string())],
+            ))
         }
         Err(error) if error.published => Ok(Some(error.to_string())),
         Err(error) => Err(EngineError::Other(format!("{path}: {error}"))),
@@ -270,7 +274,11 @@ fn publish(path: &str, bytes: &[u8]) -> Result<Option<String>> {
 
 #[cfg(target_arch = "wasm32")]
 fn publish(path: &str, _bytes: &[u8]) -> Result<Option<String>> {
-    Err(EngineError::Other(format!("cannot write {path}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.raw_save_images.cannot_write_path_no_file_system_on_the_web",
+        "cannot write {path}: no file system on the web",
+        [("path", path.to_string())],
+    ))
 }
 
 /// Saves raw `input`, the `index`th of the save: its path and a note when it has one.

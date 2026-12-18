@@ -238,8 +238,7 @@ fn apply_commit(app: &mut LanternPhotoApp, commit: &CropCommit) -> bool {
             true
         }
         Err(error) => {
-            app.ui.status = error;
-            app.ui.status_error = true;
+            app.report_command_failure(&error);
             false
         }
     }

@@ -165,6 +165,7 @@ impl LanternPhotoApp {
             automation_input: false,
             programmatic_playback: false,
             run_depth: 0,
+            reported_command_error: None,
             paused_playbacks: Default::default(),
             type_layout: None,
             type_path_preview: None,

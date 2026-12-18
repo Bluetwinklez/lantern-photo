@@ -27,13 +27,20 @@ pub(super) fn resolve_path(s: &Session, name: Option<&str>) -> Result<Path> {
         }
     };
     if name == Some("layer") {
-        return layer_path().ok_or_else(|| EngineError::Other("active layer has no shape path or vector mask".into()));
+        return layer_path().ok_or_else(|| EngineError::message(
+            "error.active_layer_has_no_shape_path_or_vector_mask",
+            "active layer has no shape path or vector mask",
+        ));
     }
     if is_work(name) {
-        return d.doc.work_path.clone().or_else(layer_path).ok_or_else(|| EngineError::Other("no work path".into()));
+        return d.doc.work_path.clone().or_else(layer_path).ok_or_else(|| EngineError::message("error.no_work_path", "no work path"));
     }
     let n = name.unwrap_or_default();
-    d.doc.paths.iter().find(|p| p.name == n).map(|p| p.path.clone()).ok_or_else(|| EngineError::Other(format!("no path named \"{n}\"")))
+    d.doc.paths.iter().find(|p| p.name == n).map(|p| p.path.clone()).ok_or_else(|| EngineError::message_with(
+        "error.core.paths.no_path_named_n",
+        "no path named \"{n}\"",
+        [("n", n.to_string())],
+    ))
 }
 
 /// The path an edit targets, except a shape layer's (edit those with [`with_shape`], which
@@ -41,12 +48,19 @@ pub(super) fn resolve_path(s: &Session, name: Option<&str>) -> Result<Path> {
 pub fn path_mut<'a>(doc: &'a mut Document, name: &str, layer: Option<LayerId>) -> Result<&'a mut Path> {
     if let Some(id) = layer {
         let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-        return l.vector_mask.as_mut().map(|vm| &mut vm.path).ok_or_else(|| EngineError::Other("active layer has no shape path or vector mask".into()));
+        return l.vector_mask.as_mut().map(|vm| &mut vm.path).ok_or_else(|| EngineError::message(
+            "error.active_layer_has_no_shape_path_or_vector_mask",
+            "active layer has no shape path or vector mask",
+        ));
     }
     if is_work(Some(name)) {
-        return doc.work_path.as_mut().ok_or_else(|| EngineError::Other("no work path".into()));
+        return doc.work_path.as_mut().ok_or_else(|| EngineError::message("error.no_work_path", "no work path"));
     }
-    doc.paths.iter_mut().find(|q| q.name == name).map(|q| &mut q.path).ok_or_else(|| EngineError::Other(format!("no path named \"{name}\"")))
+    doc.paths.iter_mut().find(|q| q.name == name).map(|q| &mut q.path).ok_or_else(|| EngineError::message_with(
+        "error.core.paths.no_path_named_name",
+        "no path named \"{name}\"",
+        [("name", name.to_string())],
+    ))
 }
 
 pub(super) fn paths_list(s: &Session) -> Result<Value> {
@@ -163,13 +177,13 @@ pub(super) fn path_delete(s: &mut Session, p: &Value) -> Result<Value> {
     let symmetry = crate::symmetry_cmds::symmetry_before_path_delete(s, source);
     s.edit("Delete Path", |doc, _| {
         if is_work(name.as_deref()) {
-            return doc.work_path.take().map(|_| ()).ok_or_else(|| EngineError::Other("no work path".into()));
+            return doc.work_path.take().map(|_| ()).ok_or_else(|| EngineError::message("error.no_work_path", "no work path"));
         }
         let n = name.clone().unwrap_or_default();
         let before = doc.paths.len();
         doc.paths.retain(|q| q.name != n);
         if doc.paths.len() == before {
-            return Err(EngineError::Other(format!("no path named \"{n}\"")));
+            return Err(EngineError::message_with("error.core.paths.no_path_named_n", "no path named \"{n}\"", [("n", n.to_string())]));
         }
         if doc.clipping_path.as_ref().is_some_and(|c| c.name == n) {
             doc.clipping_path = None;
@@ -192,7 +206,11 @@ pub(super) fn clipping_path_set(s: &mut Session, p: &Value) -> Result<Value> {
     };
     s.edit("Clipping Path", |doc, _| {
         if !doc.paths.iter().any(|path| path.name == name) {
-            return Err(EngineError::Other(format!("no saved path named \"{name}\"")));
+            return Err(EngineError::message_with(
+                "error.core.paths.no_saved_path_named_name",
+                "no saved path named \"{name}\"",
+                [("name", name.to_string())],
+            ));
         }
         doc.clipping_path = Some(ClippingPath { name: name.clone(), flatness });
         Ok(())
@@ -202,7 +220,7 @@ pub(super) fn clipping_path_set(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub(super) fn clipping_path_clear(s: &mut Session, _p: &Value) -> Result<Value> {
     s.edit("Clear Clipping Path", |doc, _| {
-        doc.clipping_path.take().ok_or_else(|| EngineError::Other("no clipping path".into()))?;
+        doc.clipping_path.take().ok_or_else(|| EngineError::message("error.core.paths.no_clipping_path", "no clipping path"))?;
         Ok(())
     })?;
     Ok(Value::Null)
@@ -215,11 +233,17 @@ fn transform_target(s: &Session, name: &str, layer: Option<LayerId>, vector_mask
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     if vector_mask {
-        return l.vector_mask.as_ref().map(|v| v.path.clone()).ok_or_else(|| EngineError::Other("target layer has no vector mask".into()));
+        return l.vector_mask.as_ref().map(|v| v.path.clone()).ok_or_else(|| EngineError::message(
+            "error.core.paths.target_layer_has_no_vector_mask",
+            "target layer has no vector mask",
+        ));
     }
     match &l.content {
         LayerContent::Shape(sh) => Ok(sh.path.clone()),
-        _ => l.vector_mask.as_ref().map(|v| v.path.clone()).ok_or_else(|| EngineError::Other("target layer has no shape path or vector mask".into())),
+        _ => l.vector_mask.as_ref().map(|v| v.path.clone()).ok_or_else(|| EngineError::message(
+            "error.core.paths.target_layer_has_no_shape_path_or_vector_mask",
+            "target layer has no shape path or vector mask",
+        )),
     }
 }
 
@@ -261,7 +285,10 @@ fn point_through(map: &PathMap, p: Point) -> Result<Point> {
             Point::new(x, y)
         }
     };
-    (q.x.is_finite() && q.y.is_finite()).then_some(q).ok_or_else(|| EngineError::Other("the distortion sends part of the path out of bounds".into()))
+    (q.x.is_finite() && q.y.is_finite()).then_some(q).ok_or_else(|| EngineError::message(
+        "error.the_distortion_sends_part_of_the_path_out_of",
+        "the distortion sends part of the path out of bounds",
+    ))
 }
 
 /// The anchors `path.transform` moves on their own (Free Transform Points, #13209), named as
@@ -320,7 +347,11 @@ fn map_selected_points(path: &Path, anchors: &[[usize; 2]], map: &PathMap) -> Re
     for &[s, k] in anchors {
         // The indices were checked against the same path before anything was edited.
         let Some(node) = out.subpaths.get_mut(s).and_then(|sp| sp.knots.get_mut(k)) else {
-            return Err(EngineError::Other(format!("no anchor [{s}, {k}] on this path")));
+            return Err(EngineError::message_with(
+                "error.core.paths.no_anchor_s_k_on_this_path",
+                "no anchor [{s}, {k}] on this path",
+                [("s", s.to_string()), ("k", k.to_string())],
+            ));
         };
         let (anchor, handle_in, handle_out) = (point_through(map, node.anchor)?, point_through(map, node.in_ctrl)?, point_through(map, node.out_ctrl)?);
         node.anchor = anchor;
@@ -482,11 +513,15 @@ pub(super) fn path_rename(s: &mut Session, p: &Value) -> Result<Value> {
     }
     s.edit(if is_work(name.as_deref()) { "Save Path" } else { "Rename Path" }, |doc, _| {
         if doc.paths.iter().any(|q| q.name == to) {
-            return Err(EngineError::Other(format!("a path named \"{to}\" already exists")));
+            return Err(EngineError::message_with(
+                "error.core.paths.a_path_named_to_already_exists",
+                "a path named \"{to}\" already exists",
+                [("to", to.to_string())],
+            ));
         }
         if is_work(name.as_deref()) {
             // Photoshop: saving the work path turns it into a named path.
-            let path = doc.work_path.take().ok_or_else(|| EngineError::Other("no work path".into()))?;
+            let path = doc.work_path.take().ok_or_else(|| EngineError::message("error.no_work_path", "no work path"))?;
             let symmetry = follows.then(|| {
                 crate::symmetry_cmds::deactivate(doc);
                 lantern_photo_doc::PathSymmetry { preset: None, active: true }
@@ -495,7 +530,11 @@ pub(super) fn path_rename(s: &mut Session, p: &Value) -> Result<Value> {
             return Ok(());
         }
         let n = name.clone().unwrap_or_default();
-        let q = doc.paths.iter_mut().find(|q| q.name == n).ok_or_else(|| EngineError::Other(format!("no path named \"{n}\"")))?;
+        let q = doc.paths.iter_mut().find(|q| q.name == n).ok_or_else(|| EngineError::message_with(
+            "error.core.paths.no_path_named_n",
+            "no path named \"{n}\"",
+            [("n", n.to_string())],
+        ))?;
         q.name = to.clone();
         if let Some(c) = doc.clipping_path.as_mut()
             && c.name == n
@@ -568,7 +607,7 @@ pub(super) fn select_to_work_path(s: &mut Session, p: &Value) -> Result<Value> {
     let tol = f64p(p, "tolerance").unwrap_or(2.0).clamp(0.5, 10.0);
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let area = d.doc.bounds();
-    let sel_surface = d.doc.selection.as_ref().ok_or_else(|| EngineError::Other("no selection".into()))?;
+    let sel_surface = d.doc.selection.as_ref().ok_or_else(|| EngineError::message("error.no_selection", "no selection"))?;
     let mask = sel::mask_from_surface(Some(sel_surface), area);
     let path = vector::trace::trace_mask(&mask, area, 0.0, tol);
     let knots: usize = path.subpaths.iter().map(|s| s.knots.len()).sum();
@@ -618,7 +657,7 @@ pub(super) fn path_fill(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(EngineError::Other(format!("Could not complete your request because the layer \"{}\" is locked", l.name)));
         }
         let lock = locks.transparency;
-        let surf = l.surface_mut().ok_or_else(|| EngineError::Other("Fill Path needs a pixel layer".into()))?;
+        let surf = l.surface_mut().ok_or_else(|| EngineError::message("error.core.paths.fill_path_needs_a_pixel_layer", "Fill Path needs a pixel layer"))?;
         paint_coverage(surf, area, &cov, src, opacity, mode, lock);
         Ok(())
     })?;
@@ -783,7 +822,10 @@ pub(super) fn path_stroke(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(EngineError::Other(format!("Could not complete your request because the layer \"{}\" is locked", l.name)));
         }
         let lock = locks.transparency;
-        let surf = l.surface_mut().ok_or_else(|| EngineError::Other("Stroke Path needs a pixel layer".into()))?;
+        let surf = l.surface_mut().ok_or_else(|| EngineError::message(
+            "error.core.paths.stroke_path_needs_a_pixel_layer",
+            "Stroke Path needs a pixel layer",
+        ))?;
         let mut brush = brush.clone();
         if brush.erase && (lock || channels) {
             // Locked transparency (e.g. the Background): the Eraser paints the background colour (#76).

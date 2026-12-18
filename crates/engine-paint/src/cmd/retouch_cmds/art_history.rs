@@ -264,9 +264,9 @@ fn source_surface(s: &Session, id: Option<lantern_photo_doc::LayerId>, p: &Value
             Err(SourceRefusal::CanvasSize { .. }) => {
                 // A lone 16-bit Background outranks the canvas-size alert (#18504).
                 if sixteen_bit_background_only(&st.doc) && source_mode(st, p) == Some(st.doc.mode) {
-                    return Err(EngineError::Other(
-                        "Could not use the art history brush because it does not work with 16 bit per channel images (convert image to 8 bit per channel to edit)."
-                            .into(),
+                    return Err(EngineError::message(
+                        "error.paint.art_history.could_not_use_the_art_history_brush_because_it",
+                        "Could not use the art history brush because it does not work with 16 bit per channel images (convert image to 8 bit per channel to edit).",
                     ));
                 }
                 return Err(EngineError::Other(CANVAS_SIZE.into()));
@@ -299,7 +299,11 @@ fn refuse_format(doc: &lantern_photo_doc::Document, source: &lantern_photo_doc::
             SampleType::U16 => "the pixel data for this layer is not directly editable.",
         }
     };
-    Err(EngineError::Other(format!("Could not use the art history brush because {why}")))
+    Err(EngineError::message_with(
+        "error.paint.art_history.could_not_use_the_art_history_brush_because_why",
+        "Could not use the art history brush because {why}",
+        [("why", why.to_string())],
+    ))
 }
 
 /// Run `paint.artHistoryBrush`.

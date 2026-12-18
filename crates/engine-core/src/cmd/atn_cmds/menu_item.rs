@@ -86,5 +86,9 @@ pub(super) fn run(s: &mut Session, p: &Value) -> Result<Value> {
     if !menu_item_needs_settings(id) {
         return s.execute(id, json!({}));
     }
-    Err(EngineError::Other(format!("interactive-required: `{id}` needs its menu item dialog; no recorded settings were supplied")))
+    Err(EngineError::message_with(
+        "error.core.menu_item.interactive_required_id_needs_its_menu_item_dialog_no",
+        "interactive-required: `{id}` needs its menu item dialog; no recorded settings were supplied",
+        [("id", id.to_string())],
+    ))
 }

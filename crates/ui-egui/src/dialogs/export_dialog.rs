@@ -994,8 +994,7 @@ fn store_preset(app: &mut LanternPhotoApp, source: PixelSize, event: NamedPreset
         _ => return,
     };
     if let Err(error) = app.run(id, params) {
-        app.ui.status = error;
-        app.ui.status_error = true;
+        app.report_command_failure(&error);
     }
 }
 

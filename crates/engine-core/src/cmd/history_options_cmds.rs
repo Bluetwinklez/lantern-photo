@@ -146,7 +146,7 @@ pub(crate) fn delete_state(s: &mut Session, i: usize, current: usize) -> Result<
     }
     // A background job is computing from the current state: it must not move under it.
     if s.active_job().is_some() {
-        return Err(EngineError::Other("the history can't step back right now".into()));
+        return Err(EngineError::message("error.the_history_cant_step_back_right_now", "the history can't step back right now"));
     }
     let keep_visibility = !s.visibility_undoable();
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
@@ -157,7 +157,7 @@ pub(crate) fn delete_state(s: &mut Session, i: usize, current: usize) -> Result<
             None => st.history.remove(i),
         };
         if !removed {
-            return Err(EngineError::Other(format!("state {i} is not held")));
+            return Err(EngineError::message_with("error.core.history_options_cmds.state_i_is_not_held", "state {i} is not held", [("i", i.to_string())]));
         }
         // The document is unchanged: a view-only change that keeps a clean document clean.
         st.bump_view_revision(!st.is_dirty());
@@ -165,7 +165,10 @@ pub(crate) fn delete_state(s: &mut Session, i: usize, current: usize) -> Result<
     }
     // The step that made the current state: the layers whose visibility it changed get it back.
     let changed = st.history.current_visibility().to_vec();
-    let (mut d, layers) = st.history.drop_current().ok_or_else(|| EngineError::Other("the history can't step back right now".into()))?;
+    let (mut d, layers) = st.history.drop_current().ok_or_else(|| EngineError::message(
+        "error.the_history_cant_step_back_right_now",
+        "the history can't step back right now",
+    ))?;
     // As Undo does: Save As changes file identity outside history.
     if d.name != st.doc.name {
         std::sync::Arc::make_mut(&mut d).name.clone_from(&st.doc.name);

@@ -128,7 +128,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             let found = ctx
                 .stage(0.1, 0.6, "Finding subject", |ctl| with_doc_sampler(doc, Some(id), sample_all, |smp, doc| find_subject(doc, id, smp, area, canvas, backend.as_deref(), ctl)))
                 .map_err(|_| EngineError::Cancelled)?;
-            let (region, exact) = found.ok_or_else(|| EngineError::Other("no subject found".into()))?;
+            let (region, exact) = found.ok_or_else(|| EngineError::message("error.core.cutout_cmds.no_subject_found", "no subject found"))?;
             let mut surface = matting::region_surface(&region);
             if ctx.cancelled() {
                 return Err(EngineError::Cancelled);

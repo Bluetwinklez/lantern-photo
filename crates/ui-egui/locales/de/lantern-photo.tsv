@@ -1,0 +1,69 @@
+# Engine errors owned by Lantern Photo.
+@id	error.a_colour_channel_edit_cannot_change_the_pixel_format	Beim Bearbeiten eines Farbkanals kann das Pixelformat nicht geändert werden.
+@id	error.a_document_must_keep_at_least_one_layer	Ein Dokument muss mindestens eine Ebene behalten.
+@id	error.active_layer_has_no_shape_path_or_vector_mask	Die aktive Ebene hat weder einen Formpfad noch eine Vektormaske.
+@id	error.allocation	Nicht genug Arbeitsspeicher für diesen Vorgang ({detail}). Das Dokument wurde nicht geändert.
+@id	error.bad_params	Ungültige Parameter für `{cmd}`: {message}
+@id	error.batch_output_plan_is_incomplete	Der Ausgabeplan für die Stapelverarbeitung ist unvollständig.
+@id	error.cancelled	Abgebrochen
+@id	error.colour_channel_edit_exceeds_the_materialization_limit	Für die Bearbeitung des Farbkanals müssten zu viele Pixel geladen werden.
+@id	error.combine_shapes_needs_two_or_more_shape_layers	Zum Kombinieren sind mindestens zwei Formebenen erforderlich.
+@id	error.command_disabled	Der Befehl `{id}` ist derzeit nicht verfügbar: {reason}
+@id	error.content_aware_fill_needs_a_pixel_layer	Inhaltsbasiertes Füllen erfordert eine Pixelebene.
+@id	error.could_not_copy_the_selected_area_is_empty	Kopieren fehlgeschlagen. Der ausgewählte Bereich ist leer.
+@id	error.fill_is_unavailable	Füllen ist nicht verfügbar.
+@id	error.invalid_colour_component	Ungültige Farbkomponente
+@id	error.layer_has_no_mask	Die Ebene hat keine Maske.
+@id	error.layer_has_no_vector_mask	Die Ebene hat keine Vektormaske.
+@id	error.layer_no_mask	Die Ebene „{layer}“ hat keine Maske.
+@id	error.layer_no_pixels	„{layer}“ enthält keine Pixel.
+@id	error.layer_no_vector_mask	Die Ebene „{layer}“ hat keine Vektormaske.
+@id	error.layer_not_shape	Die Ebene mit der ID {id} ist keine Formebene.
+@id	error.layer_not_smart_object	Die Ebene mit der ID {id} ist kein Smartobjekt.
+@id	error.layer_not_type	Die Ebene mit der ID {id} ist keine Textebene.
+@id	error.merge_layers_needs_two_or_more_layers	Zum Zusammenfügen sind mindestens zwei Ebenen erforderlich.
+@id	error.missing_position	Der Parameter `position` fehlt.
+@id	error.no_active_layer	Keine aktive Ebene
+@id	error.no_active_painting_symmetry	Keine Malsymmetrie aktiv
+@id	error.no_alpha_channel_index	Alphakanal {i} ist nicht vorhanden. Das Dokument enthält {count} Alphakanäle.
+@id	error.no_colour_channel_is_targeted	Kein Farbkanal als Ziel ausgewählt
+@id	error.no_document	Kein aktives Dokument
+@id	error.no_document_open	Kein Dokument geöffnet
+@id	error.no_layer_id	Keine Ebene mit der ID {id}
+@id	error.no_layer_selected	Keine Ebene ausgewählt
+@id	error.no_selection	Keine Auswahl vorhanden
+@id	error.no_such_guide	Die Hilfslinie ist nicht vorhanden.
+@id	error.no_work_path	Kein Arbeitspfad vorhanden
+@id	error.none_of_the_selected_layers_can_take_this_layer	Der Ebenenstil lässt sich auf keiner der ausgewählten Ebenen so ändern.
+@id	error.not_a_pixel_layer	Die Ebene ist keine Pixelebene.
+@id	error.not_a_type_layer	Die Ebene ist keine Textebene.
+@id	error.not_enough_memory_to_find_profile_adjustment_layers	Der Arbeitsspeicher reicht nicht aus, um Einstellungsebenen für das Profil zu ermitteln.
+@id	error.not_enough_memory_to_prepare_placed_layers_for_profile	Der Arbeitsspeicher reicht nicht aus, um platzierte Ebenen für die Profilkonvertierung vorzubereiten.
+@id	error.not_in_quick_mask_mode	Der Maskierungsmodus ist nicht aktiv.
+@id	error.nothing_to_transform	Es gibt nichts zu transformieren.
+@id	error.open_as_format	„{name}“ konnte nicht als {format} geöffnet werden: {detail}
+@id	error.open_source_changed	„{name}“ wurde seit der Prüfung geändert. Öffnen Sie die Datei erneut, um die neue Datei zu bestätigen.
+@id	error.quick_export_format	Der Schnellexport unterstützt .{extension} nicht. Verwenden Sie „Exportieren als“.
+@id	error.select_a_type_layer	Wählen Sie eine Textebene aus.
+@id	error.the_active_layer_has_no_pixels	Die aktive Ebene enthält keine Pixel.
+@id	error.the_canvas_is_too_large_to_sample_for_a	Die Arbeitsfläche ist zu groß, um daraus eine Auswahl zu ermitteln.
+@id	error.the_clipboard_is_empty	Die Zwischenablage ist leer.
+@id	error.the_distortion_sends_part_of_the_path_out_of	Durch die Verzerrung gerät ein Teil des Pfads außerhalb des zulässigen Bereichs.
+@id	error.the_document_has_no_background_layer	Das Dokument hat keine Hintergrundebene.
+@id	error.the_faded_layer_or_channel_no_longer_exists	Die Ebene oder der Kanal für die Abschwächung ist nicht mehr vorhanden.
+@id	error.the_history_cant_step_back_right_now	Im Protokoll kann derzeit nicht zurückgegangen werden.
+@id	error.the_history_cant_step_right_now	Im Protokoll kann derzeit nicht navigiert werden.
+@id	error.the_last_transform_cant_be_repeated	Die letzte Transformation lässt sich nicht wiederholen.
+@id	error.the_layer_has_no_mask	Die Ebene hat keine Maske.
+@id	error.the_layer_has_no_pixels_to_move	Die Ebene enthält keine Pixel, die verschoben werden können.
+@id	error.the_path_cannot_be_mapped_into_the_type_layer	Der Pfad lässt sich nicht auf die Textebene abbilden.
+@id	error.the_sample_point_is_outside_the_canvas	Der Messpunkt liegt außerhalb der Arbeitsfläche.
+@id	error.the_selected_layers_are_all_hidden	Alle ausgewählten Ebenen sind ausgeblendet.
+@id	error.the_selection_is_empty	Die Auswahl ist leer.
+@id	error.the_symmetry_would_leave_the_coordinate_limits	Die Symmetrie würde die Koordinatengrenzen überschreiten.
+@id	error.the_target_did_not_exist_as_pixels_a_mask	Das Ziel war in diesem Protokollzustand weder als Pixel noch als Maske oder Kanal vorhanden.
+@id	error.the_type_layer_is_not_on_a_path	Die Textebene befindet sich auf keinem Pfad.
+@id	error.the_type_layers_transform_cannot_be_inverted	Die Transformation der Textebene lässt sich nicht umkehren.
+@id	error.unknown_command	Unbekannter Befehl `{id}`{hint}
+@id	error.unknown_layer	Keine Ebene mit der ID {id}; {known}
+@id	error.unsupported_tone_adjustment	Diese Tonwertkorrektur wird nicht unterstützt.

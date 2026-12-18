@@ -69,8 +69,7 @@ fn run(app: &mut LanternPhotoApp, id: &str, p: Value) -> Option<Value> {
     match app.run(id, p) {
         Ok(v) => Some(v),
         Err(e) => {
-            app.ui.status = e;
-            app.ui.status_error = true;
+            app.report_command_failure(&e);
             None
         }
     }

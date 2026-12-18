@@ -9,7 +9,8 @@
 //! The catalogs live in [Bluetwinklez/lantern-i18n](https://github.com/Bluetwinklez/lantern-i18n)
 //! (`locales/<code>/common.tsv`, shared by the Lantern apps, and `lantern-photo.tsv`), not in this
 //! repository. `build.rs` embeds them from `LANTERN_I18N_DIR` (CI and releases check out the commit
-//! in `lantern-i18n.rev`). App-owned English rows in `locales/en/lantern-photo.tsv` are also embedded.
+//! in `lantern-i18n.rev`). App-owned rows in `locales/<code>/lantern-photo.tsv` are included with
+//! the corresponding catalog.
 //! Without the external catalogs the build is English only. Lookup, fallback (Lantern Photo's rows
 //! over shared ones), plural forms (CLDR) and language names are the `lantern-i18n` crate's
 //! (lantern-libs). Which languages are offered, how the system locale picks one, reading direction

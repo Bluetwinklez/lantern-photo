@@ -134,8 +134,7 @@ pub(crate) fn commit(app: &mut LanternPhotoApp) {
     }
     let p = params(app, &place);
     if let Err(e) = app.run("paint.contentAwareMove", p) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

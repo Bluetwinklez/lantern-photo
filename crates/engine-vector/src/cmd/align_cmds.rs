@@ -129,7 +129,7 @@ fn auto_align(s: &mut Session, p: &Value) -> Result<Value> {
     if !matches!(registration, "auto" | "features" | "intensity") {
         return Err(bad(cmd, "`registration` must be auto|features|intensity"));
     }
-    let no_detail = || EngineError::Other(NO_DETAIL.into());
+    let no_detail = || EngineError::message("error.auto_align_detail_missing", NO_DETAIL);
     // Features first (a panorama); layers that nearly coincide (a focus or exposure bracket) have
     // nothing to match, and register by intensity instead.
     let by_features = (registration != "intensity").then(|| register(&images, layout, Some(ref_idx), geometric, focal35)).flatten();
@@ -152,7 +152,10 @@ fn auto_align(s: &mut Session, p: &Value) -> Result<Value> {
     let moves: Vec<usize> = (0..ids.len()).filter(|&i| al.placements[i].is_some() && (i != ref_idx || !planar)).collect();
     let failed: Vec<u64> = (0..ids.len()).filter(|&i| al.placements[i].is_none()).map(|i| ids[i].0).collect();
     if moves.is_empty() {
-        return Err(EngineError::Other("Auto-Align couldn't find enough matching detail between the layers".into()));
+        return Err(EngineError::message(
+            "error.vector.align_cmds.auto_align_couldnt_find_enough_matching_detail_between_the",
+            "Auto-Align couldn't find enough matching detail between the layers",
+        ));
     }
     // Onto a Background chosen automatically, a layer held only by its position lock moves too (#14199); an explicit
     // `reference` that would move a locked layer is still refused (CodeRabbit on #16073).
@@ -163,7 +166,10 @@ fn auto_align(s: &mut Session, p: &Value) -> Result<Value> {
     let mut warped: Vec<(LayerId, Surface, Option<Surface>)> = moves
         .iter()
         .map(|&i| {
-            let pl = al.placements[i].as_ref().ok_or_else(|| EngineError::Other("Auto-Align lost a layer's placement".into()))?;
+            let pl = al.placements[i].as_ref().ok_or_else(|| EngineError::message(
+                "error.vector.align_cmds.auto_align_lost_a_layers_placement",
+                "Auto-Align lost a layer's placement",
+            ))?;
             let l = doc.layer(ids[i]).ok_or(EngineError::NoLayer(ids[i]))?;
             let surf = l.surface().ok_or(EngineError::NoLayer(ids[i]))?;
             let b = surf.content_bounds();
@@ -289,7 +295,7 @@ const BLEND_BUFFERS: &str = "Auto-Blend Layers";
 fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "edit.autoBlendLayers";
     if has_type_or_smart_object(s) {
-        return Err(EngineError::Other(BLEND_UNAVAILABLE.into()));
+        return Err(EngineError::message("error.auto_blend_unavailable", BLEND_UNAVAILABLE));
     }
     let ids = selected_pixel_layers(s);
     if ids.len() < 2 {
@@ -321,7 +327,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let doc: std::sync::Arc<Document> = st.doc.clone();
     // Its merged layer stamps the visible selected layers: refuse before the blend changes anything.
     if fill_transparent && !ids.iter().any(|id| doc.layer(*id).is_some_and(|l| l.visible)) {
-        return Err(EngineError::Other("the selected layers are all hidden".into()));
+        return Err(EngineError::message("error.the_selected_layers_are_all_hidden", "the selected layers are all hidden"));
     }
     let mut union = Rect::EMPTY;
     let mut content_px = 0u64;
@@ -342,7 +348,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let fits = px_of(&union).saturating_mul(per_px) <= MAX_BLEND_BYTES && px_of(&union) <= content_px.max(px_of(&canvas)).saturating_mul(2);
     let area = if fits { union } else { union.intersect(&canvas) };
     if area.is_empty() {
-        return Err(EngineError::Other("the selected layers are empty".into()));
+        return Err(EngineError::message("error.vector.align_cmds.the_selected_layers_are_empty", "the selected layers are empty"));
     }
     // The fallback (the canvas) can still be past the budget: a huge canvas, or sparse layers
     // whose content bounds fill it. Refuse before any layer is expanded into dense buffers.
@@ -372,7 +378,7 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
             av[i] = c[3];
         }
         if fmt.is_some_and(|g: lantern_photo_color::PixelFormat| g != f) {
-            return Err(EngineError::Other("the layers have different pixel formats".into()));
+            return Err(EngineError::message("error.vector.align_cmds.the_layers_have_different_pixel_formats", "the layers have different pixel formats"));
         }
         fmt = Some(f);
         imgs.push(px);
@@ -425,7 +431,10 @@ fn auto_blend(s: &mut Session, p: &Value) -> Result<Value> {
         }
         out
     });
-    let top = *ids.last().ok_or_else(|| EngineError::Other("Auto-Blend needs two or more layers".into()))?;
+    let top = *ids.last().ok_or_else(|| EngineError::message(
+        "error.vector.align_cmds.auto_blend_needs_two_or_more_layers",
+        "Auto-Blend needs two or more layers",
+    ))?;
     let label = "Auto-Blend Layers";
     // The Background can't have a mask. In a two-layer panorama Photoshop leaves it the
     // Background, unmasked under the other layer (#14214); otherwise (not measured yet) it
@@ -516,7 +525,10 @@ fn fill_transparent_areas(s: &mut Session, ids: &[LayerId]) -> Result<LayerId> {
     let layers: Vec<u64> = ids.iter().map(|id| id.0).collect();
     s.execute("layer.select", json!({"layers": layers}))?;
     let stamped = s.execute("layer.stampDown", json!({}))?;
-    let merged = stamped.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| EngineError::Other("Stamp Layers made no layer".into()))?;
+    let merged = stamped.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| EngineError::message(
+        "error.vector.align_cmds.stamp_layers_made_no_layer",
+        "Stamp Layers made no layer",
+    ))?;
     s.edit("Trim", |_, _| Ok(()))?;
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let bounds = st.doc.bounds();

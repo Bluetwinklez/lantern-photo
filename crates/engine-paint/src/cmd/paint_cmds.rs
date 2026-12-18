@@ -73,7 +73,7 @@ fn bucket(s: &mut Session, p: &Value) -> Result<Value> {
     let all = b(p, "sampleAllLayers", false) && crate::channel_cmds::target_of(p) == crate::channel_cmds::Target::Pixels;
     // Before the region, the target and the document copy: a Bitmap click changes nothing.
     if s.active().is_some_and(|d| d.doc.mode == lantern_photo_color::ColorMode::Bitmap) {
-        return Err(EngineError::Other(BITMAP_REFUSAL.into()));
+        return Err(EngineError::message("error.paint_bucket_bitmap", BITMAP_REFUSAL));
     }
     // Other visible layers can define the region, but the fill still writes only to the target.
     let region = if all {

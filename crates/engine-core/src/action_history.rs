@@ -278,18 +278,27 @@ impl ActionHistoryContinuation {
     /// Resume before the dialog's edit; intervening edits must never join the original play.
     pub fn resume(&self, s: &mut Session) -> Result<()> {
         if s.action_history.is_some() || s.active().map(|st| st.doc.id) != self.active {
-            return Err(EngineError::Other("the paused action's document is no longer current".into()));
+            return Err(EngineError::message(
+                "error.core.action_history.the_paused_actions_document_is_no_longer_current",
+                "the paused action's document is no longer current",
+            ));
         }
         for before in &self.documents {
             let Some(st) = s.docs.iter().find(|st| st.doc.id == before.id) else {
-                return Err(EngineError::Other("a paused action's document was closed".into()));
+                return Err(EngineError::message(
+                    "error.core.action_history.a_paused_actions_document_was_closed",
+                    "a paused action's document was closed",
+                ));
             };
             if !Arc::ptr_eq(&st.doc, &before.doc) || HistoryBinding::of(&st.history) != before.history || st.source_snapshot != before.source_snapshot {
-                return Err(EngineError::Other("the paused action's document or history changed".into()));
+                return Err(EngineError::message(
+                    "error.core.action_history.the_paused_actions_document_or_history_changed",
+                    "the paused action's document or history changed",
+                ));
             }
         }
         if self.resumed.swap(true, Ordering::SeqCst) {
-            return Err(EngineError::Other("the paused action was already resumed".into()));
+            return Err(EngineError::message("error.core.action_history.the_paused_action_was_already_resumed", "the paused action was already resumed"));
         }
         if let Some(group) = &self.group {
             for before in &group.before {
@@ -307,7 +316,10 @@ impl ActionHistoryContinuation {
     /// Only the scope resumed from this continuation may be taken; a parent remains untouched.
     pub fn suspend_after_edit(&self, s: &mut Session) -> Result<Self> {
         if s.recording.playing != 0 || s.active().map(|st| st.doc.id) != self.active {
-            return Err(EngineError::Other("the dialog's action scope is no longer current".into()));
+            return Err(EngineError::message(
+                "error.core.action_history.the_dialogs_action_scope_is_no_longer_current",
+                "the dialog's action scope is no longer current",
+            ));
         }
         let active = self.documents.iter().find(|doc| Some(doc.id) == self.active);
         let at_dialog_boundary = |before: &BeforeDocument| active.is_some_and(|doc| before.id == doc.id && Arc::ptr_eq(&before.doc, &doc.doc));
@@ -328,7 +340,10 @@ impl ActionHistoryContinuation {
             _ => false,
         };
         if !owned {
-            return Err(EngineError::Other("the dialog no longer owns the active action scope".into()));
+            return Err(EngineError::message(
+                "error.core.action_history.the_dialog_no_longer_owns_the_active_action_scope",
+                "the dialog no longer owns the active action scope",
+            ));
         }
         Ok(Self::capture(s))
     }

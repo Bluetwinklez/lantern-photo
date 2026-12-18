@@ -288,7 +288,11 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
     }
     crate::filters_ext::resolve_shape_path(s, id, &mut prepared)?;
     let p = &prepared;
-    let mut fp = params_for(id, p).ok_or_else(|| EngineError::Other(format!("unknown filter {id}")))?;
+    let mut fp = params_for(id, p).ok_or_else(|| EngineError::message_with(
+        "error.core.filters.unknown_filter_id",
+        "unknown filter {id}",
+        [("id", id.to_string())],
+    ))?;
     crate::filters_ext::resolve(s, &mut fp, p)?;
     let layer = crate::commands::layer_param(s, p)?;
     let label = preset(id).map_or(fp.label(), |(name, _)| name).to_string();
@@ -363,8 +367,9 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                             if lantern_photo_io::smart_map::displace_embedded_map(&params).is_none() && crate::filters_ext::map_path(&params).is_none() =>
                         {
                             lantern_photo_io::smart_map::displace_embed_map(&params, map).ok_or_else(|| {
-                                EngineError::Other(
-                                    "Displace: the displacement map is too large to keep in a Smart Object's filter: rasterize the layer first".into(),
+                                EngineError::message(
+                                    "error.core.filters.displace_the_displacement_map_is_too_large_to_keep",
+                                    "Displace: the displacement map is too large to keep in a Smart Object's filter: rasterize the layer first",
                                 )
                             })?
                         }
@@ -376,12 +381,15 @@ pub(crate) fn run_filter(s: &mut Session, id: &str, p: &Value) -> Result<Value> 
                     let sf = SmartFilter { command: id.clone(), params, blend: lantern_photo_color::BlendMode::Normal, opacity: 1.0, visible: true };
                     return crate::smart_cmds::add_smart_filter_in(doc, layer, sf, selection.as_ref(), ctx).map(|()| fp);
                 }
-                _ => return Err(EngineError::Other("not a pixel layer".into())),
+                _ => return Err(EngineError::message("error.not_a_pixel_layer", "not a pixel layer")),
             };
             prepare_kernel(&mut fp)?;
             if let Some(colors) = colors {
                 if changes_alpha {
-                    return Err(EngineError::Other("this filter requires composite channels".into()));
+                    return Err(EngineError::message(
+                        "error.core.filters.this_filter_requires_composite_channels",
+                        "this filter requires composite channels",
+                    ));
                 }
                 // A grayscale plane cannot distinguish an opaque black border from its zero
                 // default. Keep the native surface's extent when finding the filter support.
@@ -560,7 +568,10 @@ pub fn specs() -> Vec<CommandSpec> {
                 last_filter(s).map(|_| ()).ok_or_else(|| "no filter applied yet".into())
             },
             run: |s, p| {
-                let (id, mut params) = last_filter(s).ok_or_else(|| EngineError::Other("no filter applied yet".into()))?;
+                let (id, mut params) = last_filter(s).ok_or_else(|| EngineError::message(
+                    "error.core.filters.no_filter_applied_yet",
+                    "no filter applied yet",
+                ))?;
                 if let Some(target) = p.get("target") {
                     if params.is_null() {
                         params = json!({});
@@ -569,7 +580,10 @@ pub fn specs() -> Vec<CommandSpec> {
                         object.insert("target".into(), target.clone());
                     }
                 }
-                crate::param_check::check(crate::commands::find(&id).ok_or_else(|| EngineError::Other("unknown saved filter".into()))?, &params)?;
+                crate::param_check::check(crate::commands::find(&id).ok_or_else(|| EngineError::message(
+                    "error.core.filters.unknown_saved_filter",
+                    "unknown saved filter",
+                ))?, &params)?;
                 if id == crate::plugin_cmds::RUN {
                     return crate::plugin_cmds::run(s, &params);
                 }

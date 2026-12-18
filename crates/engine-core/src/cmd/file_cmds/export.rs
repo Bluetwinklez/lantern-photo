@@ -81,7 +81,10 @@ pub fn export_layers_report_with(s: &Session, p: &Value, mut write: impl FnMut(&
     save.embed_icc = icc;
     let d = s.active().ok_or(EngineError::NoDocument)?;
     if layers_to_files_needs_more_layers(&d.doc) {
-        return Err(EngineError::Other("Layers to Files needs a document with multiple layers.".into()));
+        return Err(EngineError::message(
+            "error.core.export.layers_to_files_needs_a_document_with_multiple_layers",
+            "Layers to Files needs a document with multiple layers.",
+        ));
     }
     let prefix = p.get("prefix").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| stem(&d.doc.name));
     let mut doc = d.doc.clone();
@@ -197,7 +200,11 @@ fn plan_layer_exports<'a>(
     skipped: &mut Vec<SkippedExportLayer>,
 ) -> Result<()> {
     if groups.len() > MAX_GROUP_DEPTH {
-        return Err(EngineError::Other(format!("Layers to Files: groups nested more than {MAX_GROUP_DEPTH} deep")));
+        return Err(EngineError::message_with(
+            "error.core.export.layers_to_files_groups_nested_more_than_max_group",
+            "Layers to Files: groups nested more than {MAX_GROUP_DEPTH} deep",
+            [("MAX_GROUP_DEPTH", MAX_GROUP_DEPTH.to_string())],
+        ));
     }
     let (mut art, mut group) = (0usize, 0usize);
     for l in layers.iter().rev() {

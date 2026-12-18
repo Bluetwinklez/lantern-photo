@@ -170,7 +170,7 @@ pub fn translate(s: &mut Session, p: &Value) -> Result<Value> {
         None => selected(s),
     };
     if roots.is_empty() {
-        return Err(EngineError::Other("no active layer".into()));
+        return Err(EngineError::message("error.no_active_layer", "no active layer"));
     }
     let mask_target = p.get("target").and_then(Value::as_str) == Some("mask");
     let before = s.active().ok_or(EngineError::NoDocument)?.doc.clone();

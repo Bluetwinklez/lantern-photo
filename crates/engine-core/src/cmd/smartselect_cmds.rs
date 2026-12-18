@@ -1262,7 +1262,7 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(json!({ "output": output, "selected": selected }))
         }
         "layerMask" => {
-            let id = active.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = active.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             s.edit("Select and Mask", |doc, _| {
                 let surface = region.clone().unwrap_or_else(|| lantern_photo_raster::Surface::new(lantern_photo_color::PixelFormat::GRAY8));
                 crate::extra_cmds::background_to_layer_for_mask(doc, id);
@@ -1274,7 +1274,7 @@ fn refine_edge(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(json!({ "output": output, "layer": id.0, "selected": false }))
         }
         _ => {
-            let id = active.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = active.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             let src_layer = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
             let src = src_layer.surface().ok_or_else(|| {
                 EngineError::Other(format!("the active layer is {} {} layer without pixels", src_layer.content.article(), src_layer.content.kind_name()))

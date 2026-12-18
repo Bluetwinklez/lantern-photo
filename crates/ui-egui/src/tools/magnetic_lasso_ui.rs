@@ -104,8 +104,7 @@ pub(crate) fn commit(app: &mut LanternPhotoApp, points: &[Point], mode: &str) {
     let o = &app.ui.tool_options;
     let params = json!({"points": path, "trace": false, "mode": mode, "antiAlias": o.anti_alias, "feather": o.feather});
     if let Err(e) = app.run("select.magneticLasso", params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
     }
 }
 

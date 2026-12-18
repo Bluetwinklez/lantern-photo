@@ -139,7 +139,7 @@ fn create_selection(s: &mut Session, p: &Value) -> Result<Value> {
             doc.remove(id).ok_or(EngineError::NoLayer(id))?;
             // A Multichannel image may have no layer at all: its pixels are the inks.
             if doc.layers.is_empty() && inks.is_none() {
-                return Err(EngineError::Other("a document must keep at least one layer".into()));
+                return Err(EngineError::message("error.a_document_must_keep_at_least_one_layer", "a document must keep at least one layer"));
             }
             if active.is_some_and(|current| doc.layer(current).is_none()) {
                 *active = neighbours.into_iter().find(|candidate| doc.layer(*candidate).is_some());

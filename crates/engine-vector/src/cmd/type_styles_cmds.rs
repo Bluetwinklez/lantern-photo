@@ -321,7 +321,7 @@ fn target_ranges(s: &Session, p: &Value) -> Result<Vec<Target>> {
     let st = s.active().ok_or(EngineError::NoDocument)?;
     let ids = targets(s, p)?;
     if ids.is_empty() {
-        return Err(EngineError::Other("no type layer to apply the style to".into()));
+        return Err(EngineError::message("error.vector.type_styles_cmds.no_type_layer_to_apply_the_style_to", "no type layer to apply the style to"));
     }
     Ok(ids
         .into_iter()

@@ -394,8 +394,7 @@ pub(crate) fn place(app: &mut LanternPhotoApp, layer: LayerId, range: PathRange)
         start = start.clamp(0.0, end);
     }
     if let Err(error) = app.run("type.setPathPlacement", serde_json::json!({ "layer": layer.0, "start": start, "end": end, "flip": range.flip })) {
-        app.ui.status = error;
-        app.ui.status_error = true;
+        app.report_command_failure(&error);
     }
 }
 

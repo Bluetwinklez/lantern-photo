@@ -565,7 +565,11 @@ fn run_filter(s: &mut Session, cmd: &str, label: &str, p: &Value, stored: Value,
             l.name = "Layer 0".into();
         }
         let LayerContent::Raster(surf) = &mut l.content else {
-            return Err(EngineError::Other(format!("{label} needs a pixel layer")));
+            return Err(EngineError::message_with(
+                "error.core.lens_cmds.label_needs_a_pixel_layer",
+                "{label} needs a pixel layer",
+                [("label", label.to_string())],
+            ));
         };
         let out = f(surf, canvas);
         *surf = match &selection {

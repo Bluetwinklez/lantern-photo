@@ -675,7 +675,11 @@ fn mode_refusal(s: &Session, cmd: &str) -> Result<()> {
         Some(lantern_photo_color::ColorMode::Bitmap) => "it does not work with Bitmap images (convert image to Grayscale mode to edit).",
         _ => return Ok(()),
     };
-    Err(EngineError::Other(format!("Could not use the {tool} because {why}")))
+    Err(EngineError::message_with(
+        "error.paint.dab.could_not_use_the_tool_because_why",
+        "Could not use the {tool} because {why}",
+        [("tool", tool.to_string()), ("why", why.to_string())],
+    ))
 }
 
 /// Dodge, Burn, Sponge, Blur, Sharpen and Smudge: each dab edits a working copy in order

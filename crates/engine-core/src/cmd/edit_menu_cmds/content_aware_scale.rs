@@ -34,7 +34,7 @@ fn cas_plan(s: &Session, p: &Value) -> Result<CasPlan> {
         None => surf.content_bounds(),
     };
     if region.is_empty() {
-        return Err(EngineError::Other("nothing to scale: the layer is empty".into()));
+        return Err(EngineError::message("error.core.content_aware_scale.nothing_to_scale_the_layer_is_empty", "nothing to scale: the layer is empty"));
     }
     let (w, h) = (region.width() as usize, region.height() as usize);
     let dim = |k: &str, pct: &str, cur: usize| -> Result<u32> {
@@ -197,7 +197,10 @@ impl ContentAwareScalePreview {
             let row = surf.read_region(Rect::from_xywh(region.x0, src_y(j), w, 1));
             for &x in &src_x {
                 let at = (x - region.x0) as usize * n;
-                img.extend_from_slice(row.get(at..at + n).ok_or_else(|| EngineError::Other("preview read out of bounds".into()))?);
+                img.extend_from_slice(row.get(at..at + n).ok_or_else(|| EngineError::message(
+                    "error.core.content_aware_scale.preview_read_out_of_bounds",
+                    "preview read out of bounds",
+                ))?);
             }
         }
         let protect = protect.as_ref().map(|m| (0..pw * ph).map(|i| m.sample_channel(src_x[i % pw], src_y(i / pw), 0)).collect());

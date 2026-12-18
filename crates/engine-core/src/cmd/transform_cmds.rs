@@ -221,9 +221,9 @@ pub fn lone_target<'a>(doc: &'a Document, layer: Option<LayerId>, p: &Value) -> 
     match crate::channel_cmds::target_of(p) {
         Target::Pixels => Ok(None),
         Target::Mask => {
-            let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+            let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
             let l = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
-            let m = l.mask.as_ref().ok_or_else(|| EngineError::Other("layer has no mask".into()))?;
+            let m = l.mask.as_ref().ok_or_else(|| EngineError::message("error.layer_has_no_mask", "layer has no mask"))?;
             Ok((!m.linked).then_some(&m.surface))
         }
         // A filter mask is not transformed on its own: the smart object transforms, as in Photoshop.
@@ -232,8 +232,15 @@ pub fn lone_target<'a>(doc: &'a Document, layer: Option<LayerId>, p: &Value) -> 
             .channels
             .get(i)
             .map(|c| Some(&c.surface))
-            .ok_or_else(|| EngineError::Other(format!("no alpha channel {i} (document has {})", doc.channels.len()))),
-        Target::QuickMask => doc.quick_mask.as_ref().map(|c| Some(&c.surface)).ok_or_else(|| EngineError::Other("not in Quick Mask mode".into())),
+            .ok_or_else(|| EngineError::message_with(
+                "error.no_alpha_channel_index",
+                "no alpha channel {i} (document has {count})",
+                [("count", doc.channels.len()).to_string()), ("i", i.to_string())],
+            ),
+        Target::QuickMask => doc.quick_mask.as_ref().map(|c| Some(&c.surface)).ok_or_else(|| EngineError::message(
+            "error.not_in_quick_mask_mode",
+            "not in Quick Mask mode",
+        )),
     }
 }
 
@@ -439,9 +446,11 @@ fn check_budget_with_limit(src: Rect, h: &Homography, what: &str, format: PixelF
         )));
     }
     if warp_output_clipped(src, h) {
-        return Err(EngineError::Other(format!(
-            "too large to transform: the transformed {what} would reach past ±{WARP_REACH} px, the farthest a transform places pixels; the document was not changed"
-        )));
+        return Err(EngineError::message_with(
+            "error.core.transform_cmds.too_large_to_transform_the_transformed_what_would_reach",
+            "too large to transform: the transformed {what} would reach past ±{WARP_REACH} px, the farthest a transform places pixels; the document was not changed",
+            [("what", what.to_string()), ("WARP_REACH", WARP_REACH.to_string())],
+        ));
     }
     Ok(())
 }
@@ -584,7 +593,10 @@ fn apply_transform(
         }
         LayerContent::Text(t) => {
             let Some(a) = affine else {
-                return Err(EngineError::Other("Distort and Perspective need rasterized type (Type › Rasterize Type Layer)".into()));
+                return Err(EngineError::message(
+                    "error.core.transform_cmds.distort_and_perspective_need_rasterized_type_type_rasterize_type",
+                    "Distort and Perspective need rasterized type (Type › Rasterize Type Layer)",
+                ));
             };
             t.transform = a.mul(&t.transform);
             // Without its font, a type layer keeps its look: Photoshop transforms the pixels it has
@@ -967,7 +979,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
         (_, true) => None,
         (Some(id), false) => Some(id),
         (None, false) if many.is_some() => None,
-        (None, false) => return Err(EngineError::Other("no active layer".into())),
+        (None, false) => return Err(EngineError::message("error.no_active_layer", "no active layer")),
     };
     let listed = many.is_some();
     // The layers the box moves: those listed, the one named, or else the layer selection (#6501).
@@ -979,7 +991,11 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
             let ids = selection_targets(st);
             if let Some(bg) = background_among(&st.doc, &ids) {
                 let name = st.doc.layer(bg).map_or("Background", |l| l.name.as_str());
-                return Err(EngineError::Other(format!("layer \"{name}\" is locked")));
+                return Err(EngineError::message_with(
+                    "error.core.transform_cmds.layer_name_is_locked",
+                    "layer \"{name}\" is locked",
+                    [("name", name.to_string())],
+                ));
             }
             ids
         }
@@ -1005,7 +1021,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
                 None => transform_bounds_of(&st.doc, &ids),
             };
             if b.is_empty() {
-                return Err(EngineError::Other("nothing to transform".into()));
+                return Err(EngineError::message("error.nothing_to_transform", "nothing to transform"));
             }
             [b.x0 as f64, b.y0 as f64, b.x1 as f64, b.y1 as f64]
         }
@@ -1087,7 +1103,7 @@ fn transform_doc(
         return Ok(());
     }
     if ids.is_empty() {
-        return Err(EngineError::Other("no active layer".into()));
+        return Err(EngineError::message("error.no_active_layer", "no active layer"));
     }
     // A group moves whole: the selection doesn't limit what is inside it.
     let layer_sel = |l: &Layer| if l.is_group() { None } else { sel.as_ref() };

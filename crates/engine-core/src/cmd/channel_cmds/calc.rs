@@ -50,7 +50,10 @@ pub(super) fn apply_image(s: &mut Session, p: &Value) -> Result<Value> {
             if mask_target {
                 // A layer mask keeps its default (reveal or hide) outside the canvas.
                 if surf.channels() != 1 {
-                    return Err(EngineError::Other("the layer mask is not a grayscale surface".into()));
+                    return Err(EngineError::message(
+                        "error.core.calc.the_layer_mask_is_not_a_grayscale_surface",
+                        "the layer mask is not a grayscale surface",
+                    ));
                 }
                 surf.write_region(area, &out);
                 surf.prune();
@@ -59,7 +62,7 @@ pub(super) fn apply_image(s: &mut Session, p: &Value) -> Result<Value> {
             }
             return Ok(());
         }
-        let id = layer.ok_or_else(|| EngineError::Other("no active layer".into()))?;
+        let id = layer.ok_or_else(|| EngineError::message("error.no_active_layer", "no active layer"))?;
         // Lock Transparent Pixels works as Preserve Transparency, ticked or not.
         let preserve = preserve || doc.effective_locks(id).transparency;
         let fmt = doc.pixel_format();
@@ -71,13 +74,19 @@ pub(super) fn apply_image(s: &mut Session, p: &Value) -> Result<Value> {
         let locked = (own.pixels || own.all) && !(groups.pixels || groups.all);
         let preserve = preserve || locked;
         let surf = if locked {
-            doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.surface_mut().ok_or_else(|| EngineError::Other("not a pixel layer".into()))?
+            doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?.surface_mut().ok_or_else(|| EngineError::message(
+                "error.not_a_pixel_layer",
+                "not a pixel layer",
+            ))?
         } else {
             crate::commands::paint_surface(doc, id, &Value::Null)?
         };
         let sf = surf.format();
         if sf != fmt {
-            return Err(EngineError::Other("the target layer's format doesn't match the document".into()));
+            return Err(EngineError::message(
+                "error.core.calc.the_target_layers_format_doesnt_match_the_document",
+                "the target layer's format doesn't match the document",
+            ));
         }
         let n = sf.channels();
         let colors = sf.mode.color_channels();

@@ -166,7 +166,7 @@ pub use cmd::warp_cmds;
 pub use cmd::web_cmds;
 pub use cmd::wia_cmds;
 pub use doc_state::{CopiedShapeAttributes, CopiedStyle, DocState, DocStateInputs, PRECHECKED, RoleModel, ToolState, selected_in};
-pub use error::{EngineError, Result};
+pub use error::{EngineError, ErrorCode, ErrorMessage, Result};
 pub use install::{command_tables, install, register, session};
 pub use session::fix_selection;
 pub use session::move_item;
@@ -188,7 +188,11 @@ pub struct TypeLayerRef {
 /// of a panic if the layer has none.
 pub fn pixels_mut(l: &mut lantern_photo_doc::Layer) -> Result<&mut lantern_photo_raster::Surface> {
     let id = l.id;
-    l.surface_mut().ok_or_else(|| EngineError::Other(format!("layer {id:?} has no pixels")))
+    l.surface_mut().ok_or_else(|| EngineError::message_with(
+        "error.core.lib.layer_id_has_no_pixels",
+        "layer {id} has no pixels",
+        [("id", format!("{id:?}"))],
+    ))
 }
 
 /// The active document's active layer, for `enabled` predicates.

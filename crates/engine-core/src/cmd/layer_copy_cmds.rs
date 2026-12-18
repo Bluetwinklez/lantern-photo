@@ -217,7 +217,10 @@ pub(crate) fn adapt_copies(s: &Session, copies: &mut Document, dest: &Document) 
     // use group 1; copying one must not link it to the other's existing layers (#3045).
     // Remap each imported group once so links within the copied batch stay intact.
     let mut used: HashSet<u64> = dest.walk().into_iter().filter_map(|(_, _, l)| l.link_group).collect();
-    let mut next_group = dest.unused_link_group().ok_or_else(|| EngineError::Other("no free linked-layer group id".into()))?;
+    let mut next_group = dest.unused_link_group().ok_or_else(|| EngineError::message(
+        "error.core.layer_copy_cmds.no_free_linked_layer_group_id",
+        "no free linked-layer group id",
+    ))?;
     let groups: Vec<_> = copies.walk().into_iter().filter_map(|(_, _, l)| l.link_group.map(|group| (l.id, group))).collect();
     let mut remapped = HashMap::new();
     for (_, group) in &groups {
@@ -283,7 +286,7 @@ fn adopt_text_styles(copies: &mut Document, dest: &TextStyles) -> Result<()> {
             used.1.extend(t.paragraphs.iter().filter_map(|p| p.style.style_sheet));
         }
     });
-    let full = || EngineError::Other("no free text style id".into());
+    let full = || EngineError::message("error.core.layer_copy_cmds.no_free_text_style_id", "no free text style id");
     let (mut chars, mut paras) = (HashMap::new(), HashMap::new());
     let mut next = dest.next_char_id();
     for id in used.0 {

@@ -30,7 +30,10 @@ fn select_state(s: &mut Session, p: &Value) -> Result<Value> {
     let target = usize::try_from(v).ok().filter(|i| *i <= last).ok_or_else(|| bad(format!("`state` = {v} is not a state (0..={last})")))?;
     // A background job is computing from the current state: it must not move under it.
     if s.active_job().is_some() {
-        return Err(EngineError::Other("the history can't move while a command is still running on this document".into()));
+        return Err(EngineError::message(
+            "error.core.history_select_cmds.the_history_cant_move_while_a_command_is_still",
+            "the history can't move while a command is still running on this document",
+        ));
     }
     let keep_visibility = !s.visibility_undoable();
     let st = s.active_mut().ok_or(EngineError::NoDocument)?;
@@ -65,7 +68,7 @@ fn select_state(s: &mut Session, p: &Value) -> Result<Value> {
         at = if target < at { at - 1 } else { at + 1 };
     }
     let Some(layers) = layers else {
-        return Err(EngineError::Other("the history can't step right now".into()));
+        return Err(EngineError::message("error.the_history_cant_step_right_now", "the history can't step right now"));
     };
     // Save As changes file identity outside history, as Edit › Undo keeps it.
     if doc.name != start.name {
@@ -81,7 +84,11 @@ fn select_state(s: &mut Session, p: &Value) -> Result<Value> {
     st.record_damage();
     if at != target {
         // Not reached (the bounds were checked): the document is consistent at the state reached.
-        return Err(EngineError::Other(format!("the history stopped at state {at}")));
+        return Err(EngineError::message_with(
+            "error.core.history_select_cmds.the_history_stopped_at_state_at",
+            "the history stopped at state {at}",
+            [("at", at.to_string())],
+        ));
     }
     Ok(json!({ "state": target, "changed": true, "current": st.history.entries().last() }))
 }

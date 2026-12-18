@@ -38,7 +38,10 @@ fn stack_image_classified(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode:
         let visible = u64::try_from(layers.iter().filter(|l| l.visible).count()).unwrap_or(u64::MAX);
         let frame_bytes = doc.size.area().saturating_mul(16);
         if visible.saturating_mul(frame_bytes) > 1 << 30 {
-            return Err(EngineError::Other("the SVG has too many shapes for Stack Mode at this size".into()));
+            return Err(EngineError::message(
+                "error.core.rendering.the_svg_has_too_many_shapes_for_stack_mode",
+                "the SVG has too many shapes for Stack Mode at this size",
+            ));
         }
     }
     let frames: Vec<Vec<[f32; 4]>> = layers
@@ -52,7 +55,10 @@ fn stack_image_classified(file_name: &str, bytes: &[u8], fmt: PixelFormat, mode:
         })
         .collect();
     if frames.is_empty() {
-        return Err(EngineError::Other("the smart object's contents have no visible layers".into()));
+        return Err(EngineError::message(
+            "error.core.rendering.the_smart_objects_contents_have_no_visible_layers",
+            "the smart object's contents have no visible layers",
+        ));
     }
     let stat = match mode {
         lantern_photo_doc::StackMode::Entropy => Stat::Entropy,

@@ -119,7 +119,11 @@ fn dither_tile(s: &Surface, out: &Surface, t: &Transform, bounds: Rect, c: TileC
     let default = s.default_bytes();
     let (x0, y0) = tile_origin(c)?;
     let source = s.tile(c).map(|tile| tile.bytes());
-    let mut dest = out.try_default_tile().map_err(|e| EngineError::Other(format!("could not allocate dither output: {e}")))?;
+    let mut dest = out.try_default_tile().map_err(|e| EngineError::message_with(
+        "error.core.profile_dither.could_not_allocate_dither_output_e",
+        "could not allocate dither output: {e}",
+        [("e", e.to_string())],
+    ))?;
     for (index, dp) in dest.bytes_mut().chunks_exact_mut(ds).enumerate() {
         let x = x0 + (index % TILE_SIZE as usize) as i32;
         let y = y0 + (index / TILE_SIZE as usize) as i32;

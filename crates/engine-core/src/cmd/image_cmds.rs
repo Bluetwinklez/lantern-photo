@@ -938,7 +938,10 @@ fn crop_with(s: &mut Session, p: &Value, keep_background: bool) -> Result<Value>
         .or_else(|| s.active().and_then(|d| d.doc.selection.as_ref().map(|sel| sel.content_bounds().intersect(&d.doc.bounds()))))
         .unwrap_or(Rect::EMPTY);
     if r.is_empty() {
-        return Err(EngineError::Other("nothing to crop: pass x/y/width/height or make a selection".into()));
+        return Err(EngineError::message(
+            "error.core.image_cmds.nothing_to_crop_pass_x_y_width_height_or",
+            "nothing to crop: pass x/y/width/height or make a selection",
+        ));
     }
     s.set_sampler_map(target.sampler_map(r));
     let extension = crop_extension(s);
@@ -1259,7 +1262,7 @@ fn trim(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     if b.is_empty() {
-        return Err(EngineError::Other("nothing to trim to".into()));
+        return Err(EngineError::message("error.core.image_cmds.nothing_to_trim_to", "nothing to trim to"));
     }
     let side = |k: &str| p.get(k).and_then(Value::as_bool).unwrap_or(true);
     let r = Rect::new(
@@ -1380,7 +1383,11 @@ fn render_vibrance_backdrop(doc: &Document, layers: &[Layer], isolated: bool) ->
     let mut pixels = Surface::new(PixelFormat::RGBA32F);
     lantern_photo_compose::try_render_bands(&source, area, 0, |band| pixels.try_write_region(band.rect, band.px.as_flattened())).map_err(|error| {
         let (lantern_photo_compose::RenderBandsError::Allocation(error) | lantern_photo_compose::RenderBandsError::Sink(error)) = error;
-        EngineError::Other(format!("could not merge the Vibrance backdrop: {error}"))
+        EngineError::message_with(
+            "error.core.image_cmds.could_not_merge_the_vibrance_backdrop_error",
+            "could not merge the Vibrance backdrop: {error}",
+            [("error", error.to_string())],
+        )
     })?;
     pixels.prune();
     Ok(pixels)

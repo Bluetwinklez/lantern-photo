@@ -795,12 +795,20 @@ pub fn run<T: Send + 'static>(
             let _authorization = AuthorizationScope::enter(authorization);
             let _document = crate::doc_path::scope(document.as_deref());
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&wctx).map(|t| Box::new(t) as Payload)))
-                .unwrap_or_else(|_| Err(EngineError::Other(format!("`{label_w}` failed with an internal error (logged); the document is unchanged"))));
+                .unwrap_or_else(|_| Err(EngineError::message_with(
+                    "error.core.jobs.label_w_failed_with_an_internal_error_logged_the",
+                    "`{label_w}` failed with an internal error (logged); the document is unchanged",
+                    [("label_w", label_w.to_string())],
+                )));
             wctx.finish_work();
             // The receiver is gone when the job was cancelled: nothing to report.
             let _ = tx.send(r);
         });
-        job.handle = Some(spawned.map_err(|e| EngineError::Other(format!("could not start a background job: {e}")))?);
+        job.handle = Some(spawned.map_err(|e| EngineError::message_with(
+            "error.core.jobs.could_not_start_a_background_job_e",
+            "could not start a background job: {e}",
+            [("e", e.to_string())],
+        ))?);
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -837,7 +845,11 @@ pub fn run_stepped<T: Send + 'static>(
         let _authorization = AuthorizationScope::enter(authorization);
         let _document = crate::doc_path::scope(document.as_deref());
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.step(ctx, deadline)))
-            .unwrap_or_else(|_| Err(EngineError::Other(format!("`{label_w}` failed with an internal error (logged); the document is unchanged"))))
+            .unwrap_or_else(|_| Err(EngineError::message_with(
+                "error.core.jobs.label_w_failed_with_an_internal_error_logged_the",
+                "`{label_w}` failed with an internal error (logged); the document is unchanged",
+                [("label_w", label_w.to_string())],
+            )))
             .map(|done| done.map(|t| Box::new(t) as Payload))
     }));
     let id = job.id;
@@ -855,7 +867,11 @@ fn new_job<T: Send + 'static>(
     apply: impl FnOnce(&mut Session, T) -> Result<Value> + Send + 'static,
 ) -> Result<Running> {
     if s.jobs.pending.is_some() {
-        return Err(EngineError::Other(format!("`{label}` started a second background job in one command")));
+        return Err(EngineError::message_with(
+            "error.core.jobs.label_started_a_second_background_job_in_one_command",
+            "`{label}` started a second background job in one command",
+            [("label", label.to_string())],
+        ));
     }
     #[cfg(not(target_arch = "wasm32"))]
     s.reap_draining_jobs();
@@ -863,9 +879,11 @@ fn new_job<T: Send + 'static>(
     #[cfg(not(target_arch = "wasm32"))]
     let admitted = admitted.saturating_add(s.jobs.draining.len());
     if admitted >= MAX_BACKGROUND_JOBS {
-        return Err(EngineError::Other(format!(
-            "too many background jobs ({MAX_BACKGROUND_JOBS}); wait for a running or cancelling job to finish before starting another"
-        )));
+        return Err(EngineError::message_with(
+            "error.core.jobs.too_many_background_jobs_max_background_jobs_wait_for",
+            "too many background jobs ({MAX_BACKGROUND_JOBS}); wait for a running or cancelling job to finish before starting another",
+            [("MAX_BACKGROUND_JOBS", MAX_BACKGROUND_JOBS.to_string())],
+        ));
     }
     let (doc, snapshot, layers) = match (lock_document, s.active()) {
         (true, Some(st)) => (Some(st.doc.id), Some(Arc::downgrade(&st.doc)), Some(LayerSelection::of(st))),
@@ -875,10 +893,16 @@ fn new_job<T: Send + 'static>(
     let erased: Apply = Box::new(move |s, any| {
         let _authorization = AuthorizationScope::enter(authorization);
         let _document = crate::doc_path::scope(document.as_deref());
-        let t = any.downcast::<T>().map_err(|_| EngineError::Other("internal error: job result type mismatch".into()))?;
+        let t = any.downcast::<T>().map_err(|_| EngineError::message(
+            "error.core.jobs.internal_error_job_result_type_mismatch",
+            "internal error: job result type mismatch",
+        ))?;
         apply(s, *t)
     });
-    s.jobs.next = s.jobs.next.checked_add(1).ok_or_else(|| EngineError::Other("background job identifier space exhausted".into()))?;
+    s.jobs.next = s.jobs.next.checked_add(1).ok_or_else(|| EngineError::message(
+        "error.core.jobs.background_job_identifier_space_exhausted",
+        "background job identifier space exhausted",
+    ))?;
     Ok(Running {
         id: JobId(s.jobs.next),
         command: String::new(),
@@ -1126,13 +1150,18 @@ impl Session {
     /// the boundary is exercised without holding a gigabyte).
     pub(crate) fn store_pending_preflight_with_limit(&mut self, mut preflight: PendingPsdPreflight, byte_limit: u64) -> Result<u64> {
         if self.pending_preflights.len() >= Self::MAX_PENDING_PREFLIGHTS {
-            return Err(EngineError::Other("too many pending high-memory preflights waiting for confirmation".into()));
+            return Err(EngineError::message(
+                "error.core.jobs.too_many_pending_high_memory_preflights_waiting_for_confirmation",
+                "too many pending high-memory preflights waiting for confirmation",
+            ));
         }
         let held = self.pending_preflight_bytes_with(&preflight.source)?;
         if held > byte_limit {
-            return Err(EngineError::Other(format!(
-                "too much memory is already held by files waiting for a memory approval ({held} bytes, limit {byte_limit}); answer or cancel one of them and try again"
-            )));
+            return Err(EngineError::message_with(
+                "error.core.jobs.too_much_memory_is_already_held_by_files_waiting",
+                "too much memory is already held by files waiting for a memory approval ({held} bytes, limit {byte_limit}); answer or cancel one of them and try again",
+                [("held", held.to_string()), ("byte_limit", byte_limit.to_string())],
+            ));
         }
         loop {
             self.next_pending_preflight = self.next_pending_preflight.checked_add(1).unwrap_or(1);
@@ -1180,7 +1209,10 @@ impl Session {
             // large file keeps that capacity after being truncated, so charging `len()` would
             // under-count the memory a pending prompt holds. Overflow is an error, never a wrap.
             let held = u64::try_from(bytes.capacity()).unwrap_or(u64::MAX);
-            total = total.checked_add(held).ok_or_else(|| EngineError::Other("held file size overflow while counting pending memory approvals".into()))?;
+            total = total.checked_add(held).ok_or_else(|| EngineError::message(
+                "error.core.jobs.held_file_size_overflow_while_counting_pending_memory_approvals",
+                "held file size overflow while counting pending memory approvals",
+            ))?;
         }
         Ok(total)
     }
@@ -1334,7 +1366,10 @@ impl Session {
                             Err(lantern_photo_io::IoError::PsdApprovalRequired { required, soft_limit, hard_limit, available_ram }) if confirm_damage => {
                                 // The buffer cannot change while it is decoded, so the identity
                                 // captured before reading is still exact.
-                                let fingerprint = initial_fingerprint.clone().ok_or_else(|| EngineError::Other("missing source identity".into()))?;
+                                let fingerprint = initial_fingerprint.clone().ok_or_else(|| EngineError::message(
+                                    "error.core.jobs.missing_source_identity",
+                                    "missing source identity",
+                                ))?;
                                 WorkResult::PreflightNeeded { required, soft_limit, hard_limit, available_ram, source: OpenSource::Bytes(bytes), fingerprint }
                             }
                             Err(lantern_photo_io::IoError::PsdApprovalRequired { required, soft_limit, hard_limit, available_ram }) => {
@@ -1353,7 +1388,11 @@ impl Session {
                                 // This identity is the one read from the handle that was
                                 // estimated, and the verified import refused a handle that is
                                 // not the approved file or changed while preflighting.
-                                let identity = opened.ok_or_else(|| EngineError::Other(format!("{p}: the file's identity could not be read")))?;
+                                let identity = opened.ok_or_else(|| EngineError::message_with(
+                                    "error.core.jobs.p_the_files_identity_could_not_be_read",
+                                    "{p}: the file's identity could not be read",
+                                    [("p", p.to_string())],
+                                ))?;
                                 let fingerprint = SourceFingerprint::path(p.clone(), identity);
                                 WorkResult::PreflightNeeded { required, soft_limit, hard_limit, available_ram, source: OpenSource::Path(p), fingerprint }
                             }
@@ -1865,7 +1904,11 @@ impl Session {
         // returns, so the documents are unchanged.
         self.live_commit = live_commit.filter(|live| live.cmd == id);
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &run_params)))
-            .unwrap_or_else(|_| Err(EngineError::Other(format!("`{id}` failed with an internal error (logged); the document is unchanged"))));
+            .unwrap_or_else(|_| Err(EngineError::message_with(
+                "error.core.jobs.id_failed_with_an_internal_error_logged_the_document",
+                "`{id}` failed with an internal error (logged); the document is unchanged",
+                [("id", id.to_string())],
+            )));
         self.live_commit = None;
         if self.recording.target.is_none() {
             self.recording.target = recording;
@@ -2136,10 +2179,18 @@ impl Session {
             Some(d) if job.ctx.committed() && !self.documents().iter().any(|st| st.doc.id == *d) => None,
             Some(d) => {
                 let i =
-                    self.documents().iter().position(|st| st.doc.id == *d).ok_or_else(|| EngineError::Other(format!("`{label}`: the document was closed")))?;
+                    self.documents().iter().position(|st| st.doc.id == *d).ok_or_else(|| EngineError::message_with(
+                        "error.core.jobs.label_the_document_was_closed",
+                        "`{label}`: the document was closed",
+                        [("label", label.to_string())],
+                    ))?;
                 let unchanged = snapshot.as_ref().is_some_and(|w| self.documents().get(i).is_some_and(|st| Weak::ptr_eq(w, &Arc::downgrade(&st.doc))));
                 if !unchanged {
-                    return Err(EngineError::Other(format!("`{label}`: the document changed while it ran; the result was discarded")));
+                    return Err(EngineError::message_with(
+                        "error.core.jobs.label_the_document_changed_while_it_ran_the_result",
+                        "`{label}`: the document changed while it ran; the result was discarded",
+                        [("label", label.to_string())],
+                    ));
                 }
                 self.active = Some(i);
                 self.note_active_change();
@@ -2170,8 +2221,12 @@ impl Session {
         let applied_from = target.and_then(|i| self.docs.get(i)).map(|st| (st.doc.id, st.revision));
         let r = match apply {
             Some(f) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self, payload)))
-                .unwrap_or_else(|_| Err(EngineError::Other(format!("`{label}` failed with an internal error (logged); the document is unchanged")))),
-            None => Err(EngineError::Other("internal error: job applied twice".into())),
+                .unwrap_or_else(|_| Err(EngineError::message_with(
+                    "error.core.jobs.label_failed_with_an_internal_error_logged_the_document",
+                    "`{label}` failed with an internal error (logged); the document is unchanged",
+                    [("label", label.to_string())],
+                ))),
+            None => Err(EngineError::message("error.core.jobs.internal_error_job_applied_twice", "internal error: job applied twice")),
         };
         if self.recording.target.is_none() {
             self.recording.target = recording;
@@ -2278,8 +2333,15 @@ pub fn specs() -> Vec<crate::commands::CommandSpec> {
                         Err(why @ (CancelRefused::Committing | CancelRefused::Finishing)) => {
                             Ok(CancelReport { cancelled: Vec::new(), refused: vec![(JobId(id), why)] }.to_json())
                         }
-                        Err(CancelRefused::Printing) => Err(EngineError::Other("printing cannot be cancelled here; use the system print queue".into())),
-                        Err(CancelRefused::NotRunning) => Err(EngineError::Other(format!("no running job {id}"))),
+                        Err(CancelRefused::Printing) => Err(EngineError::message(
+                            "error.core.jobs.printing_cannot_be_cancelled_here_use_the_system_print",
+                            "printing cannot be cancelled here; use the system print queue",
+                        )),
+                        Err(CancelRefused::NotRunning) => Err(EngineError::message_with(
+                            "error.core.jobs.no_running_job_id",
+                            "no running job {id}",
+                            [("id", id.to_string())],
+                        )),
                     }
                 }
             },

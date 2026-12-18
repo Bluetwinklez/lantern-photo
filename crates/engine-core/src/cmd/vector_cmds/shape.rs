@@ -60,20 +60,23 @@ pub(super) fn can_paste_shape_stroke(s: &Session) -> std::result::Result<(), Str
 }
 
 pub(super) fn copy_shape_fill(s: &mut Session, _p: &Value) -> Result<Value> {
-    let fill = active_shape(s).map_err(EngineError::Other)?.fill.clone().ok_or_else(|| EngineError::Other("shape has no fill".into()))?;
+    let fill = active_shape(s).map_err(EngineError::Other)?.fill.clone().ok_or_else(|| EngineError::message(
+        "error.core.shape.shape_has_no_fill",
+        "shape has no fill",
+    ))?;
     s.path_fill_clipboard = Some(fill);
     Ok(Value::Null)
 }
 
 pub(super) fn copy_shape_stroke(s: &mut Session, _p: &Value) -> Result<Value> {
     let shape = active_shape(s).map_err(EngineError::Other)?;
-    let stroke = shape.stroke.clone().ok_or_else(|| EngineError::Other("shape has no stroke".into()))?;
+    let stroke = shape.stroke.clone().ok_or_else(|| EngineError::message("error.core.shape.shape_has_no_stroke", "shape has no stroke"))?;
     s.path_stroke_clipboard = Some((stroke, shape.use_aligned_rendering));
     Ok(Value::Null)
 }
 
 pub(super) fn paste_shape_fill(s: &mut Session, p: &Value) -> Result<Value> {
-    let fill = s.path_fill_clipboard.clone().ok_or_else(|| EngineError::Other("no shape fill copied".into()))?;
+    let fill = s.path_fill_clipboard.clone().ok_or_else(|| EngineError::message("error.core.shape.no_shape_fill_copied", "no shape fill copied"))?;
     let id = layer_id(s, p)?;
     with_shape(s, id, "Paste Fill", |shape, _| {
         shape.fill = Some(fill);
@@ -83,7 +86,10 @@ pub(super) fn paste_shape_fill(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub(super) fn paste_shape_stroke(s: &mut Session, p: &Value) -> Result<Value> {
-    let (stroke, use_aligned_rendering) = s.path_stroke_clipboard.clone().ok_or_else(|| EngineError::Other("no shape stroke copied".into()))?;
+    let (stroke, use_aligned_rendering) = s.path_stroke_clipboard.clone().ok_or_else(|| EngineError::message(
+        "error.core.shape.no_shape_stroke_copied",
+        "no shape stroke copied",
+    ))?;
     let id = layer_id(s, p)?;
     with_shape(s, id, "Paste Complete Stroke", |shape, _| {
         shape.stroke = Some(stroke);
@@ -122,7 +128,7 @@ pub fn preview_shape_stroke(doc: &Document, id: LayerId, params: &Value) -> Resu
     let mut result = doc.clone();
     let layer = result.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Shape(shape) = &mut layer.content else {
-        return Err(EngineError::Other("preview target is not a shape layer".into()));
+        return Err(EngineError::message("error.core.shape.preview_target_is_not_a_shape_layer", "preview target is not a shape layer"));
     };
     shape.stroke = parse_stroke(params, shape.stroke.clone(), Color::BLACK).map_err(|e| bad("shape.edit", e))?;
     vector::flatten::validate_shape(&shape.path, shape.stroke.as_ref()).map_err(|e| bad("shape.edit", e))?;
@@ -483,7 +489,7 @@ pub(crate) fn map_path(path: &Path, h: Option<&lantern_photo_algo::transform::Ho
         (None, None) => path.clone(),
     };
     if !finite_path(&out) {
-        return Err(EngineError::Other("the distortion sends part of the path out of bounds".into()));
+        return Err(EngineError::message("error.the_distortion_sends_part_of_the_path_out_of", "the distortion sends part of the path out of bounds"));
     }
     Ok(out)
 }
@@ -502,7 +508,11 @@ pub(super) fn shape_info(s: &Session, id: LayerId) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let l = d.doc.layer(id).ok_or(EngineError::NoLayer(id))?;
     let LayerContent::Shape(sh) = &l.content else {
-        return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
+        return Err(EngineError::message_with(
+            "error.layer_kind_not_shape",
+            "layer {id} is {article} {kind} layer, not a shape layer",
+            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+        );
     };
     let bounds = sh.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(|r| json!([r.x0, r.y0, r.width(), r.height()]));
     Ok(json!({
@@ -523,7 +533,7 @@ pub fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl FnOnce(&
     if let Some(st) = s.active() {
         let locks = st.doc.effective_locks(id);
         if locks.all || locks.pixels {
-            return Err(EngineError::Other("shape layer is locked".into()));
+            return Err(EngineError::message("error.core.shape.shape_layer_is_locked", "shape layer is locked"));
         }
     }
     s.edit(label, |doc, _| {
@@ -531,10 +541,14 @@ pub fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl FnOnce(&
         let path = doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
         let l = doc.layer_at_mut(&path).ok_or(EngineError::NoLayer(id))?;
         if !matches!(l.content, LayerContent::Shape(_)) {
-            return Err(EngineError::Other(format!("layer {} is {} {} layer, not a shape layer", id.0, l.content.article(), l.content.kind_name())));
+            return Err(EngineError::message_with(
+                "error.layer_kind_not_shape",
+                "layer {id} is {article} {kind} layer, not a shape layer",
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
+            );
         }
         let LayerContent::Shape(mut sh) = std::mem::replace(&mut l.content, LayerContent::Fill(Fill::Solid(Color::BLACK))) else {
-            return Err(EngineError::Other(format!("layer {} is not a shape layer", id.0)));
+            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
         };
         let r = f(&mut sh, l);
         if r.is_ok() {
@@ -825,7 +839,7 @@ pub(super) fn shape_rasterize(s: &mut Session, p: &Value) -> Result<Value> {
             LayerContent::Shape(sh) => sh,
             content => {
                 l.content = content;
-                return Err(EngineError::Other(format!("layer {} is not a shape layer", id.0)));
+                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
             }
         };
         if sh.cache.is_none() {
@@ -867,7 +881,10 @@ fn bake_components(sh: &mut ShapeLayer, tol: f64) -> Result<()> {
 /// a round or square cap), losing the stroked geometry.
 pub fn bake_path(path: &Path, tol: f64) -> Result<Path> {
     if path.subpaths.iter().any(|sp| !sp.closed && !sp.knots.is_empty()) {
-        return Err(EngineError::Other("Merge Shape Components needs closed paths: close or delete the open subpaths first".into()));
+        return Err(EngineError::message(
+            "error.core.shape.merge_shape_components_needs_closed_paths_close_or_delete",
+            "Merge Shape Components needs closed paths: close or delete the open subpaths first",
+        ));
     }
     // Trace at 4× resolution so the fitted outline follows the anti-aliased edge closely.
     const K: f64 = 4.0;
@@ -878,7 +895,7 @@ pub fn bake_path(path: &Path, tol: f64) -> Result<Path> {
     };
     let b = b.inflate(2);
     if u64::from(b.width()) * u64::from(b.height()) > 400_000_000 {
-        return Err(EngineError::Other("shape too large to merge".into()));
+        return Err(EngineError::message("error.core.shape.shape_too_large_to_merge", "shape too large to merge"));
     }
     let cov = r.render(b);
     let traced = vector::trace::trace_mask(&cov, b, 0.0, tol * K);
@@ -905,14 +922,17 @@ fn combine_targets(s: &Session, p: &Value, narrow: &[&str]) -> Result<Option<Vec
 /// `op` (Merge Shape Components), keeps its own with each layer's first component combined, and
 /// the result is then baked with tolerance `bake`. The other layers are removed; one history step.
 fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, label: &str, bake: Option<f64>) -> Result<Value> {
-    let (&keep, _) = ids.split_last().ok_or_else(|| EngineError::Other("Combine Shapes needs two or more shape layers".into()))?;
+    let (&keep, _) = ids.split_last().ok_or_else(|| EngineError::message(
+        "error.combine_shapes_needs_two_or_more_shape_layers",
+        "Combine Shapes needs two or more shape layers",
+    ))?;
     // No lock blocks the four Combine Shapes operations; the result is the top layer, with its own locks (#18452).
     // Merge Shape Components was not measured and still refuses.
     if let Some(st) = s.active().filter(|_| op.is_none()) {
         for id in ids {
             let locks = st.doc.effective_locks(*id);
             if locks.all || locks.pixels {
-                return Err(EngineError::Other("a selected shape layer is locked".into()));
+                return Err(EngineError::message("error.core.shape.a_selected_shape_layer_is_locked", "a selected shape layer is locked"));
             }
         }
     }
@@ -921,7 +941,7 @@ fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, labe
         for id in ids {
             let l = doc.layer(*id).ok_or(EngineError::NoLayer(*id))?;
             let LayerContent::Shape(sh) = &l.content else {
-                return Err(EngineError::Other(format!("layer {} is not a shape layer", id.0)));
+                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
             };
             let Some(acc) = path.as_mut() else {
                 path = Some(sh.path.clone());
@@ -937,10 +957,13 @@ fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, labe
                 acc.subpaths.push(sp);
             }
         }
-        let path = path.ok_or_else(|| EngineError::Other("Combine Shapes needs two or more shape layers".into()))?;
+        let path = path.ok_or_else(|| EngineError::message(
+            "error.combine_shapes_needs_two_or_more_shape_layers",
+            "Combine Shapes needs two or more shape layers",
+        ))?;
         let l = doc.layer(keep).ok_or(EngineError::NoLayer(keep))?;
         let LayerContent::Shape(sh) = &l.content else {
-            return Err(EngineError::Other(format!("layer {} is not a shape layer", keep.0)));
+            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", keep.0).to_string())]);
         };
         let mut merged = ShapeLayer { path, live: None, psd_raw: None, cache: None, ..sh.clone() };
         if let Some(tol) = bake {
@@ -969,7 +992,7 @@ fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, labe
 /// `layer`/`subpath`) sets the operation of that layer's components (`shape.edit`'s `op`).
 pub(super) fn combine_shapes(s: &mut Session, p: &Value, op: &str, label: &str) -> Result<Value> {
     if let Some(ids) = combine_targets(s, p, &["layer", "subpath"])? {
-        let op = op_from(op).ok_or_else(|| EngineError::Other(format!("unknown op `{op}`")))?;
+        let op = op_from(op).ok_or_else(|| EngineError::message_with("error.core.shape.unknown_op_op", "unknown op `{op}`", [("op", op.to_string())]))?;
         return merge_shape_layers(s, &ids, Some(op), label, None);
     }
     shape_edit(s, &with(p, "op", json!(op)))

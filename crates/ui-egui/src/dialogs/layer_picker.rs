@@ -119,8 +119,7 @@ pub fn sample_at(app: &mut LanternPhotoApp, x: f64, y: f64) -> bool {
     let size = app.ui.tool_options.eyedropper.size.pixels();
     let p = json!({"layer": layer.0, "eyedropper": {"point": point, "at": [x, y], "size": size}});
     if let Err(err) = app.run("layer.setAdjustment", p) {
-        app.ui.status = err;
-        app.ui.status_error = true;
+        app.report_command_failure(&err);
     }
     true
 }

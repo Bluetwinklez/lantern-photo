@@ -143,14 +143,20 @@ fn delete_layer(s: &mut Session, p: &Value) -> Result<Value> {
     let group_only = p.get("groupOnly").and_then(Value::as_bool).unwrap_or(false);
     if crate::layer_multi_cmds::multi(s, p) {
         if group_only {
-            return Err(EngineError::Other("groupOnly deletes one group: name it with \"layer\" or select only the group".into()));
+            return Err(EngineError::message(
+                "error.core.layer_menu.grouponly_deletes_one_group_name_it_with_layer_or",
+                "groupOnly deletes one group: name it with \"layer\" or select only the group",
+            ));
         }
         return crate::layer_multi_cmds::delete_selected(s);
     }
     let id = layer_param(s, p)?;
     let is_group = s.active().and_then(|st| st.doc.layer(id)).is_some_and(|l| matches!(l.content, LayerContent::Group(_)));
     if group_only && !is_group {
-        return Err(EngineError::Other("groupOnly needs a group; this layer is not one".into()));
+        return Err(EngineError::message(
+            "error.core.layer_menu.grouponly_needs_a_group_this_layer_is_not_one",
+            "groupOnly needs a group; this layer is not one",
+        ));
     }
     s.edit(if is_group { "Delete Group" } else { "Delete Layer" }, |doc, active| {
         let neighbours = crate::layer_multi_cmds::deletion_neighbours(doc, id);
@@ -177,7 +183,7 @@ fn delete_layer(s: &mut Session, p: &Value) -> Result<Value> {
         }
         crate::clip_group::settle(doc, &[], &before, false);
         if doc.layers.is_empty() {
-            return Err(EngineError::Other("a document must keep at least one layer".into()));
+            return Err(EngineError::message("error.a_document_must_keep_at_least_one_layer", "a document must keep at least one layer"));
         }
         if top.is_some() {
             *active = top;
@@ -299,7 +305,7 @@ fn masks() -> Vec<CommandSpec> {
             r##"{"layer":id?} (no layer: every selected layer that can take a mask)"##,
             has_selection,
             |s, p| {
-                let sel = s.active().and_then(|d| d.doc.selection.clone()).ok_or(EngineError::Other("no selection".into()))?;
+                let sel = s.active().and_then(|d| d.doc.selection.clone()).ok_or(EngineError::message("error.no_selection", "no selection"))?;
                 let mask = LayerMask { surface: sel, ..LayerMask::reveal_all() };
                 // The selection becomes the mask, so Photoshop drops it (as Hide Selection does): a
                 // following Invert (⌘I) on the targeted mask then inverts all of it, not just the
@@ -334,7 +340,7 @@ fn merging() -> Vec<CommandSpec> {
                 let path = doc.path_of(id).ok_or(EngineError::NoLayer(id))?;
                 let Some((&idx, parent)) = path.split_last() else { return Err(EngineError::NoLayer(id)) };
                 if idx == 0 {
-                    return Err(EngineError::Other("no layer below to merge into".into()));
+                    return Err(EngineError::message("error.core.layer_menu.no_layer_below_to_merge_into", "no layer below to merge into"));
                 }
                 let mut below = parent.to_vec();
                 below.push(idx - 1);
@@ -351,7 +357,7 @@ fn merging() -> Vec<CommandSpec> {
         cmd!("layer.mergeGroup", "Merge Group", ["Layer"], None, r##"{"layer":id?}"##, has_layer, |s, p| {
             let id = layer_param(s, p)?;
             if !s.active().and_then(|d| d.doc.layer(id)).is_some_and(|l| matches!(l.content, LayerContent::Group(_))) {
-                return Err(EngineError::Other("Merge Group needs a group".into()));
+                return Err(EngineError::message("error.core.layer_menu.merge_group_needs_a_group", "Merge Group needs a group"));
             }
             merge_group(s, id)
         }),
@@ -442,9 +448,15 @@ fn adjustments() -> Vec<CommandSpec> {
             let warnings = s.edit(&label, |doc, _| {
                 let mode = doc.mode;
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;
-                let LayerContent::Adjustment(adj) = &mut l.content else { return Err(EngineError::Other("not an adjustment layer".into())) };
+                let LayerContent::Adjustment(adj) = &mut l.content else { return Err(EngineError::message(
+                    "error.core.layer_menu.not_an_adjustment_layer",
+                    "not an adjustment layer",
+                )) };
                 if matches!(adj, Adjustment::Unsupported { .. }) {
-                    return Err(EngineError::Other("this adjustment can't be edited (kept as imported)".into()));
+                    return Err(EngineError::message(
+                        "error.core.layer_menu.this_adjustment_cant_be_edited_kept_as_imported",
+                        "this adjustment can't be edited (kept as imported)",
+                    ));
                 }
                 let kind = adjustment_kind(adj);
                 // No params resets to the defaults; otherwise params merge over the current values.

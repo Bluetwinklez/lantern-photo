@@ -542,7 +542,11 @@ pub fn contour_from_param(v: &Value) -> Option<Contour> {
 /// The contours of an `.shc` contour preset file (Contour Editor › Load…), as `contour` params.
 /// Points are rescaled from the file's `0..=255` levels; unusable curves are skipped.
 pub fn contours_from_shc(bytes: &[u8]) -> Result<Vec<Value>> {
-    let file = lantern_psd::shc::parse(bytes).map_err(|e| EngineError::Other(format!("not a contour file: {e}")))?;
+    let file = lantern_psd::shc::parse(bytes).map_err(|e| EngineError::message_with(
+        "error.core.layer_style.not_a_contour_file_e",
+        "not a contour file: {e}",
+        [("e", e.to_string())],
+    ))?;
     Ok(file
         .into_iter()
         .filter_map(|c| {
@@ -578,7 +582,11 @@ pub fn contour_to_shc_all(list: &[&Contour]) -> Result<Vec<u8>> {
             lantern_psd::shc::ShcContour { name, points }
         })
         .collect();
-    lantern_psd::shc::write(&file).map_err(|e| EngineError::Other(format!("can't write the contour: {e}")))
+    lantern_psd::shc::write(&file).map_err(|e| EngineError::message_with(
+        "error.core.layer_style.cant_write_the_contour_e",
+        "can't write the contour: {e}",
+        [("e", e.to_string())],
+    ))
 }
 
 /// A Gradient Overlay with `Gradient::default()` (black to white, straight stops) and no recorded
@@ -1185,7 +1193,11 @@ fn set_effect(s: &mut Session, p: &Value, kind: &str) -> Result<Value> {
     if kind == "stroke" {
         check_stroke_style(p, &format!("layer.layerStyle.{kind}"))?;
     }
-    let mut fx = effect_from_params(kind, p).ok_or_else(|| EngineError::Other(format!("unknown effect {kind}")))?;
+    let mut fx = effect_from_params(kind, p).ok_or_else(|| EngineError::message_with(
+        "error.core.layer_style.unknown_effect_kind",
+        "unknown effect {kind}",
+        [("kind", kind.to_string())],
+    ))?;
     clamp_satin_edit(&mut fx, None);
     let (fx, pattern) = crate::pattern_cmds::resolve_effect(s, fx)?;
     let label = format!("Layer Style: {}", fx.label());

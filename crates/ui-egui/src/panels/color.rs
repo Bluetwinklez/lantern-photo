@@ -32,8 +32,7 @@ pub(crate) fn panel(app: &mut LanternPhotoApp, ui: &mut egui::Ui) {
             ColorEvent::AddToSwatches(target) => {
                 let color = colors[usize::from(target == PanelTarget::Background)];
                 if let Err(e) = app.run("swatches.add", json!({"color": color.to_hex()})) {
-                    app.ui.status = e;
-                    app.ui.status_error = true;
+                    app.report_command_failure(&e);
                 }
             }
         }
@@ -99,8 +98,7 @@ fn set_color(app: &mut LanternPhotoApp, target: PanelTarget, event: &EditEvent<P
     }
     params[target_name(target)] = json!([c.r, c.g, c.b, c.a]);
     if let Err(e) = app.run("tools.setColors", params) {
-        app.ui.status = e;
-        app.ui.status_error = true;
+        app.report_command_failure(&e);
         return;
     }
     if target == PanelTarget::Foreground {

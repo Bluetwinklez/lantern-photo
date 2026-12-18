@@ -63,7 +63,10 @@ fn fill_path(s: &mut Session, p: &Value) -> Result<Value> {
     with_text(s, p, "Area Type", |t, _| {
         // The path is in document space; the layer keeps it in text space so the type lands
         // inside the path where it is drawn.
-        let inv = t.transform.inverse().ok_or_else(|| EngineError::Other("the type layer's transform cannot be inverted".into()))?;
+        let inv = t.transform.inverse().ok_or_else(|| EngineError::message(
+            "error.the_type_layers_transform_cannot_be_inverted",
+            "the type layer's transform cannot be inverted",
+        ))?;
         let map = |q: Point| inv.apply(q);
         let mut path = source.clone();
         for k in path.subpaths.iter_mut().flat_map(|s| s.knots.iter_mut()) {

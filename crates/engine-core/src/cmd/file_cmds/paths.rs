@@ -22,7 +22,11 @@ pub(crate) fn read_file(path: &str) -> Result<Vec<u8>> {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn read_file(path: &str) -> Result<Vec<u8>> {
-    Err(EngineError::Other(format!("cannot read {path}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.paths.cannot_read_path_no_file_system_on_the_web",
+        "cannot read {path}: no file system on the web",
+        [("path", path.to_string())],
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -48,7 +52,11 @@ pub(crate) fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn write_file(path: &str, _bytes: &[u8]) -> Result<()> {
-    Err(EngineError::Other(format!("cannot write {path}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.paths.cannot_write_path_no_file_system_on_the_web",
+        "cannot write {path}: no file system on the web",
+        [("path", path.to_string())],
+    ))
 }
 
 /// Files of a folder that look like images we can open, sorted by name.
@@ -79,7 +87,11 @@ pub(super) fn list_files(dir: &str, include_non_images: bool) -> Result<Vec<Stri
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn list_files(dir: &str, _include_non_images: bool) -> Result<Vec<String>> {
-    Err(EngineError::Other(format!("cannot list {dir}: no file system on the web")))
+    Err(EngineError::message_with(
+        "error.core.paths.cannot_list_dir_no_file_system_on_the_web",
+        "cannot list {dir}: no file system on the web",
+        [("dir", dir.to_string())],
+    ))
 }
 
 /// The web has no folder entries to filter: every name passes, as before.

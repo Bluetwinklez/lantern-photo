@@ -33,11 +33,14 @@ pub fn resolve_tone_target(s: &Session, layers_panel_mask: bool, params: &Value)
         }
     };
     if needs_channel && channel.is_none() {
-        return Err(EngineError::Other("the adjustment target is missing or unavailable".into()));
+        return Err(EngineError::message(
+            "error.core.tone_target.the_adjustment_target_is_missing_or_unavailable",
+            "the adjustment target is missing or unavailable",
+        ));
     }
     let layer_bound = channel.as_ref().and_then(|c| c.gray).is_none_or(|g| !matches!(g, super::GraySurface::Alpha(_) | super::GraySurface::QuickMask));
     if layer_bound {
-        let id = layer.ok_or_else(|| EngineError::Other("no target layer".into()))?;
+        let id = layer.ok_or_else(|| EngineError::message("error.core.tone_target.no_target_layer", "no target layer"))?;
         if st.doc.layer(id).is_none() {
             return Err(EngineError::NoLayer(id));
         }
@@ -56,7 +59,7 @@ fn validate_target(st: &DocState, params: &Value) -> Result<()> {
         Some(Value::Object(o)) if o.len() == 1 => o.get("channel").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()).is_some(),
         _ => false,
     };
-    if valid { Ok(()) } else { Err(EngineError::Other("invalid adjustment target".into())) }
+    if valid { Ok(()) } else { Err(EngineError::message("error.core.tone_target.invalid_adjustment_target", "invalid adjustment target")) }
 }
 
 #[cfg(test)]

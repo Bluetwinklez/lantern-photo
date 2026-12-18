@@ -26,7 +26,11 @@ fn prior_settings(path: Option<&str>) -> Result<Option<Prior>> {
     };
     let cap = lantern_photo_io::camera_raw_xmp::MAX_XMP_BYTES;
     if !meta.is_file() || meta.len() > cap as u64 {
-        return Err(EngineError::Other(format!("{sidecar}: RAW settings must be a regular file of at most {cap} bytes")));
+        return Err(EngineError::message_with(
+            "error.core.raw_open.sidecar_raw_settings_must_be_a_regular_file_of",
+            "{sidecar}: RAW settings must be a regular file of at most {cap} bytes",
+            [("sidecar", sidecar.to_string()), ("cap", cap.to_string())],
+        ));
     }
     let file = std::fs::File::open(&sidecar).map_err(|error| EngineError::Other(format!("{sidecar}: {error}")))?;
     let mut bytes = Vec::new();
@@ -41,7 +45,10 @@ fn prior_settings(path: Option<&str>) -> Result<Option<Prior>> {
 
 #[cfg(target_arch = "wasm32")]
 fn prior_settings(path: Option<&str>) -> Result<Option<Prior>> {
-    if path.is_some() { Err(EngineError::Other("cannot read RAW sidecars on the web".into())) } else { Ok(None) }
+    if path.is_some() { Err(EngineError::message(
+        "error.core.raw_open.cannot_read_raw_sidecars_on_the_web",
+        "cannot read RAW sidecars on the web",
+    )) } else { Ok(None) }
 }
 
 /// Sample the existing content at the Camera Raw histogram spacing, without a full proxy image.
@@ -81,7 +88,10 @@ pub(super) fn prepare(
         return Ok(None);
     }
     if s.authorize.is_some() || crate::jobs::authorization_installed() {
-        return Err(EngineError::Other("RAW sidecar opening requires a trusted session; no implicit read capability is available".into()));
+        return Err(EngineError::message(
+            "error.core.raw_open.raw_sidecar_opening_requires_a_trusted_session_no_implicit",
+            "RAW sidecar opening requires a trusted session; no implicit read capability is available",
+        ));
     }
     let prior = if defaults.ignore_xmp_sidecars { None } else { prior_settings(path)? };
     let crop = prior.as_ref().and_then(|(_, crop)| *crop);
@@ -92,7 +102,11 @@ pub(super) fn prepare(
     if imported.preview_only || !imported.warnings.iter().any(|warning| warning.contains(lantern_photo_io::raw::DEVELOPED_NOTE)) {
         return Err(match as_ext {
             Some(ext) => crate::error::open_as_failure(shown, ext, "complete RAW development is required"),
-            None => EngineError::Other(format!("{shown}: complete RAW development is required")),
+            None => EngineError::message_with(
+                "error.core.raw_open.shown_complete_raw_development_is_required",
+                "{shown}: complete RAW development is required",
+                [("shown", shown.to_string())],
+            ),
         });
     }
     if prior.is_none() && defaults.apply_auto_tone {
@@ -162,7 +176,10 @@ pub fn apply_raw_color_space(s: &mut Session, space: &RawColorSpace) -> Result<O
 
 /// Finish the same RGB filter and workflow conversions used by interactive Camera Raw opening.
 pub(super) fn finish(s: &mut Session, settings: CameraRaw) -> Result<Option<&'static str>> {
-    let defaults = s.batch_raw_open.clone().ok_or_else(|| EngineError::Other("RAW opening settings are missing".into()))?;
+    let defaults = s.batch_raw_open.clone().ok_or_else(|| EngineError::message(
+        "error.core.raw_open.raw_opening_settings_are_missing",
+        "RAW opening settings are missing",
+    ))?;
     let full = serde_json::to_value(&settings).map_err(|error| EngineError::Other(error.to_string()))?;
     let empty = serde_json::to_value(CameraRaw::default()).map_err(|error| EngineError::Other(error.to_string()))?;
     let mut params = serde_json::Map::new();
