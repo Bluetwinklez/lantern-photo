@@ -493,7 +493,7 @@ fn edit_tiles(
     use std::sync::Arc;
     let fmt = s.format();
     let (n, bpp) = (fmt.channels(), fmt.bytes_per_pixel());
-    let oom = |e| crate::EngineError::message_with(
+    let oom = |e: &dyn std::fmt::Display| crate::EngineError::message_with(
         "error.core.pixels.not_enough_memory_while_purpose_e_the_document_was",
         "not enough memory while {purpose} ({e}); the document was not changed",
         [("purpose", purpose.to_string()), ("e", e.to_string())],
@@ -501,7 +501,7 @@ fn edit_tiles(
     let mut coords = crate::allocation::capacity(area.tiles().count(), purpose)?;
     coords.extend(area.tiles());
     // Untouched pixels read as the default where the surface has no tile.
-    let blank = if coords.iter().any(|&tc| s.tile(tc).is_none()) { Some(s.try_default_tile().map_err(oom)?) } else { None };
+    let blank = if coords.iter().any(|&tc| s.tile(tc).is_none()) { Some(s.try_default_tile().map_err(|e| oom(&e))?) } else { None };
     let dp = s.default_bytes();
     let surf = &*s;
     let edits = coords
@@ -541,7 +541,7 @@ fn edit_tiles(
                         continue;
                     }
                     if out.is_none() {
-                        let mut tile = surf.try_default_tile().map_err(oom)?;
+                        let mut tile = surf.try_default_tile().map_err(|e| oom(&e))?;
                         tile.bytes_mut().copy_from_slice(&source);
                         out = Some(tile);
                     }

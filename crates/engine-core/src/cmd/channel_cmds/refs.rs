@@ -269,12 +269,12 @@ pub(super) fn gray_plane(doc: &Document, layer: Option<LayerId>, active: Option<
 
         let profile = crate::color_cmds::document_profile(doc);
         if profile.same_bytes(Builtin::Srgb.profile()) {
-            let error = |e| EngineError::message_with(
+            let error = |e: &dyn std::fmt::Display| EngineError::message_with(
                 "error.core.refs.rgb_to_gray_conversion_failed_e",
                 "RGB to Gray conversion failed: {e}",
                 [("e", e.to_string())],
             );
-            let transform = lantern_cms::cached(&profile, Builtin::GrayGamma22.profile(), TransformOptions::default()).map_err(error)?;
+            let transform = lantern_cms::cached(&profile, Builtin::GrayGamma22.profile(), TransformOptions::default()).map_err(|e| error(&e))?;
             return red
                 .par_iter()
                 .zip(green)
@@ -282,7 +282,7 @@ pub(super) fn gray_plane(doc: &Document, layer: Option<LayerId>, active: Option<
                 .map_init(
                     || [0.0; 16],
                     |out, ((&r, &g), &b)| {
-                        transform.eval(&[r, g, b], out).map_err(error)?;
+                        transform.eval(&[r, g, b], out).map_err(|e| error(&e))?;
                         Ok(out[0])
                     },
                 )

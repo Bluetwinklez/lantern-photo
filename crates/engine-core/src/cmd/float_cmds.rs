@@ -158,7 +158,7 @@ fn cut_piece(base: &Surface, sel: &Surface, b: lantern_photo_geom::Rect, with_al
     let sb = with_alpha.sample.bytes();
     let alpha_off = dst_bpp - sb;
     let src_empty_default = same_fmt && base.default_bytes().iter().all(|&v| v == 0);
-    let oom = |e| EngineError::message_with(
+    let oom = |e: &dyn std::fmt::Display| EngineError::message_with(
         "error.core.float_cmds.not_enough_memory_while_floating_selection_e_the_document",
         "not enough memory while floating selection ({e}); the document was not changed",
         [("e", e.to_string())],
@@ -200,7 +200,7 @@ fn cut_piece(base: &Surface, sel: &Surface, b: lantern_photo_geom::Rect, with_al
             }
             let src_guard = src_tile.map(|t| t.bytes());
             let src_bytes: &[u8] = src_guard.as_deref().unwrap_or(base.default_bytes());
-            let mut out = piece.try_default_tile().map_err(oom)?;
+            let mut out = piece.try_default_tile().map_err(|e| oom(&e))?;
             let mut out_bytes = out.bytes_mut();
             let mut px = [0.0f32; 8];
             let mut has_content = false;
@@ -275,12 +275,12 @@ fn piece_outline(piece: &Surface, sample: lantern_photo_color::SampleType) -> Re
     if bpp == 0 || obpp == 0 || obpp > 8 {
         return Ok(o);
     }
-    let oom = |e| EngineError::message_with(
+    let oom = |e: &dyn std::fmt::Display| EngineError::message_with(
         "error.core.float_cmds.not_enough_memory_while_floating_selection_e_the_document",
         "not enough memory while floating selection ({e}); the document was not changed",
         [("e", e.to_string())],
     );
-    let solid = o.try_solid_tile(&[1.0]).map_err(oom)?;
+    let solid = o.try_solid_tile(&[1.0]).map_err(|e| oom(&e))?;
     let mut src = crate::allocation::capacity(piece.tiles().count(), "floating selection")?;
     src.extend(piece.tiles().map(|(&tc, t)| (tc, t.clone())));
     let blank = &o;
@@ -296,7 +296,7 @@ fn piece_outline(piece: &Surface, sample: lantern_photo_color::SampleType) -> Re
                     [("e", e.to_string())],
                 )
             })?;
-            let mut out = blank.try_default_tile().map_err(oom)?;
+            let mut out = blank.try_default_tile().map_err(|e| oom(&e))?;
             let (mut any, mut full) = (false, true);
             {
                 let mut ob = out.bytes_mut();
