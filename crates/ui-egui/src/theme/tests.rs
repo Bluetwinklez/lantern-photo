@@ -191,3 +191,20 @@ fn every_palette_holds_text_contrast() {
         assert!(contrast(t.caption_close_text, t.caption_close) >= 4.0, "{kind:?}: close button glyph");
     }
 }
+
+/// The high-contrast variant of every palette holds WCAG AA (4.5:1) for all text tiers and icons
+/// on every surface, and for the button and close-button labels.
+#[test]
+fn every_palette_has_an_aa_high_contrast_variant() {
+    for kind in AppTheme::all() {
+        let t = kind.high_contrast().tokens();
+        assert_eq!(t.dark, kind.tokens().dark, "{kind:?}: mode kept");
+        for surface in [t.chrome, t.dock, t.card, t.field] {
+            for (name, ink) in [("text", t.text), ("dim", t.text_dim), ("faint", t.text_faint), ("icon", t.icon), ("accent", t.accent_text)] {
+                assert!(contrast(ink, surface) >= 4.5, "{kind:?}: {name} on {surface:?}");
+            }
+        }
+        assert!(contrast(t.primary_text, t.primary_bg) >= 4.5, "{kind:?}: primary button label");
+        assert!(contrast(t.caption_close_text, t.caption_close) >= 4.5, "{kind:?}: close button glyph");
+    }
+}

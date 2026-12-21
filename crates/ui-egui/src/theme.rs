@@ -1242,6 +1242,49 @@ pub fn canvas_bg(t: &Tokens) -> Color32 {
     t.canvas
 }
 
+impl Tokens {
+    /// A WCAG AA variant of these tokens: surfaces pushed toward black (dark themes) or white
+    /// (light themes) and text at full strength, so every label holds 4.5:1 on every surface.
+    pub fn high_contrast(&self) -> Tokens {
+        let dark = self.dark;
+        let surface = |c: Color32| {
+            let f = |v: u8| -> u8 {
+                if dark { (f32::from(v) * 0.35).round() as u8 } else { (f32::from(v) + (255.0 - f32::from(v)) * 0.65).round() as u8 }
+            };
+            Color32::from_rgb(f(c.r()), f(c.g()), f(c.b()))
+        };
+        let deep = |c: Color32, k: f32| {
+            let f = |v: u8| -> u8 { (f32::from(v) * k).round() as u8 };
+            Color32::from_rgb(f(c.r()), f(c.g()), f(c.b()))
+        };
+        let ink = if dark { Color32::WHITE } else { Color32::BLACK };
+        Tokens {
+            chrome: surface(self.chrome),
+            canvas: surface(self.canvas),
+            dock: surface(self.dock),
+            card: surface(self.card),
+            field: surface(self.field),
+            text: ink,
+            text_dim: ink,
+            text_faint: ink,
+            icon: ink,
+            accent_text: ink,
+            primary_bg: deep(self.primary_bg, 0.45),
+            primary_text: Color32::WHITE,
+            caption_close: deep(self.caption_close, 0.4),
+            caption_close_text: Color32::WHITE,
+            ..*self
+        }
+    }
+}
+
+impl AppTheme {
+    /// This theme with its tokens replaced by their high-contrast variant.
+    pub fn high_contrast(&self) -> AppTheme {
+        AppTheme { id: self.id.clone(), tokens: self.tokens.high_contrast(), library: self.library.clone() }
+    }
+}
+
 #[cfg(test)]
 mod tests;
 
