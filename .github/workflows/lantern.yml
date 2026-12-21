@@ -49,6 +49,9 @@ jobs:
         with: { cache-on-failure: true }
       - name: Test
         run: cargo test --workspace --exclude xtask --exclude lantern-photo-web --no-fail-fast
+      - name: Startup perf rows (informational, debug build)
+        continue-on-error: true
+        run: cargo run -p lantern-photo-ui-egui --example perf_scenarios -- --quick --cpu --group startup --reps 3
 
   package:
     runs-on: windows-latest

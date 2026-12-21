@@ -544,7 +544,7 @@ fn main() {
     // A panic in one group (a crash the scenario found) is reported against the row that was
     // running, and the other groups still run.
     type Group = fn(&mut Bench, &Sizes);
-    let groups: [(&str, Group); 10] = [
+    let groups: [(&str, Group); 11] = [
         ("layered", layered_scenarios),
         ("many layers", many_layer_scenarios),
         ("full-canvas layers", full_canvas_layer_scenarios),
@@ -555,6 +555,7 @@ fn main() {
         ("first document", first_document_scenarios),
         ("redraw area", redraw_area_scenarios),
         ("photo layer", photo_layer_scenarios),
+        ("startup", startup_scenarios),
     ];
     let use_gpu = b.gpu.is_some();
     if let Some(wanted) = arg(&args, "--group")
@@ -601,6 +602,52 @@ fn main() {
             eprintln!("{e}");
             std::process::exit(1);
         }
+    }
+}
+
+/// Application startup rows (B2-PHOTO-09): the time from building the app to its first full frame,
+/// and the time of an idle frame after it. Each row also records the resident-set peak while it
+/// ran, which is the idle-memory figure of an app with an empty document.
+fn startup_scenarios(b: &mut Bench, _sz: &Sizes) {
+    const FIRST: &str = "startup: time to first full frame";
+    const IDLE: &str = "startup: idle frame after the first frame";
+    if !b.wanted(FIRST) && !b.wanted(IDLE) {
+        return;
+    }
+    b.current = Some(FIRST.into());
+    b.sampler.reset();
+    let (mut first, mut idle) = (Vec::new(), Vec::new());
+    let mut failure = None;
+    for _ in 0..b.reps.min(5) {
+        let mut session = Session::new();
+        if let Err(e) = exec(&mut session, "file.new", json!({"width": 640, "height": 480, "background": "white"})) {
+            failure = Some(e);
+            break;
+        }
+        let started = Instant::now();
+        let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).with_max_steps(4).build_eframe(move |cc| {
+            lantern_photo_ui_egui::LanternPhotoApp::setup_context(&cc.egui_ctx, Default::default());
+            lantern_photo_ui_egui::LanternPhotoApp::with_context(cc.egui_ctx.clone(), session, lantern_photo_ui_egui::Services::default())
+        });
+        harness.run_steps(2);
+        first.push(ms(started));
+        harness.run_steps(3);
+        let t = Instant::now();
+        harness.step();
+        idle.push(ms(t));
+    }
+    if let Some(error) = failure {
+        println!("{FIRST:<52} ERROR {error}");
+        b.errors.push((FIRST.into(), error));
+        return;
+    }
+    let rss = b.sampler.peak().map_or(0, |v| v >> 20);
+    println!("startup: peak resident set {rss} MB while the rows ran");
+    if b.wanted(FIRST) {
+        b.record_with_gpu_bytes(FIRST, &first, &[], Ok(()), None);
+    }
+    if b.wanted(IDLE) {
+        b.record_with_gpu_bytes(IDLE, &idle, &[], Ok(()), None);
     }
 }
 

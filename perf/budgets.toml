@@ -111,6 +111,24 @@ args = ["4", "2", "--reps", "5"]
 quick_args = ["2", "0.25", "--reps", "3"]
 note = "synthetic Photomerge multi-band blend; resident-set peak includes input/output buffers"
 
+# ---- startup (B2-PHOTO-09): reported only; budgets start as warnings --------------------------
+
+[[scenario]]
+id = "S1"
+title = "Time to first full frame (empty-config launch, software canvas)"
+bench = "perf_scenarios"
+row = "startup: time to first full frame"
+budget_ms = 3500
+enforce = false  # audit P-01 measured about 3300 ms on a software rasterizer
+
+[[scenario]]
+id = "S2"
+title = "Idle frame after the first frame (peak resident set is recorded on the row)"
+bench = "perf_scenarios"
+row = "startup: idle frame after the first frame"
+budget_ms = 50
+enforce = false  # new row: a warning until a baseline exists
+
 # ---- #209: interactive edits on layered documents (20 MP, styled layers) ---------------------
 
 [[scenario]]
