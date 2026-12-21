@@ -13,8 +13,8 @@ fn a_document_saved_with_the_legacy_extension_opens_again() {
 
     let legacy = dir.path().join("legacy.pcraft");
     let current = dir.path().join("current.lphoto");
-    s.execute("file.saveAs", json!({"path": legacy.to_string_lossy()})).unwrap();
-    s.execute("file.saveAs", json!({"path": current.to_string_lossy()})).unwrap();
+    s.execute("file.saveACopy", json!({"path": legacy.to_string_lossy()})).unwrap();
+    s.execute("file.saveACopy", json!({"path": current.to_string_lossy()})).unwrap();
     let (old, new) = (std::fs::read(&legacy).unwrap(), std::fs::read(&current).unwrap());
     assert!(!old.is_empty());
     assert_eq!(old[..4], new[..4], "the legacy extension holds the same native container");
