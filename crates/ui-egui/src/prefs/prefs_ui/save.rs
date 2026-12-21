@@ -200,6 +200,7 @@ fn link_updates(app: &mut LanternPhotoApp, ctx: &egui::Context) {
     if !has_links {
         return;
     }
+    crate::dialogs::external_links_prompt::ask(app, ctx);
     let last: f64 = ctx.data(|d| d.get_temp(last_key)).unwrap_or(f64::NEG_INFINITY);
     if now - last >= 2.0 || (focused && !was_focused) {
         ctx.data_mut(|d| d.insert_temp(last_key, now));

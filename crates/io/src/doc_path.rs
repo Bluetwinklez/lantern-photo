@@ -18,6 +18,8 @@ pub enum NotFollowed {
     Refused(Refused),
     /// The path is relative and the document has no file to take it from.
     NoDocumentFolder,
+    /// The file is outside the document's folder and the user has not agreed to load such links yet.
+    NeedsApproval,
 }
 
 impl fmt::Display for NotFollowed {
@@ -25,6 +27,7 @@ impl fmt::Display for NotFollowed {
         match self {
             Self::Refused(r) => r.fmt(f),
             Self::NoDocumentFolder => f.write_str("the path is relative and the document has not been saved"),
+            Self::NeedsApproval => f.write_str("the file is outside the document's folder and has not been approved"),
         }
     }
 }

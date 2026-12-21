@@ -350,3 +350,22 @@ fn walkdir(d: &Path) -> Vec<PathBuf> {
     }
     out
 }
+
+/// A link out of the document's folder waits for the user's agreement; one beside it never does.
+#[test]
+fn links_outside_the_documents_folder_need_approval_only_while_asking() {
+    use super::{NotFollowed, check_consent, external_links, is_outside};
+    let folder = dir("consent");
+    let document = folder.join("art.lphoto");
+    let beside = folder.join("logo.png");
+    let outside = std::env::temp_dir().join("lantern-photo-elsewhere").join("logo.png");
+    assert!(!is_outside(&beside, &document));
+    assert!(is_outside(&outside, &document));
+    assert_eq!(check_consent(beside.clone(), Some(&document), true, false), Ok(beside.clone()), "beside the document");
+    assert_eq!(check_consent(outside.clone(), Some(&document), true, false), Err(NotFollowed::NeedsApproval));
+    assert_eq!(check_consent(outside.clone(), Some(&document), false, false), Ok(outside.clone()), "not asking");
+    assert_eq!(check_consent(outside.clone(), Some(&document), true, true), Ok(outside.clone()), "approved");
+    assert_eq!(check_consent(outside.clone(), None, true, false), Ok(outside.clone()), "no document folder to compare with");
+    let stored = [outside.to_string_lossy().into_owned(), "logo.png".to_string()];
+    assert_eq!(external_links(stored.iter().map(String::as_str), &document), [stored[0].clone()]);
+}

@@ -555,6 +555,7 @@ pub(crate) const PROMPTS: &[PromptRow] = &[
     crate::tools::perspective_crop_ui::answer,
     live_shape_prompt::answer,
     video_transform_prompt::answer,
+    external_links_prompt::answer,
     replace_layer_mask_prompt::answer,
     replace_vector_mask_prompt::answer,
     assign_profile_layers_alert::answer,
@@ -948,6 +949,7 @@ pub mod delete_group_alert;
 pub mod delete_layer_prompt;
 pub mod discard_ui;
 pub mod disk_change_prompt;
+pub(crate) mod external_links_prompt;
 pub mod distort_ui;
 #[cfg(test)]
 mod duplicate_layer_layout_tests;

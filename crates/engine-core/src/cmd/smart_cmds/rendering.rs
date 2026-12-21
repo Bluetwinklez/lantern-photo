@@ -712,7 +712,7 @@ pub(super) fn refresh_or_fail_in(doc: &mut Document, id: LayerId, ctx: &JobCtx) 
         return Ok(());
     }
     if let SmartSource::Linked { path } = &smart(doc, id)?.source
-        && let Err(why @ crate::doc_path::NotFollowed::Refused(_)) = crate::doc_path::resolve(path)
+        && let Err(why @ (crate::doc_path::NotFollowed::Refused(_) | crate::doc_path::NotFollowed::NeedsApproval)) = crate::doc_path::resolve(path)
     {
         return Err(crate::doc_path::refusal("the linked file", path, why));
     }
