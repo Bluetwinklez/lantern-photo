@@ -137,6 +137,12 @@ pub(super) fn sync_tooltips(app: &LanternPhotoApp, ctx: &egui::Context) {
     }
 }
 
+/// Where a context remembers whether the theme on screen is the high-contrast variant, so turning
+/// Interface › High Contrast on or off shows the other one at the next frame.
+pub(crate) fn high_contrast_shown_id() -> egui::Id {
+    egui::Id::new("lantern-photo-high-contrast-shown")
+}
+
 /// Shows the theme the saved appearance mode and slots select, without changing them, when it
 /// isn't the one on screen. Runs every frame, so it only compares the slot's id and the mode; a
 /// slot the suite can't resolve, shown as the mode's default, resolves again only when
@@ -147,7 +153,9 @@ pub(crate) fn sync_appearance(app: &mut LanternPhotoApp, ctx: &egui::Context) {
     // The native service also covers Wayland sessions where winit has no system theme.
     let (slot, dark) = selected_slot(&app.session.prefs().interface, system_theme(app, ctx));
     let shown = &app.ui.theme;
-    if dark == shown.is_dark() && (slot == shown.id().as_str() || app.framework.shows_fallback_for(slot, shown)) {
+    let high_contrast = app.session.prefs().interface.high_contrast;
+    let shown_high_contrast = ctx.data(|d| d.get_temp::<bool>(high_contrast_shown_id())).unwrap_or(false);
+    if dark == shown.is_dark() && (slot == shown.id().as_str() || app.framework.shows_fallback_for(slot, shown)) && high_contrast == shown_high_contrast {
         return;
     }
     show_selected_theme(app, ctx);
@@ -163,7 +171,8 @@ pub(crate) fn show_selected_theme(app: &mut LanternPhotoApp, ctx: &egui::Context
         return;
     }
     let selected = app.framework.theme_for(&id, dark, ctx);
-    if app.ui.theme != selected {
+    let shown_high_contrast = ctx.data(|d| d.get_temp::<bool>(high_contrast_shown_id())).unwrap_or(false);
+    if app.ui.theme != app.effective_theme(selected.clone()) || shown_high_contrast != app.session.prefs().interface.high_contrast {
         app.apply_theme(ctx, selected);
     }
 }

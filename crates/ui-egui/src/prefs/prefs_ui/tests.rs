@@ -2171,3 +2171,21 @@ fn memory_usage_percent_keeps_its_label_whole_in_a_wider_window() {
     let label = rect("Memory Usage Percent");
     assert!(label.height() < line * 1.5, "Memory Usage Percent stays on one line: {label:?}, a line is {line}");
 }
+
+#[test]
+fn high_contrast_preference_shows_the_high_contrast_variant_and_back() {
+    let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), crate::Services::default());
+    let ctx = app.ctx().clone();
+    sync_appearance(&mut app, &ctx);
+    let normal = app.ui.theme.clone();
+    assert!(!app.session.prefs().interface.high_contrast, "off by default");
+
+    app.run("prefs.set", json!({"values": {"interface.highContrast": true}})).unwrap();
+    sync_appearance(&mut app, &ctx);
+    assert_eq!(app.ui.theme, normal.high_contrast());
+    assert_ne!(app.ui.theme, normal);
+
+    app.run("prefs.set", json!({"values": {"interface.highContrast": false}})).unwrap();
+    sync_appearance(&mut app, &ctx);
+    assert_eq!(app.ui.theme, normal);
+}

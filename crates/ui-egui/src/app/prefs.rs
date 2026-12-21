@@ -53,8 +53,15 @@ impl LanternPhotoApp {
         Some(why.message(id))
     }
 
+    /// `theme` as the interface shows it: its high-contrast variant while Interface › High Contrast is on.
+    pub(crate) fn effective_theme(&self, theme: theme::AppTheme) -> theme::AppTheme {
+        if self.session.prefs().interface.high_contrast { theme.high_contrast() } else { theme }
+    }
+
     pub(crate) fn apply_theme(&mut self, ctx: &egui::Context, theme: theme::AppTheme) {
-        self.ui.theme = theme;
+        self.ui.theme = self.effective_theme(theme);
+        let shown = self.session.prefs().interface.high_contrast;
+        ctx.data_mut(|d| d.insert_temp(crate::prefs_ui::high_contrast_shown_id(), shown));
         theme::apply(ctx, &self.ui.theme);
     }
 

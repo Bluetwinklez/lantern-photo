@@ -259,7 +259,7 @@ pub(super) fn rules(ctx: &egui::Context) -> Vec<SettingRule> {
 fn interface_group(key: &str) -> &'static str {
     match key {
         "appearanceMode" | "darkTheme" | "lightTheme" | "favoriteThemes" | "density" | "canvasColor" | "canvasCustomColor" | "canvasBorder" => "Appearance",
-        "language" | "uiFontSize" | "uiScale" => "Presentation",
+        "language" | "uiFontSize" | "uiScale" | "highContrast" => "Presentation",
         _ => "Options",
     }
 }
@@ -275,6 +275,7 @@ fn label_override(key: &str) -> Option<&'static str> {
     Some(match key {
         "appearanceMode" => "Appearance Mode",
         "exrAcesCg" => "Open color-less EXR as ACEScg",
+        "highContrast" => "High Contrast Interface",
         "darkTheme" => "Dark Theme",
         "lightTheme" => "Light Theme",
         "automaticallyCheckUpdates" => "Automatically Check for Updates",

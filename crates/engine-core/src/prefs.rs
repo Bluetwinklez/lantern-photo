@@ -372,6 +372,9 @@ pub struct Interface {
     pub language: String,
     pub ui_font_size: UiFontSize,
     pub ui_scale: UiScale,
+    /// Draw the interface in the selected theme's high-contrast variant: every label holds the WCAG AA
+    /// ratio against the surface it sits on.
+    pub high_contrast: bool,
     /// Show the repeating dot pattern on the canvas surround (including the empty workspace).
     /// Disable for a uniform background, for example on OLED displays (#2264).
     pub show_canvas_dots: bool,
@@ -457,6 +460,7 @@ impl Default for Interface {
             ui_scale: UiScale::Auto,
             language: "auto".into(),
             ui_font_size: UiFontSize::Small,
+            high_contrast: false,
             show_channels_in_color: false,
             dynamic_color_sliders: true,
             show_menu_colors: true,
