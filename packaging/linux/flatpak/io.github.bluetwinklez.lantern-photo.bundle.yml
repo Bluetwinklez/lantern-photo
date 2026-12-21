@@ -109,7 +109,7 @@ modules:
       - install -Dm755 bin/lantern-photo /app/bin/lantern-photo
       - install -Dm755 bin/lantern-photo-cli /app/bin/lantern-photo-cli
       - install -Dm644 share/applications/io.github.bluetwinklez.lantern-photo.desktop /app/share/applications/io.github.bluetwinklez.lantern-photo.desktop
-      # .pcraft, .psb and .qoi; the runtime's shared-mime-info already knows PSD and the rest.
+      # .lphoto, the legacy .pcraft, .psb and .qoi; the runtime's shared-mime-info already knows PSD and the rest.
       - install -Dm644 share/mime/packages/io.github.bluetwinklez.lantern-photo.xml /app/share/mime/packages/io.github.bluetwinklez.lantern-photo.xml
       # Already has the release's version and date substituted by package.sh.
       - install -Dm644 share/metainfo/io.github.bluetwinklez.lantern-photo.metainfo.xml /app/share/metainfo/io.github.bluetwinklez.lantern-photo.metainfo.xml

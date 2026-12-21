@@ -98,6 +98,17 @@ try {
   $guards = @(Read-Rows $database 'SELECT `Condition`, `Description` FROM `LaunchCondition`' 2 |
     Where-Object { $_[0] -match 'LANTERN_(USER|MACHINE)_DIR' })
   if ($guards.Count -ne 2) { throw 'Expected both duplicate-installation guards.' }
+  # Lantern Photo registers both native extensions under one document ProgId: .lphoto with the open
+  # verb, and the legacy .pcraft alias (no verb of its own). Read them from the built MSI tables.
+  if ($policy.id -eq 'lantern-photo') {
+    $extensions = @{}
+    foreach ($row in (Read-Rows $database 'SELECT `Extension`, `ProgId_` FROM `Extension`' 2)) { $extensions[$row[0]] = $row[1] }
+    foreach ($ext in @('lphoto', 'pcraft')) {
+      if ($extensions[$ext] -ne 'LanternPhoto.Document') { throw ".$ext must be registered to the LanternPhoto.Document ProgId (found '$($extensions[$ext])')." }
+    }
+    $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
+    if ($verbs.Count -ne 1) { throw 'The .lphoto extension must carry the open verb the .pcraft alias relies on.' }
+  }
   $cases = 0
   foreach ($scope in @('', '2', '1')) {
     foreach ($user in @('', 'D:\Existing user app')) {
