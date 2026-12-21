@@ -132,7 +132,8 @@ pub(crate) fn close_spelling(app: &mut LanternPhotoApp, ctx: &egui::Context) {
     if let Some(token) = d.resume {
         let _ = crate::actions::resume_spelling(app, token);
         if let Some(error) = recording_error {
-            app.ui.status = format!("{error} ({})", app.ui.status);
+            let status = format!("{error} ({})", app.ui.status);
+            app.ui.status = status;
             app.ui.status_error = true;
         }
     }

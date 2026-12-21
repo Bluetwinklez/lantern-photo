@@ -80,7 +80,7 @@ fn a_settled_frame_builds_no_derived_value() {
 fn a_status_message_runs_only_the_status_bar() {
     let mut h = harness(1, 0, 0);
     h.run_steps(2);
-    h.state_mut().ui.status = "Saved".into();
+    h.state_mut().ui.status = tl!("Saved").into();
     h.run_steps(1);
     assert!(h.query_all_by_label("Saved").next().is_some(), "the new status message is visible");
     let runs = last_frame_memo_runs(&h.ctx);
@@ -197,7 +197,7 @@ fn the_status_bar_sits_inside_the_window_when_its_views_run_and_replay() {
     // A settled frame replays the bar's views; a status message runs its body again.
     for step in ["settled", "a status message"] {
         if step == "a status message" {
-            h.state_mut().ui.status = "Saved".into();
+            h.state_mut().ui.status = tl!("Saved").into();
         }
         h.run_steps(2);
         let Some(field) = field(&h) else { panic!("{step}: the status bar shows its zoom field") };

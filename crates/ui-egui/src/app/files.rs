@@ -746,7 +746,8 @@ impl LanternPhotoApp {
                 &[("what", &full), ("n", &e.to_string())],
             );
             let written = crate::i18n::fmt(tl!("{ok} written to {dir}"), &[("ok", &asset_ok.to_string()), ("dir", &asset_dir)]);
-            self.ui.status = format!("{title} ({written}): {}", asset_errors[0]);
+            let status = format!("{title} ({written}): {}", asset_errors[0]);
+            self.ui.status = status;
             self.ui.status_error = true;
             notices::post(self, title, asset_errors, lantern::theme::variant::Tone::Bad, None);
         }

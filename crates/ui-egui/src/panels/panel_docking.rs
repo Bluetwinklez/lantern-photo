@@ -438,7 +438,8 @@ pub(crate) fn show(app: &mut LanternPhotoApp, ui: &mut egui::Ui, panels_hidden: 
     probe::record_windows(&ctx, app.ui.docking.layout(), &output.windows);
     let DockAreaOutput { actions, requested, events, error, edit, window_files, .. } = output;
     if let Some(error) = error {
-        app.ui.status = format!("{}: {}", tl!("Invalid panel layout"), error.error);
+        let status = format!("{}: {}", tl!("Invalid panel layout"), error.error);
+        app.ui.status = status;
     }
     let dragging = dragging(&edit);
     let changes: Vec<Action<String>> = actions.into_iter().chain(requested).collect();

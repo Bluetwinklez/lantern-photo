@@ -283,7 +283,7 @@ fn bad_params_and_no_document_are_errors_not_panics() {
         ("view.colorSamplers.delete", json!({})),
         ("view.colorSamplers.move", json!({"index": 4_294_967_296u64, "x": 1, "y": 1})),
     ] {
-        assert!(matches!(s.execute(id, p.clone()), Err(EngineError::BadParams { .. }) | Err(EngineError::Other(_))), "{id} {p}");
+        assert!(matches!(s.execute(id, p.clone()), Err(EngineError::BadParams { .. } | EngineError::Other(_) | EngineError::Reported(_))), "{id} {p}");
     }
     // An off-canvas point is refused and places nothing.
     assert!(points(&mut s).is_empty());
