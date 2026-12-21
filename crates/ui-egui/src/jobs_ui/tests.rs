@@ -1253,3 +1253,27 @@ fn asynchronous_place_completion_displays_result_warnings() {
     );
     assert!(app.ui.notices.iter().any(|notice| notice.lines.iter().any(|line| line == warning)));
 }
+
+#[test]
+fn one_writer_per_file_sees_through_other_spellings_of_the_path() {
+    let dir = std::env::temp_dir().join(format!("lantern-photo-same-save-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("a.lphoto");
+    std::fs::write(&file, b"x").unwrap();
+    let plain = file.to_string_lossy().into_owned();
+    let dotted = dir.join(".").join("a.lphoto").to_string_lossy().into_owned();
+    assert!(super::same_save_target(&plain, &plain));
+    assert!(super::same_save_target(&plain, &dotted), "./ spelling of the same file");
+    let other = dir.join("b.lphoto");
+    std::fs::write(&other, b"y").unwrap();
+    assert!(!super::same_save_target(&plain, &other.to_string_lossy()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_folder_flush_is_not_reported_as_a_failed_save() {
+    let flush = "a.lphoto was written, but the folder could not be flushed to disk, so the save may not survive a power loss or crash; save again or to another folder";
+    assert_eq!(super::save_failure_message(flush), flush);
+    assert!(super::save_failure_message("cannot save a.lphoto: disk is full").contains("cannot save a.lphoto"));
+    assert_ne!(super::save_failure_message("cannot save a.lphoto: disk is full"), "cannot save a.lphoto: disk is full");
+}

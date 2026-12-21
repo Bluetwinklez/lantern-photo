@@ -433,6 +433,22 @@ fn finish_open_tab_with(app: &mut LanternPhotoApp, tab: &OpenTab, v: &Value, kep
     r
 }
 
+/// The text of a failed save. When only the folder flush failed after the rename the new bytes are
+/// in place, and the file layer's own wording ("... may not survive a power loss ...") says so;
+/// it is shown as it is, without the "Save failed" prefix that would say the opposite.
+pub(crate) fn save_failure_message(error: &str) -> String {
+    if error.contains("may not survive a power loss") {
+        return error.to_string();
+    }
+    crate::i18n::fmt(tl!("Save failed: {error}"), &[("error", error)])
+}
+
+/// Do a running save to `running` and a new one to `path` write the same file? Compared by the file
+/// on disk (case, `./` and links), not by the text of the path.
+fn same_save_target(running: &str, path: &str) -> bool {
+    running == path || lantern_photo_engine::file_cmds::same_file(running, path)
+}
+
 /// Save the active document to `path` in the background: `save` encodes and writes it on a
 /// worker while the window keeps drawing and shows the progress dialog. The document is locked
 /// until the job ends, which [`tick`] records like a synchronous save. `Ok(None)`: started;
@@ -456,7 +472,7 @@ pub fn start_save(
     crate::app::ensure_memory_to_save(&st.doc, &path)?;
     let name = crate::file_open::display_name(&path);
     // One writer per file: an older snapshot must not land after a newer one.
-    if app.jobs.saves.iter().any(|s| s.path == path) {
+    if app.jobs.saves.iter().any(|s| same_save_target(&s.path, &path)) {
         return Err(crate::i18n::fmt(tl!("A save to {name} is still running; try again when it finishes"), &[("name", &name)]));
     }
     // The file keeps the Layer Mask Display Options the document shows, also inherited ones.
@@ -536,7 +552,7 @@ fn finish_save(
             // Don't close the window over the error.
             app.jobs.close_after_saves = false;
             let err = display_failure(error, reply);
-            notices::error(app, crate::i18n::fmt(tl!("Save failed: {error}"), &[("error", &err)]));
+            notices::error(app, save_failure_message(&err));
         }
         JobOutcome::Cancelled => {
             app.jobs.close_after_saves = false;

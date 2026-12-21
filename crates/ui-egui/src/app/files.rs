@@ -792,7 +792,7 @@ impl LanternPhotoApp {
         }
         match written {
             Err(e) => {
-                self.ui.status = crate::i18n::fmt(tl!("Save failed: {error}"), &[("error", &e)]);
+                self.ui.status = crate::jobs_ui::save_failure_message(&e);
                 self.ui.status_error = true;
             }
             Ok(Some(_)) if !copy => crate::discard_ui::saved_document(self, ctx, doc),
