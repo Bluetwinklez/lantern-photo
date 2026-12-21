@@ -268,6 +268,29 @@ pub fn replace_token_file(path: &Path) -> Result<String, AutomationError> {
     Ok(token)
 }
 
+/// The file a launch given neither a token nor a token file writes its generated token to.
+pub const LAUNCH_TOKEN_FILE: &str = "launch-control-token";
+
+/// A fresh token written to [`LAUNCH_TOKEN_FILE`] in `dir` (user-only on Unix, replacing the
+/// previous launch's), so only its path need be shown: stderr ends up in logs.
+pub fn launch_token_in(dir: &Path) -> Result<(String, PathBuf), AutomationError> {
+    let path = dir.join(LAUNCH_TOKEN_FILE);
+    let token = replace_token_file(&path)?;
+    Ok((token, path))
+}
+
+/// The token for a server started with neither a token nor a token file: a fresh one written to
+/// a file in the per-user agent folder of the `settings` directory, with that file's path. With no
+/// such folder the token comes back alone and the caller has nowhere safer than its own output.
+pub fn fresh_launch_token(settings: Option<&Path>) -> Result<(String, Option<PathBuf>), AutomationError> {
+    if let Some(dir) = settings.and_then(|s| crate::app_dirs::agent_connection_dir(s).ok())
+        && let Ok((token, path)) = launch_token_in(&dir)
+    {
+        return Ok((token, Some(path)));
+    }
+    Ok((generate_token()?, None))
+}
+
 /// Resolve a server token. With no supplied token or file, a fresh token is returned.
 /// A missing token file is created atomically; an existing one is read and validated.
 pub fn server_token(supplied: Option<&str>, token_file: Option<&Path>) -> Result<String, AutomationError> {
@@ -488,6 +511,21 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_launch_token_goes_to_a_file_and_is_replaced_by_the_next_launch() {
+        let dir = std::env::temp_dir().join(format!("lantern-photo-launch-token-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (first, path) = launch_token_in(&dir).unwrap();
+        assert_eq!(path, dir.join(LAUNCH_TOKEN_FILE));
+        validate_token(&first).unwrap();
+        assert_eq!(client_token(None, Some(&path)).unwrap(), first);
+        let (second, same) = launch_token_in(&dir).unwrap();
+        assert_eq!(same, path);
+        assert_ne!(first, second);
+        assert_eq!(client_token(None, Some(&path)).unwrap(), second);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

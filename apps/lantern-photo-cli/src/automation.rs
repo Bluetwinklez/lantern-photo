@@ -67,11 +67,18 @@ pub(crate) fn serve(a: &ServeArgs, err: &mut dyn Write) -> Result {
             }
             let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port)).to_string();
             let (supplied, token_file) = (a.control.control_token.as_deref(), a.control.control_token_file.as_deref());
-            let token = security::server_token(supplied, token_file)?;
-            if let Some(path) = token_file {
+            let (token, launch_file) = if supplied.is_none() && token_file.is_none() {
+                let settings = lantern_photo_automation::app_dirs::from_env().dir;
+                security::fresh_launch_token(settings.as_deref())?
+            } else {
+                (security::server_token(supplied, token_file)?, None)
+            };
+            if let Some(path) = token_file.map(std::path::Path::to_path_buf).or(launch_file) {
                 let _ = writeln!(err, "lantern-photo-cli control token file: {}", path.display());
             } else if supplied.is_none() {
                 let _ = writeln!(err, "lantern-photo-cli control token: {token}");
+            } else if lantern_photo_automation::args::token_on_command_line(std::env::args_os()) {
+                let _ = writeln!(err, "lantern-photo-cli: warning: {}", lantern_photo_automation::args::TOKEN_ARGV_WARNING);
             }
             lantern_photo_automation::rpc::serve_tcp(&addr, h, token, |local| {
                 let _ = writeln!(err, "lantern-photo-cli serving on {local}");

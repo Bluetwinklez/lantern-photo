@@ -30,6 +30,36 @@ pub struct ControlArgs {
     pub control_token_file: Option<PathBuf>,
 }
 
+/// Is a control token among `args` (the process's command line)? It then shows in the process
+/// list of every local user; a token file or the environment does not.
+pub fn token_on_command_line(args: impl IntoIterator<Item = OsString>) -> bool {
+    args.into_iter().any(|a| {
+        let a = a.to_string_lossy();
+        a == "--control-token" || a.starts_with("--control-token=")
+    })
+}
+
+/// The warning for a token given on the command line.
+pub const TOKEN_ARGV_WARNING: &str = "a control token on the command line is visible to other local users in the process list; use --control-token-file or LANTERN_PHOTO_CONTROL_TOKEN_FILE instead";
+
+#[cfg(test)]
+mod token_argv_tests {
+    use super::token_on_command_line;
+
+    fn args(list: &[&str]) -> Vec<std::ffi::OsString> {
+        list.iter().map(std::ffi::OsString::from).collect()
+    }
+
+    #[test]
+    fn only_the_token_flag_counts_not_the_token_file_flag() {
+        assert!(token_on_command_line(args(&["lantern-photo", "--control-token", "ab"])));
+        assert!(token_on_command_line(args(&["lantern-photo", "--control-token=ab"])));
+        assert!(!token_on_command_line(args(&["lantern-photo", "--control-token-file", "t"])));
+        assert!(!token_on_command_line(args(&["lantern-photo", "--control-token-file=t", "--control", "1"])));
+        assert!(!token_on_command_line(args(&["lantern-photo"])));
+    }
+}
+
 /// The folders automation may touch. Without a root, that direction of access is denied. No
 /// variable stands in for them here: one exported for the desktop app must not widen headless
 /// `lantern-photo-cli` access (#1551); the desktop app adds its own.

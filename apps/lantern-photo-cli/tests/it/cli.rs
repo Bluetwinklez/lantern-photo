@@ -1982,7 +1982,7 @@ fn control_token_env_vars_are_the_flags_fallbacks() {
     let err = serve_tcp_stderr(bin().args(["serve", "--port"]).arg(free_port().to_string()).env("LANTERN_PHOTO_CONTROL_TOKEN", &token));
     assert!(err.contains("lantern-photo-cli serving on") && !err.contains("control token"), "{err}");
     let err = serve_tcp_stderr(bin().args(["serve", "--port"]).arg(free_port().to_string()).env("LANTERN_PHOTO_CONTROL_TOKEN", ""));
-    assert!(err.contains("lantern-photo-cli serving on") && err.contains("lantern-photo-cli control token: "), "{err}");
+    assert!(err.contains("lantern-photo-cli serving on") && err.contains("lantern-photo-cli control token"), "{err}");
 }
 
 /// #8802: Deselect with nothing selected is skipped in a `run`, as action playback does (#6744),

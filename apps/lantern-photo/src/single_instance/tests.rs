@@ -162,15 +162,46 @@ fn a_hung_instance_never_swallows_a_file() {
 #[test]
 fn requests_without_the_token_or_malformed_are_rejected() {
     let token = generate_token().unwrap();
-    let ok = parse_request(&json!({"token": token, "open": ["a"], "wait_ms": 250}).to_string(), &token);
+    let (cn, sn) = (generate_nonce().unwrap(), generate_nonce().unwrap());
+    let proof = handshake_proof(&token, ProofRole::Client, &cn, &sn).unwrap();
+    let ok = parse_request(&json!({"proof": proof, "open": ["a"], "wait_ms": 250}).to_string(), &token, &cn, &sn);
     assert_eq!(ok, Some((vec!["a".to_string()], Duration::from_millis(250))));
-    let wrong = generate_token().unwrap();
-    assert_eq!(parse_request(&json!({"token": wrong, "open": ["a"]}).to_string(), &token), None);
-    for bad in ["", "not json", "{}", r#"{"token":5}"#, &json!({"token": token}).to_string(), &json!({"token": token, "open": [1]}).to_string()] {
-        assert_eq!(parse_request(bad, &token), None, "{bad:?}");
+    let wrong = handshake_proof(&generate_token().unwrap(), ProofRole::Client, &cn, &sn).unwrap();
+    assert_eq!(parse_request(&json!({"proof": wrong, "open": ["a"]}).to_string(), &token, &cn, &sn), None);
+    // The token itself, or a proof for other nonces, no longer opens anything.
+    assert_eq!(parse_request(&json!({"proof": token, "open": ["a"]}).to_string(), &token, &cn, &sn), None);
+    assert_eq!(parse_request(&json!({"proof": proof, "open": ["a"]}).to_string(), &token, &sn, &cn), None);
+    for bad in ["", "not json", "{}", r#"{"proof":5}"#, &json!({"proof": proof}).to_string(), &json!({"proof": proof, "open": [1]}).to_string()] {
+        assert_eq!(parse_request(bad, &token, &cn, &sn), None, "{bad:?}");
     }
     let many: Vec<String> = (0..=MAX_PATHS).map(|i| i.to_string()).collect();
-    assert_eq!(parse_request(&json!({"token": token, "open": many}).to_string(), &token), None);
+    assert_eq!(parse_request(&json!({"proof": proof, "open": many}).to_string(), &token, &cn, &sn), None);
+}
+
+/// S-08: a listener that cannot prove it holds the token is never sent the token or the paths.
+#[test]
+fn a_listener_that_cannot_prove_the_token_receives_no_paths() {
+    use std::io::BufRead;
+    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let impostor = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut hello = String::new();
+        reader.read_line(&mut hello).unwrap();
+        let mut out = stream;
+        let fake = json!({"nonce": generate_nonce().unwrap(), "proof": generate_nonce().unwrap()});
+        writeln!(out, "{fake}").unwrap();
+        let mut rest = String::new();
+        let _ = reader.read_line(&mut rest);
+        (hello, rest)
+    });
+    let token = generate_token().unwrap();
+    let result = send(&Endpoint::Port(port), &token, &["secret.psd".into()], Instant::now() + Duration::from_secs(5));
+    assert!(result.is_err());
+    let (hello, rest) = impostor.join().unwrap();
+    assert!(hello.contains("hello") && !hello.contains(&token) && !hello.contains("secret.psd"), "{hello}");
+    assert!(rest.is_empty(), "nothing follows the failed proof: {rest:?}");
 }
 
 #[test]

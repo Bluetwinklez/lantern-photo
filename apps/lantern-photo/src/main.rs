@@ -379,19 +379,32 @@ fn control_setup_in(
         }
     };
     let (supplied, token_file) = (auth.control_token, auth.control_token_file);
-    let token = match lantern_photo_automation::security::server_token(supplied.as_deref(), token_file.as_deref()) {
+    let mut launch_file = None;
+    let token_result = if supplied.is_none() && token_file.is_none() {
+        // A generated token goes to a file, not to stderr (logs) or argv (the process list).
+        lantern_photo_automation::security::fresh_launch_token(settings.as_deref()).map(|(token, path)| {
+            launch_file = path;
+            token
+        })
+    } else {
+        lantern_photo_automation::security::server_token(supplied.as_deref(), token_file.as_deref())
+    };
+    let token = match token_result {
         Ok(token) => token,
         Err(e) => {
             eprintln!("lantern-photo: cannot configure control authentication: {e}");
             std::process::exit(2);
         }
     };
-    if let Some(path) = &token_file {
+    if let Some(path) = token_file.as_ref().or(launch_file.as_ref()) {
         eprintln!("lantern-photo: control token file: {}", path.display());
     } else if supplied.is_none() {
         eprintln!("lantern-photo: control token: {token}");
     } else {
         eprintln!("lantern-photo: using supplied control token");
+    }
+    if supplied.is_some() && lantern_photo_automation::args::token_on_command_line(std::env::args_os()) {
+        eprintln!("lantern-photo: warning: {}", lantern_photo_automation::args::TOKEN_ARGV_WARNING);
     }
     let (workspace, warning) = match automation_workspace(automation, &prefs.agents) {
         Ok(workspace) => workspace,

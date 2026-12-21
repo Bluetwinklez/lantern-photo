@@ -36,7 +36,7 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use lantern_photo_automation::security::{LineRead, generate_token, read_bounded_line, token_matches};
+use lantern_photo_automation::security::{LineRead, ProofRole, generate_nonce, generate_token, handshake_proof, is_hex256, proof_matches, read_bounded_line};
 use lantern_photo_ui_egui::{OsEvent, OsEventsFn};
 use serde_json::{Value, json};
 
@@ -564,10 +564,29 @@ impl Write for Stream {
     }
 }
 
+/// Prove to the client that this listener holds `token`, without sending it: read its
+/// `{"hello": nonce}`, answer `{"nonce": ..., "proof": ...}` and return both nonces, which the
+/// client's own proof in the request must cover.
+fn challenge(stream: &mut Stream, token: &str, timing: Timing) -> Option<(String, String)> {
+    let hello = read_request(stream, timing.request)?;
+    let v: Value = serde_json::from_str(&hello).ok()?;
+    let client_nonce = v.get("hello")?.as_str()?.to_string();
+    if !is_hex256(&client_nonce) {
+        return None;
+    }
+    let server_nonce = generate_nonce().ok()?;
+    let proof = handshake_proof(token, ProofRole::Server, &client_nonce, &server_nonce).ok()?;
+    let _ = stream.set_write_timeout(Some(timing.request));
+    writeln!(stream, "{}", json!({"nonce": server_nonce, "proof": proof})).and_then(|()| stream.flush()).ok()?;
+    Some((client_nonce, server_nonce))
+}
+
 /// Read one request, hand its paths to the UI and answer `ok` only if the UI took them.
 fn serve_client(stream: Stream, token: &str, shared: &Shared, timing: Timing) {
+    let mut stream = stream;
+    let Some((client_nonce, server_nonce)) = challenge(&mut stream, token, timing) else { return };
     let taken = match read_request(&stream, timing.request) {
-        Some(line) => match parse_request(&line, token) {
+        Some(line) => match parse_request(&line, token, &client_nonce, &server_nonce) {
             Some((paths, wait)) => shared.hand_over(paths, wait.min(timing.ack)),
             None => false,
         },
@@ -647,10 +666,11 @@ fn read_info(dir: &Path) -> Option<(Endpoint, String)> {
     Some((Endpoint::Port(port), token))
 }
 
-/// `{"token":…,"open":[…],"wait_ms":…}`: the paths, and how long the sender will wait for the UI.
-fn parse_request(line: &str, token: &str) -> Option<(Vec<String>, Duration)> {
+/// `{"proof":…,"open":[…],"wait_ms":…}`: the client's proof that it holds the token (over the two
+/// nonces of this connection), the paths, and how long the sender will wait for the UI.
+fn parse_request(line: &str, token: &str, client_nonce: &str, server_nonce: &str) -> Option<(Vec<String>, Duration)> {
     let v: Value = serde_json::from_str(line).ok()?;
-    if !token_matches(token, v.get("token")?.as_str()?) {
+    if !proof_matches(token, ProofRole::Client, client_nonce, server_nonce, v.get("proof")?.as_str()?) {
         return None;
     }
     let open = v.get("open")?.as_array()?;
@@ -666,9 +686,30 @@ fn parse_request(line: &str, token: &str) -> Option<(Vec<String>, Duration)> {
 fn send(endpoint: &Endpoint, token: &str, paths: &[String], deadline: Instant) -> Result<(), String> {
     let left = deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()).ok_or("out of time")?;
     let mut stream = Stream::connect(endpoint, left).map_err(|e| e.to_string())?;
+    stream.set_write_timeout(Some(left)).map_err(|e| e.to_string())?;
+    // The listener proves it holds the token first; the token and the paths are sent only to one
+    // that does, never to whatever answers on the port.
+    let client_nonce = generate_nonce().map_err(|e| e.to_string())?;
+    writeln!(stream, "{}", json!({"hello": client_nonce})).and_then(|()| stream.flush()).map_err(|e| e.to_string())?;
+    let mut reader = BufReader::new(Deadline { stream: &stream, until: deadline });
+    let mut line = String::new();
+    match read_bounded_line(&mut reader, &mut line) {
+        Ok(LineRead::Line) => {}
+        Ok(_) => return Err("no challenge reply".into()),
+        Err(e) => return Err(e.to_string()),
+    }
+    drop(reader);
+    let reply: Value = serde_json::from_str(&line).map_err(|_| "bad challenge reply".to_string())?;
+    let server_nonce = reply.get("nonce").and_then(Value::as_str).filter(|n| is_hex256(n)).ok_or("bad challenge reply")?;
+    let server_proof = reply.get("proof").and_then(Value::as_str).ok_or("bad challenge reply")?;
+    if !proof_matches(token, ProofRole::Server, &client_nonce, server_nonce, server_proof) {
+        return Err("the listener did not prove it holds the token".into());
+    }
+    let proof = handshake_proof(token, ProofRole::Client, &client_nonce, server_nonce).map_err(|e| e.to_string())?;
+    let left = deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()).ok_or("out of time")?;
     // The primary must answer before our deadline, so it waits a little less than we do.
     let wait_ms = u64::try_from(left.saturating_sub(REPLY_MARGIN).as_millis()).unwrap_or(u64::MAX);
-    let request = json!({"token": token, "open": paths, "wait_ms": wait_ms});
+    let request = json!({"proof": proof, "open": paths, "wait_ms": wait_ms});
     stream.set_write_timeout(Some(left)).map_err(|e| e.to_string())?;
     writeln!(stream, "{request}").and_then(|()| stream.flush()).map_err(|e| e.to_string())?;
     let mut reader = BufReader::new(Deadline { stream: &stream, until: deadline });
