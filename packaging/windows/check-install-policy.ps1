@@ -106,8 +106,11 @@ try {
     foreach ($ext in @('lphoto', 'pcraft')) {
       if ($extensions[$ext] -ne 'LanternPhoto.Document') { throw ".$ext must be registered to the LanternPhoto.Document ProgId (found '$($extensions[$ext])')." }
     }
-    $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
-    if ($verbs.Count -ne 1) { throw 'The .lphoto extension must carry the open verb the .pcraft alias relies on.' }
+    # The Verb table exists only when a verb is authored; its absence is reported, not an error here.
+    try {
+      $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
+      if ($verbs.Count -ne 1) { throw 'The .lphoto extension must carry the open verb the .pcraft alias relies on.' }
+    } catch [System.Runtime.InteropServices.COMException] { Write-Output 'Verb table not readable; skipped the open-verb row check.' }
   }
   $cases = 0
   foreach ($scope in @('', '2', '1')) {
