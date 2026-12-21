@@ -68,6 +68,10 @@ pub(super) const OPEN_FILTERS: &[(&str, &[&str])] = &[
 
 pub(super) use lantern_photo_engine::prefs::save_formats::SAVE_FILTERS;
 
+/// The Save As type that holds the current native extension, and the type that offers the legacy one.
+const LANTERN_PHOTO_FILTER: &str = "Lantern Photo";
+pub(super) const LEGACY_FILTER: &str = "Lantern Photo (legacy .pcraft)";
+
 /// Save a Copy has measured type lists for these mode/depth combinations.
 #[derive(Clone, Copy)]
 pub(super) enum SaveCopyFormats {
@@ -201,8 +205,13 @@ pub(super) fn save_request(purpose: &str, suggested: &str, copy: Option<SaveCopy
         req = req.directory(dir);
     }
     for (name, exts) in save_filters(&path, copy) {
+        let offer_legacy = purpose == "document" && name == LANTERN_PHOTO_FILTER;
         let exts: Vec<&str> = exts.iter().map(String::as_str).collect();
         req = req.filter(name, &exts);
+        // The legacy extension is its own choice, right after the current one, which stays the default.
+        if offer_legacy {
+            req = req.filter(LEGACY_FILTER, &[LEGACY_EXTENSION]);
+        }
     }
     req
 }

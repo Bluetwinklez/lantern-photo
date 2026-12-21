@@ -1737,6 +1737,18 @@ fn save_as_offers_only_writable_formats_including_ico() {
 }
 
 #[test]
+fn save_as_offers_the_legacy_extension_as_its_own_choice_after_the_default() {
+    let request = save_request("document", "Untitled-1.psd", None);
+    let names: Vec<&str> = request.filters.iter().map(|f| f.name.as_str()).collect();
+    let current = names.iter().position(|n| *n == "Lantern Photo").unwrap();
+    assert_eq!(names[current + 1], filters::LEGACY_FILTER);
+    assert!(request.filters.contains(&FileFilter::new(filters::LEGACY_FILTER, &["pcraft"])));
+    // The default stays PSD for a new name; an export offers no legacy type.
+    assert_eq!(request.filters[0].extensions[0], "psd");
+    assert!(!save_request("export", "Untitled-1.png", None).filters.iter().any(|f| f.name == filters::LEGACY_FILTER));
+}
+
+#[test]
 fn lantern_photo_save_type_lists_both_native_extensions() {
     let request = save_request("document", "Untitled-1.psd", None);
     assert!(request.filters.contains(&FileFilter::new("Lantern Photo", &["lphoto", "pcraft"])));
