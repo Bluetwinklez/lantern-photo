@@ -73,6 +73,8 @@ where
     };
     match result {
         Ok(()) => 0,
+        // A closed output pipe is the reader finishing early (`commands | head`), not a failure.
+        Err(e) if e.is_broken_pipe() => 0,
         Err(e) => {
             let _ = writeln!(err, "error: {e}");
             1
@@ -93,6 +95,30 @@ pub(crate) mod test_support {
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         let code = crate::run(args, &mut stdout, &mut stderr);
         Invoke { code, stdout: String::from_utf8(stdout).unwrap(), stderr: String::from_utf8(stderr).unwrap() }
+    }
+}
+
+#[cfg(test)]
+mod broken_pipe_tests {
+    /// An output whose reader has gone away.
+    struct ClosedPipe;
+
+    impl std::io::Write for ClosedPipe {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+    }
+
+    #[test]
+    fn a_closed_output_pipe_is_a_normal_exit() {
+        let mut err = Vec::new();
+        let code = crate::run(["commands"], &mut ClosedPipe, &mut err);
+        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+        assert!(err.is_empty(), "no error message for a closed pipe: {}", String::from_utf8_lossy(&err));
     }
 }
 

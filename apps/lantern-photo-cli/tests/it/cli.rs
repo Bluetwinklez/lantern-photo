@@ -608,7 +608,9 @@ fn batch_applies_actions_to_directory() {
     std::fs::write(&actions, r#"{"actions":[{"id":"no.such.command"}]}"#).unwrap();
     let o = bin().args(["batch", "--actions"]).arg(&actions).arg("--in").arg(&inp).arg("--out").arg(&outp).output().unwrap();
     assert_eq!(o.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("FAIL"));
+    // The unknown id refuses the whole batch up front, before any input file is opened.
+    let stderr = String::from_utf8_lossy(&o.stderr);
+    assert!(stderr.contains("no.such.command") && stderr.contains("unknown command") && !stderr.contains("FAIL"), "{stderr}");
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -1530,7 +1532,7 @@ fn tiff_output_is_flat_unless_tiff_layers_is_given() {
 fn pcraft_output_has_no_full_composite_unless_asked() {
     let d = tmp("pcraft-full-composite");
     let full = |path: &std::path::Path| lantern_photo_format::read_full_composite(&std::fs::read(path).unwrap()).unwrap().is_some();
-    for (name, flag, expect) in [("plain.pcraft", None, false), ("full.pcraft", Some("--pcraft-full-composite"), true)] {
+    for (name, flag, expect) in [("plain.pcraft", None, false), ("full.pcraft", Some("--pcraft-full-composite"), true), ("alias.pcraft", Some("--full-composite"), true)] {
         let out = d.join(name);
         let mut cmd = bin();
         cmd.args(["run", "--new", r#"{"width":16,"height":16}"#]);

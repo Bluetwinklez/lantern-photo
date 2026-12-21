@@ -86,7 +86,7 @@ pub(crate) struct ExportArgs {
     pub(crate) jpeg_format: Option<JpegFormat>,
     /// Request the flattened document at its canvas size in .lphoto output as
     /// composite/full.png; it may be omitted. Check the manifest's full_composite member.
-    #[arg(long)]
+    #[arg(long = "full-composite", alias = "pcraft-full-composite")]
     pub(crate) pcraft_full_composite: bool,
     /// A layered PSD/PSB stores Photoshop's white placeholder instead of the merged image
     /// (Maximize Compatibility off): a smaller file and a faster save, but readers that show only

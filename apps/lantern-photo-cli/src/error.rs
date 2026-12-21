@@ -45,4 +45,12 @@ pub(crate) enum CliError {
     Other(String),
 }
 
+impl CliError {
+    /// Did the failure come from a closed output pipe (`commands | head`)? That is the reader
+    /// finishing early, not an error.
+    pub(crate) fn is_broken_pipe(&self) -> bool {
+        matches!(self, CliError::Io(e) | CliError::ReadDir { source: e, .. } if e.kind() == std::io::ErrorKind::BrokenPipe)
+    }
+}
+
 pub(crate) type Result<T = (), E = CliError> = std::result::Result<T, E>;

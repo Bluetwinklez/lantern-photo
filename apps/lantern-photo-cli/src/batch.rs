@@ -56,6 +56,13 @@ pub(crate) fn batch(a: &BatchArgs, out: &mut dyn Write, err: &mut dyn Write) -> 
     let (in_dir, out_dir) = (a.in_dir.as_path(), a.out.as_path());
     let (actions, mut set, warnings) = load_actions_file(&a.actions, a.action.as_deref())?;
     set.iter_mut().for_each(strip_shell_steps);
+    // Refuse the whole batch for an unknown command, not once per input file.
+    for (id, _) in &actions {
+        let shell = lantern_photo_engine::actions_cmds::shell_view_command(id) || lantern_photo_engine::actions_cmds::shell_save_command(id);
+        if !shell && lantern_photo_engine::find(id).is_none() {
+            return Err(CliError::BatchOption(format!("--actions: unknown command `{id}`; nothing was processed")));
+        }
+    }
     let mut seen_warnings = std::collections::HashSet::<String>::new();
     warn_dedup(err, &warnings, &mut seen_warnings);
     let opts = ExportOptions::from(&a.export);
