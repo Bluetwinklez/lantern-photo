@@ -1608,3 +1608,11 @@ fn printed_pdf_uses_winansi_for_labels_and_descriptions() {
 fn postscript_comment_text_cannot_end_its_line() {
     assert_eq!(ps_comment_text("a\nshowpage\r%x"), "a showpage %x");
 }
+
+#[cfg(target_os = "windows")]
+#[test]
+fn system_dlls_load_from_an_absolute_windows_folder() {
+    let root = super::system_root();
+    assert!(root.is_absolute(), "{root:?}");
+    assert!(super::system_dll(&root, "prntvpt.dll").ends_with("System32/prntvpt.dll"));
+}

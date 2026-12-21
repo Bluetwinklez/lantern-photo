@@ -1275,7 +1275,8 @@ const PRINT_TICKET_DLL: &str = "prntvpt.dll";
 /// The running Windows directory (`%SystemRoot%`), `C:\Windows` if the variable is unset.
 #[cfg(target_os = "windows")]
 fn system_root() -> std::path::PathBuf {
-    std::env::var_os("SystemRoot").map_or_else(|| std::path::PathBuf::from(r"C:\Windows"), std::path::PathBuf::from)
+    // `windows_root` ignores a relative `%SystemRoot%`, which would load the DLLs from the working directory.
+    crate::layer_menu_cmds::windows_root(std::env::var_os("SystemRoot"))
 }
 
 /// Where the system DLL `name` lives under the Windows directory `system_root`.

@@ -435,8 +435,8 @@ fn write_shim(droplet: &str) -> Result<String> {
 # Lantern Photo droplet: runs the action on the files given (or dropped).
 if [ -n "${{LANTERN_PHOTO_CLI:-}}" ]; then
   cli="$LANTERN_PHOTO_CLI"
-elif [ -x /Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli ]; then
-  cli=/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli
+elif [ -x "/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli" ]; then
+  cli="/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli"
 elif [ -x "$HOME/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli" ]; then
   cli="$HOME/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli"
 else

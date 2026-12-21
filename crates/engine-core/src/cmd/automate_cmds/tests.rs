@@ -166,6 +166,12 @@ fn droplets_are_written_and_run() {
         let text = std::fs::read_to_string(shim).unwrap();
         assert!(text.starts_with("#!/bin/sh") && text.contains("droplet"));
         assert!(text.contains("/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli"));
+        // Every path with a space is quoted, both in the test and in the assignment.
+        assert!(text.contains(r#"-x "/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli""#), "{text}");
+        assert!(text.contains(r#"cli="/Applications/Lantern Photo.app/Contents/MacOS/lantern-photo-cli""#), "{text}");
+        assert!(!text.contains("cli=/Applications/Lantern Photo.app"), "an unquoted assignment would run a relative program");
+        let syntax = std::process::Command::new("sh").arg("-n").arg(shim).status().expect("sh");
+        assert!(syntax.success(), "the shim must parse as a shell script");
         assert!(text.contains("${LANTERN_PHOTO_CLI:-}"), "an explicit CLI path must take priority");
         use std::os::unix::fs::PermissionsExt;
         assert_ne!(std::fs::metadata(shim).unwrap().permissions().mode() & 0o111, 0, "executable");
