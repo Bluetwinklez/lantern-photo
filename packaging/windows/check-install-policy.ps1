@@ -114,7 +114,7 @@ try {
     foreach ($ext in @('lphoto', 'pcraft')) {
       $viaTable = $extensions[$ext] -eq $progId
       $viaRegistry = @($registry | Where-Object {
-        $_[1] -match ('(?i)^\\?Software\\Classes\\\.' + $ext + '(\\OpenWithProgids)?$') -and ($_[3] -eq $progId -or $_[2] -eq $progId)
+        $_[1] -match ('(?i)^(\\?Software\\Classes\\)?\.' + $ext + '(\\OpenWithProgids)?$') -and ($_[3] -eq $progId -or $_[2] -eq $progId)
       }).Count -gt 0
       if (-not ($viaTable -or $viaRegistry)) {
         $related = ($registry | Where-Object { $_[1] -match 'lphoto|pcraft|LanternPhoto\.Document' } | ForEach-Object { $_ -join '|' }) -join '; '
@@ -126,7 +126,7 @@ try {
       $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
       $viaVerbTable = $verbs.Count -eq 1
     }
-    $viaVerbRegistry = @($registry | Where-Object { $_[1] -match '(?i)^\\?Software\\Classes\\LanternPhoto\.Document\\shell\\open\\command$' }).Count -gt 0
+    $viaVerbRegistry = @($registry | Where-Object { $_[1] -match '(?i)^(\\?Software\\Classes\\)?LanternPhoto\.Document\\shell\\open\\command$' }).Count -gt 0
     if (-not ($viaVerbTable -or $viaVerbRegistry)) { throw 'The document ProgId must carry the open verb both extensions rely on.' }
   }
   $cases = 0
