@@ -104,13 +104,32 @@ fn label(tag: u32) -> LabelColor {
     }
 }
 
+/// `width * height * channels`, or `None` when it does not fit `usize` (a 32-bit build).
+fn sample_count(width: u32, height: u32, channels: usize) -> Option<usize> {
+    (width as usize).checked_mul(height as usize)?.checked_mul(channels)
+}
+
+/// `pixels` with an opaque alpha channel appended to every pixel.
+fn with_opaque_alpha(pixels: Pixels) -> Result<Pixels> {
+    let n = pixels.channels;
+    if n == 0 {
+        return Err(invalid("the layer has no colour channels"));
+    }
+    let mut data = Vec::with_capacity(pixels.data.len() / n * (n + 1));
+    for p in pixels.data.chunks_exact(n) {
+        data.extend_from_slice(p);
+        data.push(1.0);
+    }
+    Ok(Pixels { width: pixels.width, height: pixels.height, channels: n + 1, data })
+}
+
 fn write_pixels(surface: &mut Surface, pixels: &Pixels, x: i32, y: i32, budget: &mut usize) -> Result<()> {
     let (w, h) = (
         i32::try_from(pixels.width).map_err(|_| invalid("drawable width is out of range"))?,
         i32::try_from(pixels.height).map_err(|_| invalid("drawable height is out of range"))?,
     );
     let rect = Rect::new(x, y, x.checked_add(w).ok_or_else(|| invalid("offset overflow"))?, y.checked_add(h).ok_or_else(|| invalid("offset overflow"))?);
-    if surface.channels() != pixels.channels || pixels.data.len() != pixels.width as usize * pixels.height as usize * pixels.channels {
+    if surface.channels() != pixels.channels || sample_count(pixels.width, pixels.height, pixels.channels) != Some(pixels.data.len()) {
         return Err(invalid("pixel data does not match the drawable"));
     }
     let bytes = usize::try_from(lantern_photo_raster::tile_storage_bytes(rect, &surface.format())).unwrap_or(usize::MAX);
@@ -202,13 +221,7 @@ impl Mapper<'_, '_> {
         if !source.group && source.has_pixels() {
             let mut pixels = self.pixels(index)?.ok_or_else(|| invalid("layer pixels are missing"))?;
             if !source.has_alpha() {
-                let n = pixels.channels;
-                let mut data = Vec::with_capacity(pixels.data.len() / n * (n + 1));
-                for p in pixels.data.chunks_exact(n) {
-                    data.extend_from_slice(p);
-                    data.push(1.0);
-                }
-                pixels = Pixels { width: pixels.width, height: pixels.height, channels: n + 1, data };
+                pixels = with_opaque_alpha(pixels)?;
                 layer.locks.transparency = true;
             }
             let mut surface = Surface::new(self.fmt);

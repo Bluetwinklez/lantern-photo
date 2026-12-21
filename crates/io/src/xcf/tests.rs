@@ -829,3 +829,16 @@ fn blank_layers_are_not_charged_for_pruned_tiles() {
     }
     assert_eq!(budget, MAX_PIXEL_BYTES);
 }
+
+#[test]
+fn crafted_pixel_dimensions_are_rejected_not_overflowed_or_divided_by_zero() {
+    assert_eq!(super::sample_count(2, 3, 4), Some(24));
+    assert_eq!(super::sample_count(u32::MAX, u32::MAX, 4), None, "the product overflows usize");
+    let none = lantern_xcf::Pixels { width: 1, height: 1, channels: 0, data: Vec::new() };
+    assert!(super::with_opaque_alpha(none).is_err(), "zero channels is an error, not a panic");
+    let rgb = lantern_xcf::Pixels { width: 2, height: 1, channels: 3, data: vec![0.1, 0.2, 0.3, 0.4, 0.5, 0.6] };
+    let rgba = super::with_opaque_alpha(rgb).unwrap();
+    assert_eq!((rgba.channels, rgba.data.len()), (4, 8));
+    assert_eq!(rgba.data[3], 1.0);
+    assert_eq!(rgba.data[7], 1.0);
+}

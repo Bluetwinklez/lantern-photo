@@ -267,6 +267,29 @@ pub fn import(name: &str, bytes: &[u8], sel: &Selection) -> Result<ImportResult,
     Ok(ImportResult { document: doc, warnings, source_read_only: false, preview_only: false, raw_decode: None })
 }
 
+/// `px` when it holds the four samples of every pixel of a `w` by `h` image; an error for an empty
+/// or short buffer (a crafted part) instead of an out-of-range index later.
+fn checked_samples(px: Vec<f32>, w: u32, h: u32) -> Result<Vec<f32>, IoError> {
+    let want = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4));
+    match want {
+        Some(want) if px.len() >= want => Ok(px),
+        _ => Err(IoError::Unsupported("an AOV group has fewer samples than its size says".into())),
+    }
+}
+
+#[cfg(test)]
+mod sample_tests {
+    use super::checked_samples;
+
+    #[test]
+    fn a_short_or_empty_sample_buffer_is_an_error() {
+        assert!(checked_samples(Vec::new(), 2, 2).is_err());
+        assert!(checked_samples(vec![0.0; 15], 2, 2).is_err());
+        assert!(checked_samples(vec![0.0; 16], 2, 2).is_ok());
+        assert!(checked_samples(Vec::new(), u32::MAX, u32::MAX).is_err());
+    }
+}
+
 /// The additive beauty from the file's AOV groups: premultiplied RGB summed over the
 /// light-path set, alpha the maximum coverage, straightened back. Fails naming the missing
 /// AOVs when the required set is incomplete; AOVs beyond the set are ignored.
@@ -297,7 +320,7 @@ fn precomp_layer(bytes: &[u8], all_groups: &[Group], opts: &DecodeOptions, max: 
         } else if size != (w, h) {
             return Err(IoError::Unsupported("the AOV groups differ in size; a beauty precomp needs one common extent".into()));
         }
-        let px = rgba.to_f32_samples().unwrap_or_default();
+        let px = checked_samples(rgba.to_f32_samples().unwrap_or_default(), w, h)?;
         for p in 0..(w as usize * h as usize) {
             // AOV channels are premultiplied by their coverage, as renderers write them:
             // the sum adds the stored RGB as-is, and alpha is the maximum coverage.
