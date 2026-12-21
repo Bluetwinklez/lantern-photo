@@ -100,18 +100,34 @@ try {
   if ($guards.Count -ne 2) { throw 'Expected both duplicate-installation guards.' }
   # Lantern Photo registers both native extensions under one document ProgId: .lphoto with the open
   # verb, and the legacy .pcraft alias (no verb of its own). Read them from the built MSI tables.
-  # The associations are authored either as Extension/Verb rows or as Registry rows; check the rows
-  # only when the tables exist in the built MSI.
-  if ($policy.id -eq 'lantern-photo' -and @(Read-Rows $database 'SELECT `Name` FROM `_Tables` WHERE `Name` = ''Extension''' 1).Count) {
+  # The associations are authored either as Extension/Verb rows (an advertised package) or as
+  # Registry rows (what an unadvertised ProgId/Extension compiles to). Check whichever form this MSI
+  # uses, and fail when neither form registers both extensions under the document ProgId.
+  if ($policy.id -eq 'lantern-photo') {
+    $progId = 'LanternPhoto.Document'
+    $tables = @(Read-Rows $database 'SELECT `Name` FROM `_Tables`' 1 | ForEach-Object { $_[0] })
+    $registry = @(Read-Rows $database 'SELECT `Root`, `Key`, `Name`, `Value` FROM `Registry`' 4)
     $extensions = @{}
-    foreach ($row in (Read-Rows $database 'SELECT `Extension`, `ProgId_` FROM `Extension`' 2)) { $extensions[$row[0]] = $row[1] }
+    if ($tables -contains 'Extension') {
+      foreach ($row in (Read-Rows $database 'SELECT `Extension`, `ProgId_` FROM `Extension`' 2)) { $extensions[$row[0]] = $row[1] }
+    }
     foreach ($ext in @('lphoto', 'pcraft')) {
-      if ($extensions[$ext] -ne 'LanternPhoto.Document') { throw ".$ext must be registered to the LanternPhoto.Document ProgId (found '$($extensions[$ext])')." }
+      $viaTable = $extensions[$ext] -eq $progId
+      $viaRegistry = @($registry | Where-Object {
+        $_[1] -match ('(?i)^\\?Software\\Classes\\\.' + $ext + '(\\OpenWithProgids)?$') -and ($_[3] -eq $progId -or $_[2] -eq $progId)
+      }).Count -gt 0
+      if (-not ($viaTable -or $viaRegistry)) {
+        $related = ($registry | Where-Object { $_[1] -match 'lphoto|pcraft|LanternPhoto\.Document' } | ForEach-Object { $_ -join '|' }) -join '; '
+        throw ".$ext must be registered to the $progId ProgId, as an Extension row or a Registry row. Related rows: $related"
+      }
     }
-    if (@(Read-Rows $database 'SELECT `Name` FROM `_Tables` WHERE `Name` = ''Verb''' 1).Count) {
+    $viaVerbTable = $false
+    if ($tables -contains 'Verb') {
       $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
-      if ($verbs.Count -ne 1) { throw 'The .lphoto extension must carry the open verb the .pcraft alias relies on.' }
+      $viaVerbTable = $verbs.Count -eq 1
     }
+    $viaVerbRegistry = @($registry | Where-Object { $_[1] -match '(?i)^\\?Software\\Classes\\LanternPhoto\.Document\\shell\\open\\command$' }).Count -gt 0
+    if (-not ($viaVerbTable -or $viaVerbRegistry)) { throw 'The document ProgId must carry the open verb both extensions rely on.' }
   }
   $cases = 0
   foreach ($scope in @('', '2', '1')) {
