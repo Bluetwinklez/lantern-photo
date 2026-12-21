@@ -247,7 +247,7 @@ pub(crate) fn export_with_icc(
     };
     let mut warnings = Vec::new();
     if device.is_some() {
-        warnings.push("PDF was saved flattened: layers, masks-as-editable and transparency are not preserved (#3401)".into());
+        warnings.push("PDF was saved flattened: layers, masks-as-editable and transparency are not preserved".into());
     }
     let artboards = doc.artboards();
     let (pages, vectors, selection_font) = if !artboards.is_empty() {
