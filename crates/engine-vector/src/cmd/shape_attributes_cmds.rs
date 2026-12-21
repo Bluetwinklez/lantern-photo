@@ -108,8 +108,8 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::message_with(
             "error.layer_kind_not_shape",
             "layer {id} is {article} {kind} layer, not a shape layer",
-            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
-        );
+            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name().to_string())],
+        ));
     };
     let (mut fill, mut stroke) = (shape.fill.clone(), shape.stroke.clone());
     let patterns = bind_patterns(&d.doc, fill.iter_mut().chain(stroke.as_mut().map(|stroke| &mut stroke.paint)));
@@ -133,8 +133,8 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(EngineError::message_with(
                     "error.layer_kind_not_shape",
                     "layer {id} is {article} {kind} layer, not a shape layer",
-                    [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
-                );
+                    [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name().to_string())],
+                ));
             }
             if shape_look_locked(&d.doc, id) {
                 return Err(EngineError::Other(format!("shape layer {} is locked", id.0)));

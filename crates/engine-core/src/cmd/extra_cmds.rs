@@ -985,8 +985,8 @@ fn rasterize_content(s: &mut Session, id: LayerId, only: Option<&str>, key: &str
                     _ => return Err(EngineError::message_with(
                         "error.layer_not_smart_object",
                         "layer {id} is not a smart object",
-                        [("id", id.0).to_string())],
-                    ),
+                        [("id", id.0.to_string())],
+                    )),
                 };
                 let surface = if surface.format() == fmt { surface } else { surface.convert(fmt) };
                 let l = doc.layer_mut(id).ok_or(EngineError::NoLayer(id))?;

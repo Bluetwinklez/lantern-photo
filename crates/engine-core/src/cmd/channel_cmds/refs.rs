@@ -111,7 +111,7 @@ pub(super) fn native_pixels(doc: &Document, layer: Option<LayerId>) -> Result<(V
                     if let LayerContent::Shape(shape) = &l.content {
                         return Ok((lantern_photo_vector::render_shape(shape, fmt, r).read_region(r), n));
                     }
-                    return Err(EngineError::message_with("error.layer_no_pixels", "layer \"{layer}\" has no pixels", [("layer", l.name).to_string())]);
+                    return Err(EngineError::message_with("error.layer_no_pixels", "layer \"{layer}\" has no pixels", [("layer", l.name.to_string())]));
                 }
             };
             crate::allocation::check_dense(r, (s.channels() as u64).saturating_mul(4).saturating_add(out), "reading this channel source")?;
@@ -230,8 +230,8 @@ fn ref_planes(doc: &Document, layer: Option<LayerId>, active: Option<LayerId>, r
             let m = l.mask.as_ref().ok_or_else(|| EngineError::message_with(
                 "error.layer_no_mask",
                 "layer \"{layer}\" has no mask",
-                [("layer", l.name).to_string())],
-            )?;
+                [("layer", l.name.to_string())],
+            ))?;
             vec![read_plane(&m.surface, area)]
         }
         ChanRef::VectorMask => {
@@ -240,8 +240,8 @@ fn ref_planes(doc: &Document, layer: Option<LayerId>, active: Option<LayerId>, r
             let m = l.vector_mask.as_ref().ok_or_else(|| EngineError::message_with(
                 "error.layer_no_vector_mask",
                 "layer \"{layer}\" has no vector mask",
-                [("layer", l.name).to_string())],
-            )?;
+                [("layer", l.name.to_string())],
+            ))?;
             // The path's shape, whether or not the mask is enabled (as Photoshop loads it).
             let shape = lantern_photo_doc::VectorMask { enabled: true, density: 1.0, feather: 0.0, ..m.clone() };
             vec![lantern_photo_vector::vector_mask_values(&shape, area)]

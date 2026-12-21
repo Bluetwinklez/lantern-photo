@@ -235,8 +235,8 @@ pub fn lone_target<'a>(doc: &'a Document, layer: Option<LayerId>, p: &Value) -> 
             .ok_or_else(|| EngineError::message_with(
                 "error.no_alpha_channel_index",
                 "no alpha channel {i} (document has {count})",
-                [("count", doc.channels.len()).to_string()), ("i", i.to_string())],
-            ),
+                [("count", doc.channels.len().to_string()), ("i", i.to_string())],
+            )),
         Target::QuickMask => doc.quick_mask.as_ref().map(|c| Some(&c.surface)).ok_or_else(|| EngineError::message(
             "error.not_in_quick_mask_mode",
             "not in Quick Mask mode",

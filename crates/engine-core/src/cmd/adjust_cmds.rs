@@ -1143,8 +1143,8 @@ fn black_white_auto(s: &mut Session, p: &Value) -> Result<Value> {
         (_, None) => read(layer.surface().ok_or_else(|| EngineError::message_with(
             "error.layer_no_pixels",
             "layer \"{layer}\" has no pixels",
-            [("layer", layer.name).to_string())],
-        )?),
+            [("layer", layer.name.to_string())],
+        ))?),
     };
     let w = auto_black_white(&auto_bw_sample(&rgba));
     Ok(Value::Object(crate::adjust_params::HUE_RANGES.iter().zip(w).map(|(k, v)| ((*k).to_string(), json!(v))).collect()))

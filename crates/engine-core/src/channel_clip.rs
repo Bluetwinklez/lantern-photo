@@ -60,8 +60,8 @@ pub(crate) fn copy(s: &mut Session, p: &Value) -> Result<Option<Value>> {
                 let c = doc.channels.get(i).ok_or_else(|| EngineError::message_with(
                     "error.no_alpha_channel_index",
                     "no alpha channel {i} (document has {count})",
-                    [("count", doc.channels.len()).to_string()), ("i", i.to_string())],
-                )?;
+                    [("count", doc.channels.len().to_string()), ("i", i.to_string())],
+                ))?;
                 (&c.surface, 0, c.spot.is_some())
             }
         }

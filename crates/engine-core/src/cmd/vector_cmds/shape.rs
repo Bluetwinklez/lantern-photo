@@ -511,8 +511,8 @@ pub(super) fn shape_info(s: &Session, id: LayerId) -> Result<Value> {
         return Err(EngineError::message_with(
             "error.layer_kind_not_shape",
             "layer {id} is {article} {kind} layer, not a shape layer",
-            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
-        );
+            [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name().to_string())],
+        ));
     };
     let bounds = sh.cache.as_ref().map(|c| c.content_bounds()).filter(|r| !r.is_empty()).map(|r| json!([r.x0, r.y0, r.width(), r.height()]));
     Ok(json!({
@@ -544,11 +544,11 @@ pub fn with_shape<R>(s: &mut Session, id: LayerId, label: &str, f: impl FnOnce(&
             return Err(EngineError::message_with(
                 "error.layer_kind_not_shape",
                 "layer {id} is {article} {kind} layer, not a shape layer",
-                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
-            );
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name().to_string())],
+            ));
         }
         let LayerContent::Shape(mut sh) = std::mem::replace(&mut l.content, LayerContent::Fill(Fill::Solid(Color::BLACK))) else {
-            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
+            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0.to_string())]));
         };
         let r = f(&mut sh, l);
         if r.is_ok() {
@@ -839,7 +839,7 @@ pub(super) fn shape_rasterize(s: &mut Session, p: &Value) -> Result<Value> {
             LayerContent::Shape(sh) => sh,
             content => {
                 l.content = content;
-                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
+                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0.to_string())]));
             }
         };
         if sh.cache.is_none() {
@@ -941,7 +941,7 @@ fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, labe
         for id in ids {
             let l = doc.layer(*id).ok_or(EngineError::NoLayer(*id))?;
             let LayerContent::Shape(sh) = &l.content else {
-                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0).to_string())]);
+                return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", id.0.to_string())]));
             };
             let Some(acc) = path.as_mut() else {
                 path = Some(sh.path.clone());
@@ -963,7 +963,7 @@ fn merge_shape_layers(s: &mut Session, ids: &[LayerId], op: Option<PathOp>, labe
         ))?;
         let l = doc.layer(keep).ok_or(EngineError::NoLayer(keep))?;
         let LayerContent::Shape(sh) = &l.content else {
-            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", keep.0).to_string())]);
+            return Err(EngineError::message_with("error.layer_not_shape", "layer {id} is not a shape layer", [("id", keep.0.to_string())]));
         };
         let mut merged = ShapeLayer { path, live: None, psd_raw: None, cache: None, ..sh.clone() };
         if let Some(tol) = bake {

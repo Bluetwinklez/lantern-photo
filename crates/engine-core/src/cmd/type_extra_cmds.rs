@@ -101,8 +101,8 @@ pub fn with_text<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut
             return Err(EngineError::message_with(
                 "error.layer_kind_not_type",
                 "layer {id} is {article} {kind} layer, not a type layer",
-                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name()).to_string())],
-            );
+                [("id", id.0.to_string()), ("article", l.content.article().to_string()), ("kind", l.content.kind_name().to_string())],
+            ));
         };
         // Only a text change renames: a style or layout edit keeps a copy's "Title copy" (#9023).
         let old_text = auto_named.then(|| t.text.clone());
