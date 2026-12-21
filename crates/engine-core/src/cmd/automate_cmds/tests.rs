@@ -786,3 +786,15 @@ fn droplets_forward_override_open_to_batch() {
         assert_eq!(image.dimensions(), size, "overrideOpen {override_open}: {run}");
     }
 }
+
+#[test]
+fn a_droplet_summary_names_the_output_and_the_steps_that_write_files() {
+    let droplet = json!({"lantern-photoDroplet": 1, "options": {"output": "/out"}, "action": {"steps": [["image.adjustments.invert", {}], ["file.saveAs", {"path": "x.png"}], {"command": "file.scripts.browse"}]}});
+    let text = super::droplet_summary(&droplet, None).unwrap();
+    assert!(text.contains("/out") && text.contains("file.saveAs") && text.contains("file.scripts.browse"), "{text}");
+    assert!(!text.contains("invert"), "{text}");
+    assert!(super::droplet_summary(&droplet, Some("/elsewhere")).unwrap().contains("/elsewhere"));
+    assert!(super::droplet_summary(&json!({"steps": []}), None).is_none(), "not a droplet");
+    let quiet = json!({"lantern-photoDroplet": 1, "options": {"destination": "none"}, "action": {"steps": []}});
+    assert!(super::droplet_summary(&quiet, None).unwrap().contains("saves nothing"));
+}

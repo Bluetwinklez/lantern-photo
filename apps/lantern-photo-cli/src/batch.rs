@@ -219,6 +219,10 @@ pub(crate) fn droplet(a: &DropletArgs, out: &mut dyn Write, err: &mut dyn Write)
     if let Some(o) = &a.out {
         p["output"] = json!(o);
     }
+    // A droplet runs with the user's full file access: say where it writes before it runs.
+    if let Some(summary) = std::fs::read(file).ok().and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok()).and_then(|v| lantern_photo_engine::automate_cmds::droplet_summary(&v, a.out.as_deref())) {
+        let _ = writeln!(err, "{summary}");
+    }
     let mut s = lantern_photo_engine::Session::new();
     let r = s.execute("file.automate.runDroplet", p)?;
     for f in r["files"].as_array().into_iter().flatten() {

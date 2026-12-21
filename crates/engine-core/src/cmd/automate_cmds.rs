@@ -51,6 +51,35 @@ pub fn is_droplet(value: &Value) -> bool {
     value.get("lantern-photoDroplet").is_some() || value.get("photocraftDroplet").is_some()
 }
 
+/// What a received droplet will do, for the person about to run it: where its results go and which
+/// of its steps write files. Droplets run with the user's full file access, so this is shown before
+/// the run. `None` for a value that is not a droplet.
+pub fn droplet_summary(droplet: &Value, output_override: Option<&str>) -> Option<String> {
+    if !is_droplet(droplet) {
+        return None;
+    }
+    let options = droplet.get("options");
+    let output = output_override
+        .or_else(|| options.and_then(|o| o.get("output")).and_then(Value::as_str))
+        .map_or_else(|| "a droplet-output folder next to the first input".to_string(), str::to_string);
+    let destination = options.and_then(|o| o.get("destination")).and_then(Value::as_str).unwrap_or("folder");
+    let writers: Vec<String> = droplet
+        .get("action")
+        .and_then(|a| a.get("steps"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|step| step.get("command").or_else(|| step.get("id")).or_else(|| step.get(0)).and_then(Value::as_str))
+        .filter(|id| id.starts_with("file.save") || id.starts_with("file.export") || id.starts_with("file.automate") || id.starts_with("file.scripts"))
+        .map(str::to_string)
+        .collect();
+    let mut text = if destination == "none" { "This droplet saves nothing by itself".to_string() } else { format!("This droplet writes its results to {output}") };
+    if !writers.is_empty() {
+        text.push_str(&format!("; steps that write files or run other files: {}", writers.join(", ")));
+    }
+    Some(text)
+}
+
 // ---------- scripts ----------
 
 /// Parses an action script: JSON (array of steps, `{"steps"|"action": …}`, a droplet) or one
