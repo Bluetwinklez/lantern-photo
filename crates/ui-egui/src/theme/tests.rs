@@ -223,3 +223,14 @@ fn startup_builds_the_font_stack_once() {
     .clear();
     assert_eq!(FONT_STACK_BUILDS.with(std::cell::Cell::get), 1);
 }
+
+#[test]
+fn ui_font_size_steps_reach_one_and_a_half_and_two_times() {
+    assert_eq!(font_scale(UiFontSize::Larger), 1.5);
+    assert_eq!(font_scale(UiFontSize::Largest), 2.0);
+    let steps = [UiFontSize::Tiny, UiFontSize::Small, UiFontSize::Medium, UiFontSize::Large, UiFontSize::Larger, UiFontSize::Largest];
+    assert!(steps.windows(2).all(|pair| font_scale(pair[0]) < font_scale(pair[1])), "each step is bigger than the last");
+    for size in steps {
+        assert_eq!(UiFontSize::parse(size.name()), Some(size), "{size:?} is a stored choice");
+    }
+}

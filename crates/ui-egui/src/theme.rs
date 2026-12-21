@@ -1072,6 +1072,8 @@ fn font_scale(size: UiFontSize) -> f32 {
         UiFontSize::Small => 1.0,
         UiFontSize::Medium => 14.0 / 12.0,
         UiFontSize::Large => 16.0 / 12.0,
+        UiFontSize::Larger => 18.0 / 12.0,
+        UiFontSize::Largest => 2.0,
     }
 }
 
