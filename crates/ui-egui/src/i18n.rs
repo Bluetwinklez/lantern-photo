@@ -489,7 +489,28 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only
 /// Lantern Photo's own `@id` rows count ([`own_id`]).
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    if own_id(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) }
+    if own_id_cached(lang, id, label) { lang.i18n().tid(lang.lang, id, label) } else { tr(lang, label) }
+}
+
+/// [`own_id`], remembered per language and catalog: a menu row asks it on every frame, and the
+/// check looks the row up and sorts the placeholders of both texts. The key is a pair of hashes of
+/// the id and the label, so a lookup allocates nothing.
+fn own_id_cached(lang: Lang, id: &str, label: &str) -> bool {
+    use std::hash::{Hash, Hasher};
+    static CACHE: LangCache<(u64, u64), bool> = LangCache::new();
+    let hash = |salt: u64| {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        salt.hash(&mut hasher);
+        id.hash(&mut hasher);
+        label.hash(&mut hasher);
+        hasher.finish()
+    };
+    // The cache keys on the language drawn now; a call for another language bypasses it.
+    let now = current();
+    if lang.code() != now.code() || !std::ptr::eq(lang.i18n(), now.i18n()) {
+        return own_id(lang, id, label);
+    }
+    CACHE.get_or_build((hash(0x9e37_79b9_7f4a_7c15), hash(0xc2b2_ae3d_27d4_eb4f)), || own_id(lang, id, label))
 }
 
 /// Whether `lang` has Lantern Photo's own `@id` row for `id` ([`Lang::owns`]: command ids are each
