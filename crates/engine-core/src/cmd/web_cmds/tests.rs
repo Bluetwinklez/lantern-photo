@@ -1921,3 +1921,12 @@ fn quick_webp_without_conversion_embeds_the_untagged_working_rgb() {
     assert_eq!(s.active().unwrap().revision, revision);
     assert_eq!(s.active().unwrap().history.entries(), history, "no History step is added");
 }
+
+#[test]
+fn jpeg_xl_export_warns_that_it_cannot_be_reopened() {
+    let st = WebSettings::from_params(&json!({"format": "jxl"}), "file.saveForWeb").unwrap();
+    let warnings = super::optimizer::web_warnings(&st, None, 72.0);
+    assert!(warnings.iter().any(|w| w == super::optimizer::JXL_REOPEN_WARNING), "{warnings:?}");
+    let png = WebSettings::from_params(&json!({"format": "png24"}), "file.saveForWeb").unwrap();
+    assert!(super::optimizer::web_warnings(&png, None, 72.0).is_empty());
+}

@@ -9,6 +9,12 @@ The app makes no network requests on its own. The update check is off by default
 Preferences › General › Automatically Check for Updates (one request to the GitHub release feed at
 launch), or run Help › Check for Updates when you want one.
 
+Native documents are saved as `.lphoto`. Builds up to 0.24.10 cannot open that extension, so
+moving to `.lphoto` is one-way for them; the old `.pcraft` files still open here.
+
+JPEG XL export (Save for Web, Quick Export) works, but this build cannot open JPEG XL files, and
+the export warns about it.
+
 ## Tools
 
 <h4>🧰 71 tools</h4>

@@ -156,11 +156,19 @@ pub fn web_exif(doc: &Document, m: WebMetadata) -> Option<&[u8]> {
 
 /// The response's warnings: EXIF that a JPEG couldn't hold (one segment, about 64 KB).
 pub(super) fn web_warnings(st: &WebSettings, exif: Option<&[u8]>, dpi: f32) -> Vec<String> {
-    exif.filter(|x| st.format == WebFormat::Jpeg && !lantern_photo_codecs::web::jpeg_exif_fits(x, Some(dpi)))
+    let mut warnings: Vec<String> = exif
+        .filter(|x| st.format == WebFormat::Jpeg && !lantern_photo_codecs::web::jpeg_exif_fits(x, Some(dpi)))
         .map(|x| lantern_photo_codecs::FidelityWarning::MetadataTooLarge { what: "EXIF", bytes: x.len() }.to_string())
         .into_iter()
-        .collect()
+        .collect();
+    if st.format == WebFormat::Jxl {
+        warnings.push(JXL_REOPEN_WARNING.into());
+    }
+    warnings
 }
+
+/// Said on every JPEG XL export: this build writes the format but has no decoder for it.
+pub(super) const JXL_REOPEN_WARNING: &str = "JPEG XL files can be written but cannot be reopened in Lantern in this build";
 
 pub(super) enum WebOutput {
     Standard,
