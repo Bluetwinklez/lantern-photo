@@ -479,7 +479,7 @@ impl Ex<'_> {
             let unconfirmed = matches!(target, lantern_photo_doc::Adjustment::ChannelMixer { cmyk: Some(_), monochrome: true, .. });
             if unconfirmed {
                 self.warnings
-                    .push(format!("layer \"{}\": monochrome CMYK Channel Mixer is not written to PSD (its Photoshop layout is not confirmed yet)", l.name));
+                    .push(format!("layer \"{}\": monochrome CMYK Channel Mixer is not written to PSD (its PSD layout is not confirmed yet)", l.name));
                 return;
             }
             if reshaped.is_some() {

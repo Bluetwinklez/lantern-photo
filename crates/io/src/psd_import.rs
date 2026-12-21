@@ -553,7 +553,7 @@ impl Ctx<'_> {
             // Monochrome on (#8047): say so. Unedited, its block is saved back as it was read.
             if matches!(adj, lantern_photo_doc::Adjustment::ChannelMixer { cmyk: Some(_), monochrome: true, .. }) {
                 self.warn(format!(
-                    "layer \"{name}\": a monochrome CMYK Channel Mixer may not render as in Photoshop yet; unless edited, it is saved back unchanged"
+                    "layer \"{name}\": a monochrome CMYK Channel Mixer may not render as its author saw it yet; unless edited, it is saved back unchanged"
                 ));
             }
             LayerContent::Adjustment(adj)

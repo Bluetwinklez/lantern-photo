@@ -133,7 +133,7 @@ fn stop_message(_: &mut Session, p: &Value) -> Result<Value> {
 fn photoshop_step_run(_: &mut Session, p: &Value) -> Result<Value> {
     let name = jstr(p, "name").filter(|n| !n.is_empty()).unwrap_or("this step");
     let event = jstr(p, "event").unwrap_or("?");
-    Err(EngineError::Other(format!("Photoshop step \"{name}\" ({event}) has no Lantern Photo equivalent yet; switch it off in the Actions panel to skip it")))
+    Err(EngineError::Other(format!("Action file step \"{name}\" ({event}) has no Lantern Photo equivalent yet; switch it off in the Actions panel to skip it")))
 }
 
 pub use files::validate_replacement;
@@ -192,7 +192,7 @@ pub fn specs() -> Vec<CommandSpec> {
         },
         CommandSpec {
             id: PHOTOSHOP_STEP,
-            label: "Photoshop Step",
+            label: "Kept Action File Step",
             menu: &[],
             shortcut: None,
             params: r##"{"event":id,"name":str,"descriptor":base64?} (a step from a .atn file Lantern Photo has no command for: fails at playback, written back by actions.save)"##,

@@ -88,6 +88,7 @@ pub fn open(app: &mut LanternPhotoApp, brush: Option<&BrushSettings>) -> DialogI
 fn tip_row(ui: &mut egui::Ui, brush: &BrushSettings) -> egui::Response {
     let t = Tokens::get(ui.ctx());
     let (r, response) = ui.allocate_exact_size(vec2(PREVIEW, PREVIEW), egui::Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, crate::i18n::t("Brush tip preview")));
     ui.painter().rect_filled(r, t.radius_sm, t.field);
     let sig = crate::brush_preview::tip_sig(&brush.tip, brush.hardness, brush.angle, brush.roundness, (false, false));
     let colour = t.text;

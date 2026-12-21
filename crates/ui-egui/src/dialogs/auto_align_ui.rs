@@ -220,7 +220,8 @@ fn notes(ui: &mut egui::Ui, fields: &mut DialogFields, metadata: bool) -> egui::
 
 /// The small line drawing under a projection's radio (look only; it takes no press).
 fn picture(ui: &mut egui::Ui, id: &str) {
-    let (rect, _) = ui.allocate_exact_size(PICTURE, egui::Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(PICTURE, egui::Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, id));
     let t = Tokens::get(ui.ctx());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, t.radius_sm, t.field);
