@@ -208,3 +208,18 @@ fn every_palette_has_an_aa_high_contrast_variant() {
         assert!(contrast(t.caption_close_text, t.caption_close) >= 4.5, "{kind:?}: close button glyph");
     }
 }
+
+/// Startup builds the font stack once: the first language sync after the runtime install, with
+/// the language it installed for, does not rebuild it.
+#[test]
+fn startup_builds_the_font_stack_once() {
+    let ctx = egui::Context::default();
+    FONT_STACK_BUILDS.with(|n| n.set(0));
+    ctx.run_ui(Default::default(), |ui| {
+        install_runtime(ui.ctx(), None, None);
+        crate::i18n::sync_context(ui.ctx(), crate::i18n::current().code());
+    })
+    .textures_delta
+    .clear();
+    assert_eq!(FONT_STACK_BUILDS.with(std::cell::Cell::get), 1);
+}

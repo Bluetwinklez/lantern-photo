@@ -428,12 +428,23 @@ pub fn language_scope(lang: Lang) -> impl Drop {
     restore
 }
 
+fn synced_language_id() -> egui::Id {
+    egui::Id::unique("lantern-photo-ui-language")
+}
+
+/// Records that the font stack on `ctx` was built for the current language, so the first
+/// [`sync_context`] with that language does not build it a second time.
+pub(crate) fn mark_synced(ctx: &egui::Context) {
+    let lang = current();
+    ctx.data_mut(|data| data.insert_temp(synced_language_id(), lang));
+}
+
 /// Apply a committed language to this context. Font caches are rebuilt only on a language
 /// change, so Han glyphs follow the selected script even when the previous font covered them.
 pub fn sync_context(ctx: &egui::Context, language: &str) {
     let lang = Lang::from_pref(language);
     set_current(lang);
-    let id = egui::Id::unique("lantern-photo-ui-language");
+    let id = synced_language_id();
     let changed = ctx.data(|data| data.get_temp::<Lang>(id) != Some(lang));
     if changed {
         ctx.data_mut(|data| data.insert_temp(id, lang));

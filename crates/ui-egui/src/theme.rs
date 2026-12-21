@@ -1007,6 +1007,13 @@ pub fn install_runtime(ctx: &egui::Context, frame: Option<lantern::window::polic
     let fonts = ui_fonts(ctx, crate::i18n::current().code());
     crate::app::framework::install(ctx, &fonts, frame, settings);
     install_font_stack(ctx, &fonts);
+    crate::i18n::mark_synced(ctx);
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread built the font stack (see `startup_builds_the_font_stack_once`).
+    static FONT_STACK_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Every face of `fonts` at Interface › UI Font Size, egui's default faces the framework adds
@@ -1014,6 +1021,8 @@ pub fn install_runtime(ctx: &egui::Context, frame: Option<lantern::window::polic
 /// nothing else covers. The runtime's install takes no edited stack, so after it this replaces the
 /// stack it just installed.
 fn install_font_stack(ctx: &egui::Context, fonts: &UiFonts<'_>) {
+    #[cfg(test)]
+    FONT_STACK_BUILDS.with(|n| n.set(n.get() + 1));
     let language = crate::i18n::current().code();
     let mut stack = fonts.stack();
     for (name, data) in stack.flat_definitions().font_data {
