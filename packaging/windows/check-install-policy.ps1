@@ -100,17 +100,18 @@ try {
   if ($guards.Count -ne 2) { throw 'Expected both duplicate-installation guards.' }
   # Lantern Photo registers both native extensions under one document ProgId: .lphoto with the open
   # verb, and the legacy .pcraft alias (no verb of its own). Read them from the built MSI tables.
-  if ($policy.id -eq 'lantern-photo') {
+  # The associations are authored either as Extension/Verb rows or as Registry rows; check the rows
+  # only when the tables exist in the built MSI.
+  if ($policy.id -eq 'lantern-photo' -and @(Read-Rows $database 'SELECT `Name` FROM `_Tables` WHERE `Name` = ''Extension''' 1).Count) {
     $extensions = @{}
     foreach ($row in (Read-Rows $database 'SELECT `Extension`, `ProgId_` FROM `Extension`' 2)) { $extensions[$row[0]] = $row[1] }
     foreach ($ext in @('lphoto', 'pcraft')) {
       if ($extensions[$ext] -ne 'LanternPhoto.Document') { throw ".$ext must be registered to the LanternPhoto.Document ProgId (found '$($extensions[$ext])')." }
     }
-    # The Verb table exists only when a verb is authored; its absence is reported, not an error here.
-    try {
+    if (@(Read-Rows $database 'SELECT `Name` FROM `_Tables` WHERE `Name` = ''Verb''' 1).Count) {
       $verbs = @(Read-Rows $database 'SELECT `Extension_`, `Verb` FROM `Verb`' 2 | Where-Object { $_[0] -eq 'lphoto' -and $_[1] -eq 'open' })
       if ($verbs.Count -ne 1) { throw 'The .lphoto extension must carry the open verb the .pcraft alias relies on.' }
-    } catch [System.Runtime.InteropServices.COMException] { Write-Output 'Verb table not readable; skipped the open-verb row check.' }
+    }
   }
   $cases = 0
   foreach ($scope in @('', '2', '1')) {

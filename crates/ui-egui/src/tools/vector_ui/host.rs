@@ -499,7 +499,8 @@ fn end_keeping(app: &mut LanternPhotoApp) {
         remember_finish(app, draft, &before);
     }
     let outcome = if kept { tl!("The path was kept as the Work Path") } else { tl!("The path was discarded") };
-    app.ui.status = format!("{refused} ({outcome})");
+    let status = format!("{refused} ({outcome})");
+    app.ui.status = status;
     app.ui.status_error = true;
 }
 

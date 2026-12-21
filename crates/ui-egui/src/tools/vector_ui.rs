@@ -473,7 +473,7 @@ pub(crate) fn cancel_stale_pen(app: &mut LanternPhotoApp) -> bool {
         }
     }
     host::drop_draft(app);
-    app.ui.status = "Pen draft cancelled because its source document or path changed; newer work was preserved".into();
+    app.ui.status = tl!("Pen draft cancelled because its source document or path changed; newer work was preserved").into();
     app.ui.status_error = true;
     true
 }
