@@ -5,7 +5,7 @@ members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/lantern-photo", "apps/lantern-photo-cli", "xtask"]
 
 [workspace.package]
-version = "0.24.13"
+version = "0.24.14"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
