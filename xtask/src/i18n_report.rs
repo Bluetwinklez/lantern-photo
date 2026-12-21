@@ -109,6 +109,7 @@ fn source_keys(root: &Path) -> Result<BTreeSet<Key>, String> {
     }
     let mut keys = tl_keys(&ui_sources);
     keys.extend(plural_keys(&ui_sources));
+    keys.extend(dynamic_table_keys(&ui_sources));
 
     let catalog_path = root.join("crates/ui-egui/src/menu_catalog.rs");
     let catalog = fs::read_to_string(&catalog_path).map_err(|e| format!("{}: {e}", catalog_path.display()))?;
@@ -287,6 +288,35 @@ fn tl_keys(sources: &[(PathBuf, String)]) -> BTreeSet<Key> {
                 if rest.get(end + 1..).is_some_and(|after| after.trim_start().starts_with(')')) {
                     keys.insert(Key { context: String::new(), source });
                 }
+            }
+        }
+    }
+    keys
+}
+
+/// The English texts of the tables the UI translates through a variable, `tl!(label)`, which
+/// `tl_keys` cannot see: the preference labels and stored-choice names in
+/// `prefs/prefs_ui/fields.rs` (the text after a match arm's `=>`), and the menu rows' tooltips in
+/// `menus/items.rs`.
+fn dynamic_table_keys(sources: &[(PathBuf, String)]) -> BTreeSet<Key> {
+    let mut keys = BTreeSet::new();
+    for (path, source) in sources {
+        let arms = path.ends_with("prefs/prefs_ui/fields.rs");
+        let tooltips = path.ends_with("menus/items.rs");
+        if !arms && !tooltips {
+            continue;
+        }
+        for line in without_test_modules(source).lines() {
+            let after = if arms {
+                line.split_once("=>").map(|(_, rhs)| rhs)
+            } else {
+                line.split_once("tooltip = Some(").map(|(_, rhs)| rhs)
+            };
+            let Some(text) = after.and_then(|rhs| rhs.trim_start().strip_prefix('"')).and_then(|rhs| quoted_strings(&format!("\"{rhs}")).into_iter().next()) else {
+                continue;
+            };
+            if text.chars().any(char::is_alphabetic) {
+                keys.insert(Key { context: String::new(), source: text });
             }
         }
     }
@@ -584,6 +614,20 @@ fn unescape_rust_string(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dynamic_tables_contribute_their_english_texts() {
+        let fields = "match v {\n    \"cm\" => \"Centimeters\".into(),\n    v => spelled(v),\n}\n#[cfg(test)]\nmod tests {\n    \"x\" => \"Test only\",\n}\n";
+        let items = "row.tooltip = Some(\"Integer\".into());\n";
+        let sources = vec![
+            (PathBuf::from("crates/ui-egui/src/prefs/prefs_ui/fields.rs"), fields.to_string()),
+            (PathBuf::from("crates/ui-egui/src/menus/items.rs"), items.to_string()),
+            (PathBuf::from("crates/ui-egui/src/other.rs"), "x => \"Ignored\"".to_string()),
+        ];
+        let found: Vec<String> = dynamic_table_keys(&sources).into_iter().map(|key| key.source).collect();
+        assert_eq!(found, ["Centimeters", "Integer"]);
+    }
+
 
     #[test]
     fn registered_languages_and_report_are_stable() {
