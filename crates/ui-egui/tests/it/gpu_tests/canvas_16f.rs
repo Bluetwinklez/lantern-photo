@@ -258,7 +258,9 @@ fn sixteen_bit_gradient_on_screen() {
     // the screen can display. The extra source pixels aren't needed to spot banding.
     let doc = gradient(SampleType::U16, 1024, 512, 0.0, 1.0);
     let Some(img) = screen(doc, &[], "lantern-photo-canvas-16f-gradient.png") else { return };
-    let (n, step) = screen_levels(&img, img.h / 2, 150, 600);
+    // The row stays inside the ramp: the end dock is 50 points wider by default (the Color group's four tab titles fit), so
+    // the canvas, and the ramp fitted to it, end earlier than the old right bound of 600.
+    let (n, step) = screen_levels(&img, img.h / 2, 150, 540);
     assert!(n > 100 && step <= 3, "{n} levels, max step {step}");
 }
 
