@@ -20,7 +20,7 @@ fn a_document_saved_with_the_legacy_extension_opens_again() {
     assert_eq!(old[..4], new[..4], "the legacy extension holds the same native container");
 
     let mut t = Session::new();
-    t.execute("file.open", json!({"path": legacy.to_string_lossy()})).unwrap();
+    t.execute("file.openAs", json!({"path": legacy.to_string_lossy()})).unwrap();
     let doc = &t.active().unwrap().doc;
     assert_eq!((doc.size.width, doc.size.height), (12, 7));
     assert_eq!(doc.layers.len(), layers);
