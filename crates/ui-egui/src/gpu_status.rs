@@ -280,8 +280,31 @@ pub fn system_info_json(app: &LanternPhotoApp) -> serde_json::Value {
 /// Marks the Switched to CPU prompt, so [`answer`] knows its result.
 struct GpuFallback;
 
+/// Whether the window's only graphics adapter is a software rasterizer: the machine has no
+/// supported graphics card, which is not a GPU failure.
+fn software_adapter_only(app: &LanternPhotoApp) -> bool {
+    let info = &app.perf.gpu_info;
+    info.device_type == "cpu" && !info.adapters.iter().any(|name| name != &info.adapter)
+}
+
+/// The calm notice for a machine with no supported graphics card: nothing failed, so there is
+/// nothing to retry.
+fn no_graphics_card_prompt(reason: &str) -> StandardPrompt {
+    StandardPrompt::custom(tl!("No supported graphics card was found. Lantern Photo is using the CPU image compositor.").to_string())
+        .title(tl!("Using CPU rendering").to_string())
+        .paragraph(tl!("Your documents are unchanged. Everything works; large images may be slower.").to_string())
+        .details(tl!("Details").to_string(), reason.to_owned())
+        .button(PromptChoice::Proceed, tl!("OK").to_string())
+        .escape(PromptChoice::Proceed)
+        .tag(GpuFallback)
+}
+
 /// The Switched to CPU prompt for `reason`. Escape keeps the CPU.
 fn prompt(app: &LanternPhotoApp, reason: &str) -> StandardPrompt {
+    let real_failure = matches!(app.gpu_fault.as_ref(), Some(lantern_photo_gpu::Fault::Panicked(_) | lantern_photo_gpu::Fault::Lost(_)));
+    if software_adapter_only(app) && !real_failure {
+        return no_graphics_card_prompt(reason);
+    }
     let mut prompt = StandardPrompt::custom(tl!("GPU acceleration could not continue. Your documents are unchanged.").to_string())
         .title(tl!("Switched to CPU rendering").to_string())
         .paragraph(tl!("Lantern Photo is using the CPU image compositor. The window may still use your graphics adapter.").to_string())
@@ -468,6 +491,26 @@ mod tests {
                 assert_eq!(h.query_by_label("Retry GPU requires a restart. Save your work first.").is_some(), offers_retry);
                 assert!(h.query_by_label("Retry GPU tries the graphics processor again now.").is_none());
             }
+        });
+    }
+
+    #[test]
+    fn a_software_only_machine_gets_the_calm_notice_without_retry() {
+        use egui_kittest::{Harness, kittest::Queryable};
+
+        crate::i18n::with_language(crate::i18n::Lang::EN, || {
+            let mut app = LanternPhotoApp::new(lantern_photo_engine::Session::new(), crate::Services::default());
+            app.perf.gpu_info.device_type = "cpu".into();
+            app.perf.gpu_info.adapter = "Software Renderer".into();
+            queue_fallback_notice(&mut app, "no adapter");
+            let mut h = Harness::builder()
+                .with_size(egui::vec2(900.0, 600.0))
+                .with_context(app.ctx().clone())
+                .build_ui_state(|ui, app| crate::dialogs::run(app, ui), app);
+            h.run_steps(3);
+            assert!(h.query_by_label("No supported graphics card was found. Lantern Photo is using the CPU image compositor.").is_some());
+            assert!(h.query_by_label("Retry GPU").is_none());
+            assert!(h.query_by_label("GPU acceleration could not continue. Your documents are unchanged.").is_none());
         });
     }
 
