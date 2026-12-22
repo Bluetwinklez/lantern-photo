@@ -230,7 +230,7 @@ pub(crate) struct DockSpecs {
 impl DockSpecs {
     /// The specs' model for the interface language and the toolbar now.
     fn of(app: &LanternPhotoApp) -> Self {
-        let labels = registry::PANELS.iter().map(|entry| (entry.id.to_owned(), (entry.label)())).collect();
+        let labels = registry::PANELS.iter().map(|entry| (entry.id.to_owned(), tab_label(entry))).collect();
         DockSpecs {
             lang: crate::i18n::current().code().to_owned(),
             labels,
@@ -282,6 +282,23 @@ fn dock_specs(app: &mut LanternPhotoApp) -> Arc<Tracked<DockSpecs>> {
     Arc::clone(&app.dock_model.specs)
 }
 
+/// The panel's tab title. The Color group packs four tabs into one narrow column, so a language whose word for a
+/// tab is long gives a shorter one under the context `panel tab` (Turkish "Renk Örnekleri" would otherwise be cut to
+/// "Renk", the Color tab's own name); where it gives none, the panel's name is the title.
+fn tab_label(entry: &registry::PanelEntry) -> String {
+    let name = (entry.label)();
+    if !matches!(entry.id, "swatches" | "gradients" | "patterns") {
+        return name;
+    }
+    let english = match entry.id {
+        "swatches" => "Swatches",
+        "gradients" => "Gradients",
+        _ => "Patterns",
+    };
+    let short = crate::i18n::tr_ctx(crate::i18n::current(), "panel tab", english);
+    if short == english { name } else { short.to_owned() }
+}
+
 /// What the dock reads of `panel`: its name, icon, least size, group heights, float size and, for the toolbar, the grid
 /// its column is whole steps of and its float in the main window.
 fn spec(specs: &DockSpecs, panel: &str) -> PanelSpec {
@@ -290,7 +307,7 @@ fn spec(specs: &DockSpecs, panel: &str) -> PanelSpec {
         return PanelSpec::new(specs.documents.clone()).canvas().limits(least).allow_native(false);
     }
     let Some(entry) = registry::entry(panel) else { return PanelSpec::new(panel.to_owned()) };
-    let label = specs.labels.iter().find(|(id, _)| id == panel).map_or_else(|| (entry.label)(), |(_, label)| label.clone());
+    let label = specs.labels.iter().find(|(id, _)| id == panel).map_or_else(|| tab_label(entry), |(_, label)| label.clone());
     let least_width = if panel == "toolPresets" && specs.tool_presets_floating_alone { TOOL_PRESETS_FLOAT_WIDTH } else { entry.min[0] };
     let mut spec = PanelSpec::new(label).icon(IconSpec::svg(IconId::new(entry.icon))).limits(SizeLimits::at_least(egui::vec2(least_width, entry.min[1])));
     if let Some(heights) = entry.heights {

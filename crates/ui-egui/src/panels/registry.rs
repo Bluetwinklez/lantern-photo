@@ -385,6 +385,10 @@ const EXPANDED_GROUPS: [&str; 4] = ["color", "properties", "character", "layers"
 /// The width of the Start dock's split: the toolbar's dock takes its column's own width.
 const TOOLBAR_DOCK_WIDTH: f32 = 60.0;
 
+/// The default width of the expanded dock column: wide enough for the Color group's four tab titles (Color, Swatches,
+/// Gradients, Patterns) to show whole instead of cut to their first letters.
+const EXPANDED_WIDTH: f32 = 330.0;
+
 /// The old group `key` as a dock group of its panels in the one tab order.
 fn legacy_group(key: &str) -> Group<String> {
     let panels: &[&str] = LEGACY_GROUPS.iter().find(|(group, _)| *group == key).map_or(&[], |(_, panels)| *panels);
@@ -397,7 +401,7 @@ fn legacy_group(key: &str) -> Group<String> {
 /// so every closed panel keeps the place it comes back to.
 fn full_layout() -> Layout<String> {
     let toolbar = Column::new(vec![Group::new(vec![TOOLBAR.to_owned()], 0)]).with_steps(1);
-    let expanded = Column::new(EXPANDED_GROUPS.iter().map(|key| legacy_group(key)).collect());
+    let expanded = Column::new(EXPANDED_GROUPS.iter().map(|key| legacy_group(key)).collect()).with_width(EXPANDED_WIDTH);
     let icons =
         Column::new(LEGACY_GROUPS.iter().map(|(key, _)| *key).filter(|key| !EXPANDED_GROUPS.contains(key)).map(legacy_group).collect()).with_iconic(true);
     let canvas =
