@@ -1,0 +1,18 @@
+# Turkish rows added over lantern-i18n: words the framework and the panels look up by a text the shared catalog spells differently.
+panel tab	Swatches	Örnekler
+panel tab	Gradients	Degrade
+panel tab	Patterns	Desen
+@id	newDocument.presetDetails	Ön Ayar Ayrıntıları
+@id	newDocument.cards	Boş Belge Ön Ayarları
+@id	newDocument.presetsHeading	Boş Belge Ön Ayarları ({n})
+@id	newDocument.advancedOptions	Gelişmiş Seçenekler
+@id	newDocument.pixelAspectSquare	Kare Pikseller
+@id	newDocument.defaultSize	Varsayılan {app} Boyutu
+@id	newDocument.defaultSizePlain	Varsayılan Boyut
+@id	newDocument.artboards	Yüzeyler
+	Remove background	Arka planı kaldır
+	Preset Details	Ön Ayar Ayrıntıları
+	Advanced Options	Gelişmiş Seçenekler
+	Square Pixels	Kare Pikseller
+	Default {app} Size	Varsayılan {app} Boyutu
+	Blank Document Presets ({n})	Boş Belge Ön Ayarları ({n})
